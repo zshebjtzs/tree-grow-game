@@ -16,6 +16,9 @@ test('child nodes require an alive parent owned by the acting player', () => {
     const redRoot = game.addNode(null, 10, 10, 1, 'red');
     assert.ok(redRoot);
     assert.equal(game.addNode(redRoot.id, 20, 20, 2, 'blue'), null);
+    redRoot.isDestroyed = true;
+    assert.equal(game.addNode(redRoot.id, 20, 20, 2, 'red'), null);
+    redRoot.isDestroyed = false;
     const blueRoot = game.addNode(null, 30, 30, 3, 'blue');
     assert.ok(blueRoot);
     assert.equal(game.addNode(blueRoot.id, 40, 40, 4, 'red'), null);

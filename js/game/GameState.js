@@ -25,7 +25,7 @@ export class GameState {
             return null;
         }
         const parentNode = parentId === null ? null : this.getNode(parentId);
-        if (parentId !== null && (!parentNode || parentNode.owner !== owner)) {
+        if (parentId !== null && (!parentNode || parentNode.isDestroyed || parentNode.owner !== owner)) {
             console.warn('拒绝创建节点：父节点不存在、已摧毁或属于另一方。');
             return null;
         }
