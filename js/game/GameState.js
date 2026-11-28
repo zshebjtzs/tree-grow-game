@@ -89,8 +89,11 @@ export class GameState {
         copy.nodes = new Array(this.nodes.length);
         for (let index = 0; index < this.nodes.length; index++) {
             const source = this.nodes[index];
-            const node = new Node(source.id, source.x, source.y, source.owner, source.parentId);
-            Object.assign(node, source, { childrenIds: [...source.childrenIds] });
+            // Avoid constructing and immediately discarding Node's default
+            // child array and fields for every search-state clone.
+            const node = Object.assign(Object.create(Node.prototype), source, {
+                childrenIds: [...source.childrenIds]
+            });
             copy.nodes[index] = node;
             copy._nodeById.set(node.id, node);
         }
