@@ -241,6 +241,7 @@ tree-grow-game/
 ├── THIRD_PARTY_NOTICES.md   # 第三方组件许可证声明
 ├── CONTRIBUTING.md          # 贡献指南
 ├── README-OFFLINE.txt       # 浏览器离线发行包使用说明
+├── README.md                # 简体中文项目说明
 ├── README.en.md             # English README
 ├── index.html               # 页面入口
 ├── package.json             # 依赖与 npm 脚本
