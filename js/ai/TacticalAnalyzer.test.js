@@ -930,6 +930,50 @@ test('three-action tactical proof never accepts an incomplete node-budget search
 });
 
 
+test('mandatory defense avoids a severe branch cascade when root risk is equal', () => {
+    const analyzer = new TacticalAnalyzer();
+    const makeState = (id, blueNodes, redNodes) => ({
+        id,
+        currentTurn: 'blue',
+        isGameOver: false,
+        getAliveNodesByOwner: side => side === 'blue' ? blueNodes : redNodes,
+        getPlayerRootNodes: side => (side === 'blue' ? blueNodes : redNodes)
+            .filter(node => node.isRoot)
+    });
+    const blueRoot = { id: 1, areaId: 1, isRoot: true };
+    const exposedBranch = { id: 2, areaId: 5, isRoot: false };
+    const exposedChild = { id: 3, areaId: 6, isRoot: false };
+    const exposedLeaf = { id: 4, areaId: 7, isRoot: false };
+    const redRoot = { id: 9, areaId: 9, isRoot: true };
+    const original = makeState('original',
+        [blueRoot, exposedBranch, exposedChild, exposedLeaf], [redRoot]);
+    const safeNext = makeState('safe',
+        [blueRoot, exposedBranch, exposedChild, exposedLeaf], [redRoot]);
+    const riskyNext = makeState('risky',
+        [blueRoot, exposedBranch, exposedChild, exposedLeaf], [redRoot]);
+    const afterCascade = makeState('after-cascade', [blueRoot], [redRoot]);
+    const safe = { id: 'safe', _nextState: safeNext };
+    const risky = { id: 'risky', _nextState: riskyNext };
+
+    const generateMoves = (state, side) => {
+        if (side === 'red' && state === riskyNext) {
+            return [{ id: 'branch-cut', attacks: true, targetAreaId: 5 }];
+        }
+        return [];
+    };
+    const simulateMove = (state, move, side) =>
+        state === riskyNext && side === 'red' ? afterCascade : state;
+
+    const result = analyzer.findMandatoryDefenses(
+        original, [risky, safe], 'blue', { red: 9, blue: 1 },
+        simulateMove, generateMoves
+    );
+
+    assert.equal(result.hasImmediateThreat, false);
+    assert.equal(result.hasStructuralThreat, true);
+    assert.deepEqual(result.moves, [safe]);
+});
+
 test('root preservation is still enforced while answering an immediate base threat', () => {
     const analyzer = new TacticalAnalyzer();
     const game = position({ blueRoots: 2 });
