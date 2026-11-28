@@ -832,6 +832,22 @@ test('expert AI rejects a root-first attack when the same attack is safe from an
         return moves;
     };
 
+    const riskyNext = ai._simulateMove(
+        rootState, risky, 'blue', bases, { alreadyValidated: true }
+    );
+    const replyRisk = ai.tacticalAnalyzer.analyzeOpponentReplies(
+        riskyNext,
+        'blue',
+        'red',
+        bases,
+        (state, side, matchBases) => ai._generateMoves(state, side, matchBases),
+        (state, move, side, matchBases) => ai._simulateMove(
+            state, move, side, matchBases, { alreadyValidated: true }
+        )
+    );
+    assert.equal(replyRisk.worstReply.rootLoss, 1,
+        `the red reply must prove the exposed blue root is lost: ${JSON.stringify(replyRisk)}`);
+
     const selected = ai.getBestMove(gameSnapshot, 'blue');
     assert.deepEqual(
         { parentNodeId: selected.parentNodeId, targetAreaId: selected.targetAreaId },

@@ -670,10 +670,8 @@ export class TacticalAnalyzer {
             const immediateWinningMoves = this.countImmediateWinningReplies(
                 game, side, bases, boundedGenerate, boundedSimulate
             );
-            // Structural safety matters even when the opponent has no
-            // immediate winning move. Preserve every legal candidate in that
-            // case, but order candidates by the opponent's strongest and
-            // aggregate root/cascade attack outcomes.
+            // When no immediate win exists, still verify whether a legal
+            // opponent reply can destroy a root or cause a severe cascade.
             const structural = immediateWinningMoves
                 ? null
                 : this.rankStructuralDefenses(

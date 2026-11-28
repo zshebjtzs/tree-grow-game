@@ -284,7 +284,7 @@ test('material proof counts descendants of a directly destroyed root as cascade 
 });
 
 
-test('quiet-position defense analysis orders structural safety without dropping attacks', () => {
+test('quiet-position defense analysis excludes a move that permits a root-destroying reply', () => {
     const analyzer = new TacticalAnalyzer();
     const root = createState('root', ['r0', 'r1'], ['b0']);
     const exposed = createState('exposed', ['r0', 'r1'], ['b0']);
@@ -315,7 +315,7 @@ test('quiet-position defense analysis orders structural safety without dropping 
 
     assert.equal(result.complete, true);
     assert.equal(result.hasImmediateThreat, false);
-    assert.equal(result.immediateWinningMoves, 0);
-    assert.deepEqual(result.moves, [safeMove, exposedMove]);
-    assert.equal(result.moves.length, 2, 'quiet-position risk analysis must preserve all legal candidates');
+    assert.equal(result.hasStructuralThreat, true);
+    assert.deepEqual(result.moves, [safeMove]);
 });
+
