@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white" alt="HTML5">
   <img src="https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white" alt="CSS3">
-  <img src="https://img.shields.io/badge/JavaScript-ES_Modules-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript ES Modules">
+  <img src="https://img.shields.io/badge/JavaScript-ES%20Modules-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript ES Modules">
   <img src="https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white" alt="Vite 6">
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white" alt="Node.js 20+">
   <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white" alt="C++17">
@@ -252,7 +252,7 @@ tree-grow-game/
 本项目采用分层许可：
 
 - **软件源代码**：采用 [GNU GPL-3.0-or-later](./LICENSE)。你可以使用、研究、修改和分发代码；分发受 GPL 覆盖的修改版本时，必须遵守 GPL 的相应义务。
-- **项目文档与玩法设计文本**：README.md、GAME-RULES.md、docs/ 下的 Markdown 文档、README-OFFLINE.txt 和 CONTRIBUTING.md 中由项目贡献者原创且有权许可的内容，采用 [CC BY-NC-SA 4.0](./LICENSE-DOCUMENTATION)。允许非商业分享和改编，但须署名、标明修改，并以相同或兼容许可分享改编内容。
+- **项目文档与玩法设计文本**：README.md、README.en.md、GAME-RULES.md、docs/ 下的 Markdown 文档、README-OFFLINE.txt 和 CONTRIBUTING.md 中由项目贡献者原创且有权许可的内容，采用 [CC BY-NC-SA 4.0](./LICENSE-DOCUMENTATION)。允许非商业分享和改编，但须署名、标明修改，并以相同或兼容许可分享改编内容。
 - **第三方组件**：不纳入上述重新许可范围，继续适用各自原许可证。已识别组件及其许可证见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
 
 本项目早期版本曾以 MIT License 发布。本次变更不撤销此前版本已经授予的 MIT 权利；旧版本仍可依据其发布时附带的许可证使用。当前版本中由项目贡献者有权许可的源代码按 GPL-3.0-or-later 发布。
