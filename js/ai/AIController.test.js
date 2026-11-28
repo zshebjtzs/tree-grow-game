@@ -769,22 +769,20 @@ test('expert AI neutralizes a branch-cut threat instead of growing past it', () 
     );
 });
 
-test('expert AI rejects a root-first attack when the same attack is safe from an established fortress branch', () => {
+test('all six AI difficulties reject a root-first attack when an equivalent fortress-branch attack is safe', () => {
     const adjacency = {
         5: [31, 33],
         31: [5, 8],
-        8: [31, 46],
+        8: [31, 46, 40],
         33: [5, 14, 20, 46],
         14: [33],
         20: [33],
         46: [33, 8],
         35: [19],
         19: [35, 8],
-        31: [5, 8],
         36: [37],
         37: [36],
-        40: [8],
-        8: [31, 46, 40]
+        40: [8]
     };
     const game = new GameState();
     game.currentTurn = 'red';
@@ -807,59 +805,63 @@ test('expert AI rejects a root-first attack when the same attack is safe from an
 
     const bases = { red: 35, blue: 5 };
     const gameSnapshot = snapshot(game, bases.red, bases.blue);
-    const ai = new AIController(
-        'expert',
-        adjacency,
-        Array.from({ length: 50 }, (_, index) => [index * 10, 0])
-    );
-    const rootState = ai.adapter.createState(gameSnapshot);
-    const legal = ai._generateMoves(rootState, 'blue', bases);
-    const risky = legal.find(move =>
-        move.parentNodeId === exposedRoot.id && move.targetAreaId === 8
-    );
-    const safe = legal.find(move =>
-        move.parentNodeId === safeAttacker.id && move.targetAreaId === 8
-    );
-    assert.ok(risky, 'the unused root can legally attack area 8');
-    assert.ok(safe, 'the fortified branch can make the equivalent attack');
+    const areaCenters = Array.from({ length: 50 }, (_, index) => [index * 10, 0]);
 
-    const generate = ai._generateMoves.bind(ai);
-    let restrictRootCandidates = true;
-    ai._generateMoves = (state, side, matchBases) => {
-        const moves = generate(state, side, matchBases);
-        if (restrictRootCandidates && side === 'blue') {
-            restrictRootCandidates = false;
-            return moves.filter(move =>
-                (move.parentNodeId === risky.parentNodeId && move.targetAreaId === risky.targetAreaId) ||
-                (move.parentNodeId === safe.parentNodeId && move.targetAreaId === safe.targetAreaId)
-            );
-        }
-        return moves;
-    };
+    for (const difficulty of [
+        'beginner', 'easy', 'medium', 'advanced', 'hard', 'expert'
+    ]) {
+        const ai = new AIController(difficulty, adjacency, areaCenters);
+        const rootState = ai.adapter.createState(gameSnapshot);
+        const legal = ai._generateMoves(rootState, 'blue', bases);
+        const risky = legal.find(move =>
+            move.parentNodeId === exposedRoot.id && move.targetAreaId === 8
+        );
+        const safe = legal.find(move =>
+            move.parentNodeId === safeAttacker.id && move.targetAreaId === 8
+        );
+        assert.ok(risky, `${difficulty}: the unused root can legally attack area 8`);
+        assert.ok(safe, `${difficulty}: the fortified branch can make the equivalent attack`);
 
-    const riskyNext = ai._simulateMove(
-        rootState, risky, 'blue', bases, { alreadyValidated: true }
-    );
-    const replyRisk = ai.tacticalAnalyzer.analyzeOpponentReplies(
-        riskyNext,
-        'blue',
-        'red',
-        bases,
-        (state, side, matchBases) => ai._generateMoves(state, side, matchBases),
-        (state, move, side, matchBases) => ai._simulateMove(
-            state, move, side, matchBases, { alreadyValidated: true }
-        )
-    );
-    assert.equal(replyRisk.worstReply.rootLoss, 1,
-        `the red reply must prove the exposed blue root is lost: ${JSON.stringify(replyRisk)}`);
+        const generate = ai._generateMoves.bind(ai);
+        let restrictRootCandidates = true;
+        ai._generateMoves = (state, side, matchBases) => {
+            const moves = generate(state, side, matchBases);
+            if (restrictRootCandidates && side === 'blue') {
+                restrictRootCandidates = false;
+                return moves.filter(move =>
+                    (move.parentNodeId === risky.parentNodeId && move.targetAreaId === risky.targetAreaId) ||
+                    (move.parentNodeId === safe.parentNodeId && move.targetAreaId === safe.targetAreaId)
+                );
+            }
+            return moves;
+        };
 
-    const selected = ai.getBestMove(gameSnapshot, 'blue');
-    assert.deepEqual(
-        { parentNodeId: selected.parentNodeId, targetAreaId: selected.targetAreaId },
-        { parentNodeId: safe.parentNodeId, targetAreaId: safe.targetAreaId }
-    );
-    assert.equal(ai.lastDecisionReason, 'structural-defense-priority');
-    assert.equal(ai.lastSearchStats.structuralDefense, true);
+        const riskyNext = ai._simulateMove(
+            rootState, risky, 'blue', bases, { alreadyValidated: true }
+        );
+        const replyRisk = ai.tacticalAnalyzer.analyzeOpponentReplies(
+            riskyNext,
+            'blue',
+            'red',
+            bases,
+            (state, side, matchBases) => ai._generateMoves(state, side, matchBases),
+            (state, move, side, matchBases) => ai._simulateMove(
+                state, move, side, matchBases, { alreadyValidated: true }
+            )
+        );
+        assert.equal(replyRisk.worstReply.rootLoss, 1,
+            `${difficulty}: the red reply must prove the exposed blue root is lost: ${JSON.stringify(replyRisk)}`);
+
+        const selected = ai.getBestMove(gameSnapshot, 'blue');
+        assert.deepEqual(
+            { parentNodeId: selected.parentNodeId, targetAreaId: selected.targetAreaId },
+            { parentNodeId: safe.parentNodeId, targetAreaId: safe.targetAreaId },
+            `${difficulty}: prefer the equivalent attack from the protected branch`
+        );
+        assert.equal(ai.lastDecisionReason, 'structural-defense-priority', difficulty);
+        assert.equal(ai.lastSearchStats.structuralDefense, true, difficulty);
+        assert.equal(ai.lastSearchStats.mandatoryDefenseComplete, true, difficulty);
+    }
 });
 
 test('non-terminal tactical hints reorder the root search without dropping candidates', () => {
