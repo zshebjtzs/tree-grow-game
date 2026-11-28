@@ -42,7 +42,7 @@ The evaluator does not apply dynamic phase multipliers, spatial bonuses, comebac
 
 `scoreMove` is used for candidate ordering. `evaluateState` supplies the position value at search leaves. A move-ordering score is not a substitute for a completed minimax comparison.
 
-Material and root counts are aggregated in one pass and cached per immutable state; candidate scoring reuses the pre-move counts across every legal action. The newly grown node is identified from the appended child entry rather than scanning the full node list.
+Material and root counts are aggregated in one pass and cached per immutable state; candidate scoring reuses the pre-move counts across every legal action. The newly grown node is identified from the appended child entry rather than scanning the full node list. Internal move ordering sorts the generated move array directly, avoiding score-wrapper objects and a second mapped array.
 
 Evaluation results and structural metrics are cached per immutable state and side. Search transitions produce detached states through the adapter, so a cached value is never reused after mutating the state it describes.
 
@@ -56,7 +56,7 @@ The coordinator applies the following distinction:
 - Mandatory defense may constrain the candidate set only when the proof is complete.
 - Forced material gains and extended counterattacks are move-ordering hints. All legal candidates remain in the root search.
 
-`SearchEngine` is game-agnostic. It receives callbacks for terminal checks, side-to-move, position keys, legal moves, state transitions, evaluation and move ordering. It does not inspect TreeGrow node or ownership fields.
+`SearchEngine` is game-agnostic. It receives callbacks for terminal checks, side-to-move, position keys, legal moves, state transitions, evaluation and move ordering. It does not inspect TreeGrow node or ownership fields. The complete root one-ply evaluation is cached and reused by the depth-1 iteration, avoiding duplicate root-child simulation and evaluation.
 
 ## Difficulty and budgets
 

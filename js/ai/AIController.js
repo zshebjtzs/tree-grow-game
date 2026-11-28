@@ -373,7 +373,7 @@ export class AIController {
                 const cachedOrder = preparedMoveOrder.get(state);
                 if (cachedOrder) return cachedOrder;
 
-                const scored = [];
+                const scores = new Map();
                 const children = new Map();
                 const movingSide = this.adapter.getSideToMove(state);
                 for (const move of moves) {
@@ -384,13 +384,14 @@ export class AIController {
                     children.set(moveKey(move), next);
                     const score = this._scoreMove(state, move, movingSide, bases, next);
                     checkBudget();
-                    scored.push({ move, score });
+                    scores.set(move, score);
                 }
-                // Scores are from the side-to-move's own perspective, so
-                // search that player's strongest replies first at every ply.
-                scored.sort((a, b) => b.score - a.score);
+                // Sort the generated move array directly instead of allocating
+                // score-wrapper objects and a second mapped move array.
+                // Scores are from the side-to-move's own perspective.
+                const orderedMoves = moves.filter(move => scores.has(move));
+                orderedMoves.sort((left, right) => scores.get(right) - scores.get(left));
                 preparedChildren.set(state, children);
-                const orderedMoves = scored.map(item => item.move);
                 preparedMoveOrder.set(state, orderedMoves);
                 return orderedMoves;
             }

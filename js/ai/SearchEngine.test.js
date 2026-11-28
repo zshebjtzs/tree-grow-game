@@ -26,6 +26,43 @@ test('alpha-beta search chooses the maximin move', () => {
     assert.ok(result.cutoffs > 0, 'alpha-beta should prune at least one reply');
 });
 
+test('depth one reuses the complete root evaluation without applying or evaluating children twice', () => {
+    const engine = new SearchEngine({ now: () => 0 });
+    const applied = new Map();
+    const evaluated = new Map();
+    const root = { currentTurn: 'red', isGameOver: false, id: 'root' };
+    const moves = ['a', 'b', 'c'];
+    const result = engine.search({
+        rootState: root,
+        rootMoves: moves,
+        maxDepth: 1,
+        timeBudgetMs: 100,
+        getMoveKey: move => move,
+        getPositionKey: state => state.id,
+        applyMove: (_state, move) => {
+            applied.set(move, (applied.get(move) || 0) + 1);
+            return { id: move, currentTurn: 'blue', isGameOver: false, score: move === 'b' ? 9 : 3 };
+        },
+        generateMoves: () => [],
+        evaluate: state => {
+            evaluated.set(state.id, (evaluated.get(state.id) || 0) + 1);
+            return state.score;
+        },
+        orderMoves: (_state, candidates) => [...candidates].reverse()
+    });
+
+    assert.equal(result.move, 'b');
+    assert.equal(result.value, 9);
+    assert.equal(result.completedDepth, 1);
+    assert.equal(result.rootEvaluations, 3);
+    assert.equal(result.rootEvaluationCacheHits, 3);
+    for (const move of moves) {
+        assert.equal(applied.get(move), 1, `root child ${move} should only be simulated once`);
+        assert.equal(evaluated.get(move), 1, `root child ${move} should only be evaluated once`);
+    }
+});
+
+
 test('budget exhaustion keeps the last fully completed iteration', () => {
     let clock = 0;
     const engine = new SearchEngine({ now: () => clock++ });

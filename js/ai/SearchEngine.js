@@ -52,7 +52,8 @@ export class SearchEngine {
             aspirationOneSidedResearches: 0,
             aspirationFailLow: 0,
             aspirationFailHigh: 0,
-            rootEvaluations: 0
+            rootEvaluations: 0,
+            rootEvaluationCacheHits: 0
         };
         const consumeWork = (units = 1) => {
             const cost = Math.max(1, units);
@@ -71,16 +72,24 @@ export class SearchEngine {
         };
         let bestMove = rootMoves[0];
         let bestValue = -Infinity;
+        // Keep the completed one-ply values: depth 1 is exactly the same
+        // evaluation and must not clone/evaluate every root child a second time.
+        const rootEvaluationByMoveKey = new Map();
         // Establish a full one-ply root evaluation before iterative deepening.
         // An interrupted deeper iteration never falls back to static ordering.
         let rootEvaluationComplete = true;
         try {
             for (const move of rootMoves) {
                 consumeWork();
+                const key = getMoveKey(move);
                 const next = applyMove(rootState, move, getSideToMove(rootState));
-                if (!next) continue;
+                if (!next) {
+                    rootEvaluationByMoveKey.set(key, null);
+                    continue;
+                }
                 consumeWork();
                 const value = evaluate(next);
+                rootEvaluationByMoveKey.set(key, value);
                 stats.rootEvaluations++;
                 if (value > bestValue) {
                     bestValue = value;
@@ -192,11 +201,19 @@ export class SearchEngine {
             for (const move of ordered) {
                 checkBudget();
                 consumeWork();
-                const next = applyMove(rootState, move, getSideToMove(rootState));
-                if (!next) continue;
-                const value = isTerminal(next)
-                    ? (consumeWork(), evaluate(next))
-                    : visit(next, depth - 1, alpha, beta, false);
+                let value;
+                if (depth === 1 && rootEvaluationByMoveKey.has(getMoveKey(move))) {
+                    const cachedValue = rootEvaluationByMoveKey.get(getMoveKey(move));
+                    if (cachedValue === null) continue;
+                    value = cachedValue;
+                    stats.rootEvaluationCacheHits++;
+                } else {
+                    const next = applyMove(rootState, move, getSideToMove(rootState));
+                    if (!next) continue;
+                    value = isTerminal(next)
+                        ? (consumeWork(), evaluate(next))
+                        : visit(next, depth - 1, alpha, beta, false);
+                }
                 if (value > iterationValue) {
                     iterationValue = value;
                     iterationMove = move;
@@ -272,6 +289,7 @@ export class SearchEngine {
             nodes: stats.nodes,
             workUnits: stats.workUnits,
             rootEvaluations: stats.rootEvaluations,
+            rootEvaluationCacheHits: stats.rootEvaluationCacheHits,
             rootEvaluationComplete,
             cutoffs: stats.cutoffs,
             transpositionHits: stats.transpositionHits,
