@@ -58,6 +58,7 @@ export class AIController {
         this.lastTacticalSequenceStats = {
             nodes: 0, workUnits: 0, totalNodes: 0, totalWorkUnits: 0,
             mandatoryDefenseNodes: 0, mandatoryDefenseWorkUnits: 0,
+            structuralDefense: false,
             complete: true, defenseComplete: true, forcedWin: false,
             forcedMaterialGain: false, forcedTacticalSequence: false,
             counterattackSequence: false, inducementValidated: false,

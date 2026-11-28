@@ -133,6 +133,10 @@ export class TreeGrowAIAdapter {
         if (selectionReason === 'defense-priority') {
             details.unshift('战术筛选优先保留能最大限度减少对手立即获胜机会的行动。');
         }
+        if (selectionReason === 'structural-defense-priority') {
+            details.unshift('完整对手回应分析发现部分行动会导致根节点损失或严重级联摧毁，因此先排除这些高风险行动。');
+            summary = '优先保留能够避免根节点或严重分支损失的防守行动。';
+        }
         if (selectionReason === 'defense-risk-order') {
             details.unshift('搜索优先检查可降低结构风险的行动，但仍保留全部合法候选。');
         }
@@ -162,6 +166,7 @@ export class TreeGrowAIAdapter {
             decisionReason: searchStats.decisionReason ?? null,
             immediateWinningMove: searchStats.immediateWinningMove ?? false,
             transpositionHits: searchStats.transpositionHits,
+            structuralDefense: searchStats.structuralDefense ?? false,
             tacticalSequenceNodes: searchStats.tacticalSequenceNodes ?? 0,
             tacticalSequenceComplete: searchStats.tacticalSequenceComplete ?? true,
             tacticalHintCount: searchStats.tacticalHintCount ?? 0,

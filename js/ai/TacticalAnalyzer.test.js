@@ -930,7 +930,7 @@ test('three-action tactical proof never accepts an incomplete node-budget search
 });
 
 
-test('mandatory defense filtering preserves every candidate when no immediate win exists', () => {
+test('mandatory defense filters an attack that exposes a root to a verified reply', () => {
     const analyzer = new TacticalAnalyzer();
     const game = position({ blueRoots: 2 });
     const safe = { parentNodeId: 1, targetAreaId: 4 };
@@ -953,10 +953,10 @@ test('mandatory defense filtering preserves every candidate when no immediate wi
     );
 
     assert.equal(result.hasImmediateThreat, false);
-    assert.equal(result.immediateWinningMoves, 0);
-    assert.deepEqual(result.moves, [safe, risky]);
+    assert.equal(result.hasStructuralThreat, true);
+    assert.deepEqual(result.moves, [safe]);
+    assert.equal(result.complete, true);
 });
-
 
 test('quiet defense ordering compares one coherent worst reply, not mixed attack maxima', () => {
     const analyzer = new TacticalAnalyzer();

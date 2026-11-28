@@ -25,7 +25,7 @@ export class StrategicDecisionCoordinator {
             sacrificeValidated: false, opponentAttackReplies: 0,
             guaranteedSelfLoss: 0, guaranteedRootLoss: 0,
             guaranteedCascadeLoss: 0, guaranteedNodeLoss: 0,
-            guaranteedNetNodeGain: 0, tacticalHintCount: 0
+            guaranteedNetNodeGain: 0, tacticalHintCount: 0, structuralDefense: false
         };
 
         const immediateWin = findImmediateWin(rankedMoves);
@@ -47,19 +47,6 @@ export class StrategicDecisionCoordinator {
         const defenseNodes = defense.nodes ?? 0;
         usedWorkUnits += defenseWorkUnits;
 
-        const preservesAllCandidates = Array.isArray(defense.moves) &&
-            defense.moves.length === rankedMoves.length &&
-            rankedMoves.every(move => defense.moves.includes(move));
-        const candidates = defense.complete === false ||
-            (!defense.hasImmediateThreat && !preservesAllCandidates)
-            ? rankedMoves
-            : defense.moves;
-        const defensePriority = defense.complete !== false &&
-            defense.hasImmediateThreat && candidates.length < rankedMoves.length;
-        const defenseRiskOrdered = defense.complete !== false &&
-            !defense.hasImmediateThreat &&
-            candidates.some((move, index) => move !== rankedMoves[index]);
-
         const makeStats = (overrides = {}) => ({
             ...emptyStats,
             nodes: proofNodes,
@@ -70,6 +57,7 @@ export class StrategicDecisionCoordinator {
             mandatoryDefenseWorkUnits: defenseWorkUnits,
             complete: proofComplete,
             defenseComplete: defense.complete !== false,
+            structuralDefense: defense.hasStructuralThreat === true,
             ...overrides
         });
 
@@ -85,16 +73,36 @@ export class StrategicDecisionCoordinator {
             return result;
         };
 
-        const forcedWin = runBounded(options => findForcedWin(candidates, options), 4000);
+        // A fully proven forced win outranks every positional safety constraint.
+        // Analyze it against the complete legal root set before narrowing candidates.
+        const forcedWin = runBounded(options => findForcedWin(rankedMoves, options), 4000);
         if (forcedWin.moves.length) {
             return {
                 move: forcedWin.moves[0],
                 reason: 'forced-sequence-win',
-                candidates,
+                candidates: rankedMoves,
                 defense,
                 tacticalStats: makeStats({ forcedWin: true })
             };
         }
+
+        const preservesAllCandidates = Array.isArray(defense.moves) &&
+            defense.moves.length === rankedMoves.length &&
+            rankedMoves.every(move => defense.moves.includes(move));
+        const hasVerifiedDefenseConstraint = defense.hasImmediateThreat === true ||
+            defense.hasStructuralThreat === true;
+        const candidates = defense.complete === false
+            ? rankedMoves
+            : hasVerifiedDefenseConstraint
+                ? defense.moves
+                : preservesAllCandidates ? defense.moves : rankedMoves;
+        const defensePriority = defense.complete !== false &&
+            defense.hasImmediateThreat && candidates.length < rankedMoves.length;
+        const structuralDefensePriority = defense.complete !== false &&
+            defense.hasStructuralThreat && candidates.length < rankedMoves.length;
+        const defenseRiskOrdered = defense.complete !== false &&
+            !hasVerifiedDefenseConstraint && preservesAllCandidates &&
+            candidates.some((move, index) => move !== rankedMoves[index]);
 
         const tacticalHints = [];
         const hintSet = new Set();
@@ -137,7 +145,8 @@ export class StrategicDecisionCoordinator {
                 maxNodes: Math.max(0, maxNodes - usedWorkUnits)
             }, tacticalHints),
             reason: defensePriority ? 'defense-priority' :
-                defenseRiskOrdered ? 'defense-risk-order' :
+                structuralDefensePriority ? 'structural-defense-priority' :
+                    defenseRiskOrdered ? 'defense-risk-order' :
                     tacticalHints.length ? 'search-with-tactical-hints' : 'search-selection',
             candidates,
             defense,

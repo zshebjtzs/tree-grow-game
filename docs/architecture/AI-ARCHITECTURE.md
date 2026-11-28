@@ -20,12 +20,12 @@ Game rules and state transitions remain in `TreeGrowAIAdapter`, `RuleEngine`, an
 
 1. Generate every legal root candidate through the adapter.
 2. Return a legal immediate winning move if one exists.
-3. Run bounded mandatory-defense analysis. If the opponent has an immediate winning reply, only fully verified defenses may narrow the candidate set. If analysis is incomplete, preserve all legal candidates.
-4. Run the bounded two-turn forcing-win proof. A move may bypass search only when every legal opponent reply has been examined and still leaves an immediate win.
+3. Run bounded opponent-reply analysis. A complete proof may constrain candidates that permit an immediate win, root-node loss, or severe cascade loss when safer legal alternatives exist. Ordinary small material risks only affect ordering; incomplete analysis always preserves all legal candidates.
+4. Run the bounded two-turn forcing-win proof against the complete legal candidate set before applying structural constraints. A move may bypass search only when every legal opponent reply has been examined and still leaves an immediate win.
 5. Run forced-material and extended tactical analysis. These results are **ordering hints only**; they never remove other legal candidates or bypass global evaluation.
 6. Search all remaining candidates with the same minimax/PVS implementation and position evaluator.
 
-This separates hard tactical facts from non-terminal strategic preferences. A guaranteed node gain is not automatically more valuable than preventing a base loss, preserving a root chain, or choosing a stronger long-term position.
+This separates hard tactical facts from non-terminal strategic preferences. A guaranteed node gain is not automatically more valuable than preventing a base loss or sacrificing a root chain. When an immediate reply can destroy a root and another legal action avoids that loss, the unsafe action is excluded before general search rather than merely placed later in the move order.
 
 ## Position evaluation
 
@@ -53,8 +53,9 @@ The tactical analyzer uses the authoritative adapter to enumerate legal replies 
 The coordinator applies the following distinction:
 
 - Immediate wins and fully proven forced wins may return directly.
-- Mandatory defense may constrain the candidate set only when the proof is complete.
-- Forced material gains and extended counterattacks are move-ordering hints. All legal candidates remain in the root search.
+- Verified immediate-win defenses, root preservation, and severe cascade avoidance may constrain the candidate set. Root/cascade constraints are applied only after a complete reply scan and only when a safer alternative exists.
+- A fully proven forced win is checked against every legal root candidate before structural filtering and outranks positional safety.
+- Forced material gains and extended counterattacks are move-ordering hints. All candidates surviving verified hard constraints remain in the root search.
 
 `SearchEngine` is game-agnostic. It receives callbacks for terminal checks, side-to-move, position keys, legal moves, state transitions, evaluation and move ordering. It does not inspect TreeGrow node or ownership fields. The complete root one-ply evaluation is cached and reused by the depth-1 iteration, avoiding duplicate root-child simulation and evaluation.
 

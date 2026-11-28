@@ -31,18 +31,21 @@ test('immediate victory is absolute priority and skips every lower layer', () =>
     assert.equal(lowerLayers, 0);
 });
 
-test('mandatory defense narrows candidates before tactical proofs without overriding a proven win', () => {
+test('a proven forced win is checked against all legal moves before structural filtering', () => {
     const coordinator = new StrategicDecisionCoordinator();
     const safe = { id: 'safe' };
     const defensive = { id: 'defense' };
+    const legal = [{ id: 'a' }, { id: 'b' }];
     let searched = false;
     const result = coordinator.resolve(callbacks({
+        rankedMoves: legal,
         analyzeMandatoryDefense: () => ({
             moves: [defensive],
-            hasImmediateThreat: true
+            hasImmediateThreat: true,
+            hasStructuralThreat: true
         }),
         findForcedWin: moves => {
-            assert.deepEqual(moves, [defensive]);
+            assert.deepEqual(moves, legal);
             return { moves: [safe], nodes: 5, complete: true };
         },
         search: () => { searched = true; }
@@ -70,6 +73,32 @@ test('without an immediate threat structural risk reorders but does not drop leg
     assert.equal(searchedMoves.length, legal.length);
     assert.equal(result.move, legal[0]);
     assert.equal(result.reason, 'defense-risk-order');
+});
+
+test('verified structural defense filters only candidates that allow root or severe cascade loss', () => {
+    const coordinator = new StrategicDecisionCoordinator();
+    const safe = { id: 'safe' };
+    const risky = { id: 'risky' };
+    let searchedMoves;
+    const result = coordinator.resolve(callbacks({
+        rankedMoves: [risky, safe],
+        analyzeMandatoryDefense: () => ({
+            moves: [safe],
+            hasImmediateThreat: false,
+            hasStructuralThreat: true,
+            complete: true
+        }),
+        findForcedWin: moves => {
+            assert.deepEqual(moves, [risky, safe],
+                'forced-win proof must inspect the full legal set');
+            return { moves: [], nodes: 1, complete: true };
+        },
+        search: moves => { searchedMoves = moves; return moves[0]; }
+    }));
+    assert.deepEqual(searchedMoves, [safe]);
+    assert.equal(result.move, safe);
+    assert.equal(result.reason, 'structural-defense-priority');
+    assert.equal(result.tacticalStats.structuralDefense, true);
 });
 
 test('tactical analyzers share one bounded node allowance in strict priority order', () => {

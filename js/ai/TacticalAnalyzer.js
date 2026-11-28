@@ -674,15 +674,25 @@ export class TacticalAnalyzer {
             // immediate winning move. Preserve every legal candidate in that
             // case, but order candidates by the opponent's strongest and
             // aggregate root/cascade attack outcomes.
+            const structural = immediateWinningMoves
+                ? null
+                : this.rankStructuralDefenses(
+                    game, moves, side, bases, boundedSimulate, boundedGenerate
+                );
             const ranked = immediateWinningMoves
                 ? this.rankDefenses(
                     game, moves, side, bases, boundedSimulate, boundedGenerate, immediateWinningMoves
                 )
-                : this.orderByStructuralRisk(
-                    game, moves, side, bases, boundedSimulate, boundedGenerate
-                );
-            return { moves: ranked, hasImmediateThreat: immediateWinningMoves > 0,
-                immediateWinningMoves, nodes, workUnits, complete: true };
+                : structural.moves;
+            return {
+                moves: ranked,
+                hasImmediateThreat: immediateWinningMoves > 0,
+                hasStructuralThreat: structural?.hasStructuralThreat ?? false,
+                immediateWinningMoves,
+                nodes,
+                workUnits,
+                complete: true
+            };
         } catch (error) {
             if (error !== TacticalAnalyzer.BUDGET_EXHAUSTED) throw error;
             // An incomplete threat scan must never narrow the legal candidate set.
@@ -755,7 +765,7 @@ export class TacticalAnalyzer {
             .map(item => item.move);
     }
 
-    orderByStructuralRisk(game, moves, side, bases, simulateMove, generateMoves) {
+    analyzeStructuralRisk(game, moves, side, bases, simulateMove, generateMoves) {
         const opponent = side === 'red' ? 'blue' : 'red';
         const analysisCache = new WeakMap();
         const analyze = state => {
@@ -769,9 +779,6 @@ export class TacticalAnalyzer {
             return result;
         };
 
-        // Analyze every candidate and preserve the complete legal set. The
-        // resulting order prioritizes structural safety without pruning
-        // tactically justified counterattacks.
         const rootRisk = moves.map((move, index) => {
             const next = move._nextState || simulateMove(game, move, side, bases);
             if (!next || !next.getPlayerRootNodes(side).length) {
@@ -798,13 +805,62 @@ export class TacticalAnalyzer {
             (left.worstReply.rootLoss - right.worstReply.rootLoss) ||
             (left.worstReply.cascadeLoss - right.worstReply.cascadeLoss) ||
             (left.worstReply.nodeLoss - right.worstReply.nodeLoss) ||
-            // Reply counts are secondary frequency signals. Aggregate losses
-            // are deliberately excluded because different replies are alternatives.
+            // Compare individual legal replies, never sum mutually exclusive outcomes.
             (left.rootLossReplies - right.rootLossReplies) ||
             (left.structuralLossReplies - right.structuralLossReplies) ||
             (left.index - right.index);
 
-        return rootRisk.sort(compareRisk).map(item => item.move);
+        return rootRisk.sort(compareRisk);
+    }
+
+    rankStructuralDefenses(game, moves, side, bases, simulateMove, generateMoves) {
+        const ranked = this.analyzeStructuralRisk(
+            game, moves, side, bases, simulateMove, generateMoves
+        );
+        if (!ranked.length) return { moves: [], hasStructuralThreat: false };
+
+        let candidates = ranked;
+        let hasStructuralThreat = false;
+        const keepMinimum = selector => {
+            const minimum = Math.min(...candidates.map(selector));
+            candidates = candidates.filter(item => selector(item) === minimum);
+        };
+
+        // A candidate that allows an immediate win must not survive when
+        // another legal candidate avoids that loss.
+        const hasImmediateReplyWin = candidates.some(item => item.immediateWinningMoves > 0);
+        if (hasImmediateReplyWin) {
+            keepMinimum(item => item.immediateWinningMoves);
+            hasStructuralThreat = true;
+        }
+
+        // Root loss is a hard structural failure, not an ordinary material
+        // trade. Prefer actions that preserve every root whenever possible.
+        const hasRootLoss = candidates.some(item => item.worstReply.rootLoss > 0);
+        if (hasRootLoss) {
+            keepMinimum(item => item.worstReply.rootLoss);
+            keepMinimum(item => item.rootLossReplies);
+            hasStructuralThreat = true;
+        }
+
+        // If roots are equally safe, prevent a single reply from collapsing
+        // a large branch. Small, unavoidable leaf losses remain search trade-offs.
+        const hasSevereCascade = candidates.some(item => item.worstReply.cascadeLoss >= 2);
+        if (hasSevereCascade) {
+            keepMinimum(item => item.worstReply.cascadeLoss);
+            hasStructuralThreat = true;
+        }
+
+        return {
+            moves: candidates.map(item => item.move),
+            hasStructuralThreat
+        };
+    }
+
+    orderByStructuralRisk(game, moves, side, bases, simulateMove, generateMoves) {
+        return this.analyzeStructuralRisk(
+            game, moves, side, bases, simulateMove, generateMoves
+        ).map(item => item.move);
     }
 }
 
