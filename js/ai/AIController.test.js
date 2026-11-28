@@ -780,19 +780,21 @@ test('expert AI rejects a root-first attack when the same attack is safe from an
         46: [33, 8],
         35: [19],
         19: [35, 8],
-        31: [36, 8],
-        36: [31, 37],
-        37: [36]
+        31: [5, 8],
+        36: [37],
+        37: [36],
+        40: [8],
+        8: [31, 46, 40]
     };
     const game = new GameState();
     game.currentTurn = 'red';
     const redRoot = game.addNode(null, 0, 0, 35, 'red');
     const redBranch = game.addNode(redRoot.id, 190, 0, 19, 'red');
     game.addNode(redBranch.id, 80, 0, 8, 'red');
-    const redAttackerRoot = game.addNode(null, 360, 0, 36, 'red');
-    // This separate branch remains available to attack area 8 after combat.
-    game.addNode(redAttackerRoot.id, 310, 0, 31, 'red');
+    game.addNode(null, 360, 0, 36, 'red');
     game.addNode(null, 370, 0, 37, 'red');
+    // A separate root can attack area 8 without blocking the blue root-growth path.
+    game.addNode(null, 400, 0, 40, 'red');
 
     game.currentTurn = 'blue';
     const fortifiedRoot = game.addNode(null, 50, 0, 5, 'blue');
