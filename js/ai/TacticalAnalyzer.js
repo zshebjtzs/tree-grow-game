@@ -672,20 +672,17 @@ export class TacticalAnalyzer {
             );
             // When no immediate win exists, still verify whether a legal
             // opponent reply can destroy a root or cause a severe cascade.
-            const structural = immediateWinningMoves
-                ? null
-                : this.rankStructuralDefenses(
-                    game, moves, side, bases, boundedSimulate, boundedGenerate
-                );
-            const ranked = immediateWinningMoves
-                ? this.rankDefenses(
-                    game, moves, side, bases, boundedSimulate, boundedGenerate, immediateWinningMoves
-                )
-                : structural.moves;
+            // Evaluate the reply tree for every candidate, whether or not
+            // the current position already contains an immediate base threat.
+            // This prevents a "defense" from solving the base threat by
+            // sacrificing a root to the opponent's next structural attack.
+            const structural = this.rankStructuralDefenses(
+                game, moves, side, bases, boundedSimulate, boundedGenerate
+            );
             return {
-                moves: ranked,
+                moves: structural.moves,
                 hasImmediateThreat: immediateWinningMoves > 0,
-                hasStructuralThreat: structural?.hasStructuralThreat ?? false,
+                hasStructuralThreat: structural.hasStructuralThreat,
                 immediateWinningMoves,
                 nodes,
                 workUnits,

@@ -164,6 +164,45 @@ function createFixtures(GameState) {
         side: 'red'
     });
 
+    const branchCutAdjacency = {
+        5: [31, 33],
+        31: [5, 8],
+        8: [31, 46, 40],
+        33: [5, 14, 20, 46],
+        14: [33],
+        20: [33],
+        46: [33, 8],
+        35: [19],
+        19: [35, 8],
+        36: [37],
+        37: [36],
+        40: [8]
+    };
+    const branchCutCenters = Array.from({ length: 50 }, (_, index) => [index * 10, 0]);
+    const branchCutGame = new GameState();
+    branchCutGame.currentTurn = 'red';
+    const branchCutRedRoot = branchCutGame.addNode(null, 350, 0, 35, 'red');
+    const branchCutRedBranch = branchCutGame.addNode(branchCutRedRoot.id, 190, 0, 19, 'red');
+    branchCutGame.addNode(branchCutRedBranch.id, 80, 0, 8, 'red');
+    branchCutGame.addNode(null, 360, 0, 36, 'red');
+    branchCutGame.addNode(null, 370, 0, 37, 'red');
+    branchCutGame.addNode(null, 400, 0, 40, 'red');
+    branchCutGame.currentTurn = 'blue';
+    const branchCutFortifiedRoot = branchCutGame.addNode(null, 50, 0, 5, 'blue');
+    const branchCutFortress = branchCutGame.addNode(branchCutFortifiedRoot.id, 330, 0, 33, 'blue');
+    branchCutGame.addNode(branchCutFortress.id, 140, 0, 14, 'blue');
+    branchCutGame.addNode(branchCutFortress.id, 200, 0, 20, 'blue');
+    const branchCutSafeAttacker = branchCutGame.addNode(branchCutFortress.id, 460, 0, 46, 'blue');
+    branchCutGame.addNode(null, 50, 0, 5, 'blue');
+    branchCutGame.addNode(null, 50, 0, 5, 'blue');
+    fixtures.push({
+        name: 'root-branch-cut',
+        snapshot: { ...branchCutGame.toJSON(), redBaseId: 35, blueBaseId: 5 },
+        adjacency: branchCutAdjacency,
+        areaCenters: branchCutCenters,
+        side: 'blue'
+    });
+
     return fixtures;
 }
 
@@ -283,7 +322,7 @@ try {
         schemaVersion: 1,
         baseSha,
         candidateSha: git(['rev-parse', 'HEAD']),
-        fixtures: ['sparse', 'branching', 'combat', 'base-defense', 'root-chain-defense'],
+        fixtures: ['sparse', 'branching', 'combat', 'base-defense', 'root-chain-defense', 'root-branch-cut'],
         difficulties: ['hard', 'expert'],
         interpretation: [
             'This is a deterministic decision comparison, not a strength verdict.',

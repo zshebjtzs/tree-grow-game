@@ -20,7 +20,7 @@ Game rules and state transitions remain in `TreeGrowAIAdapter`, `RuleEngine`, an
 
 1. Generate every legal root candidate through the adapter.
 2. Return a legal immediate winning move if one exists.
-3. Run bounded opponent-reply analysis. A complete proof may constrain candidates that permit an immediate win, root-node loss, or severe cascade loss when safer legal alternatives exist. Ordinary small material risks only affect ordering; incomplete analysis always preserves all legal candidates.
+3. Run bounded opponent-reply analysis for every candidate, even when the current position already has an immediate base threat. A complete proof may constrain candidates that permit an immediate win, root-node loss, or severe cascade loss when safer legal alternatives exist. Ordinary small material risks only affect ordering; incomplete analysis always preserves all legal candidates.
 4. Run the bounded two-turn forcing-win proof against the complete legal candidate set before applying structural constraints. A move may bypass search only when every legal opponent reply has been examined and still leaves an immediate win.
 5. Run forced-material and extended tactical analysis. These results are **ordering hints only**; they never remove other legal candidates or bypass global evaluation.
 6. Search all remaining candidates with the same minimax/PVS implementation and position evaluator.
@@ -53,7 +53,7 @@ The tactical analyzer uses the authoritative adapter to enumerate legal replies 
 The coordinator applies the following distinction:
 
 - Immediate wins and fully proven forced wins may return directly.
-- Verified immediate-win defenses, root preservation, and severe cascade avoidance may constrain the candidate set. Root/cascade constraints are applied only after a complete reply scan and only when a safer alternative exists.
+- Verified immediate-win defenses, root preservation, and severe cascade avoidance may constrain the candidate set. These checks run together, so neutralizing an immediate base threat cannot silently sacrifice a root on the opponent's next move. Root/cascade constraints are applied only after a complete reply scan and only when a safer alternative exists.
 - A fully proven forced win is checked against every legal root candidate before structural filtering and outranks positional safety.
 - Forced material gains and extended counterattacks are move-ordering hints. All candidates surviving verified hard constraints remain in the root search.
 

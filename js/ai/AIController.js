@@ -230,6 +230,7 @@ export class AIController {
             decisionReason: this.lastDecisionReason ?? null,
             immediateWinningMove: this.lastDecisionReason === 'immediate-win',
             structuralDefense: this.lastTacticalSequenceStats?.structuralDefense ?? false,
+            structuralRiskDetected: this.lastTacticalSequenceStats?.structuralRiskDetected ?? false,
             tacticalSequenceNodes: this.lastTacticalSequenceStats?.nodes ?? 0,
             tacticalSequenceWorkUnits: this.lastTacticalSequenceStats?.workUnits ?? this.lastTacticalSequenceStats?.nodes ?? 0,
             totalTacticalNodes: this.lastTacticalSequenceStats?.totalNodes ?? 0,

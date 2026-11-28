@@ -25,7 +25,8 @@ export class StrategicDecisionCoordinator {
             sacrificeValidated: false, opponentAttackReplies: 0,
             guaranteedSelfLoss: 0, guaranteedRootLoss: 0,
             guaranteedCascadeLoss: 0, guaranteedNodeLoss: 0,
-            guaranteedNetNodeGain: 0, tacticalHintCount: 0, structuralDefense: false
+            guaranteedNetNodeGain: 0, tacticalHintCount: 0,
+            structuralDefense: false, structuralRiskDetected: false
         };
 
         const immediateWin = findImmediateWin(rankedMoves);
@@ -57,7 +58,8 @@ export class StrategicDecisionCoordinator {
             mandatoryDefenseWorkUnits: defenseWorkUnits,
             complete: proofComplete,
             defenseComplete: defense.complete !== false,
-            structuralDefense: defense.hasStructuralThreat === true,
+            structuralRiskDetected: defense.hasStructuralThreat === true,
+            structuralDefense: false,
             ...overrides
         });
 
@@ -82,7 +84,10 @@ export class StrategicDecisionCoordinator {
                 reason: 'forced-sequence-win',
                 candidates: rankedMoves,
                 defense,
-                tacticalStats: makeStats({ forcedWin: true })
+                tacticalStats: makeStats({
+                    forcedWin: true,
+                    structuralDefense: false
+                })
             };
         }
 
@@ -137,7 +142,8 @@ export class StrategicDecisionCoordinator {
             guaranteedCascadeLoss: material.guaranteedCascadeLoss ?? extended.guaranteedCascadeLoss ?? 0,
             guaranteedNodeLoss: material.guaranteedNodeLoss ?? extended.guaranteedNodeLoss ?? 0,
             guaranteedNetNodeGain: material.guaranteedNetNodeGain ?? extended.guaranteedNodeGain ?? 0,
-            tacticalHintCount: tacticalHints.length
+            tacticalHintCount: tacticalHints.length,
+            structuralDefense: structuralDefensePriority
         });
 
         return {

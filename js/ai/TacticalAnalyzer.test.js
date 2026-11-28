@@ -930,6 +930,47 @@ test('three-action tactical proof never accepts an incomplete node-budget search
 });
 
 
+test('root preservation is still enforced while answering an immediate base threat', () => {
+    const analyzer = new TacticalAnalyzer();
+    const game = position({ blueRoots: 2 });
+    game.currentThreat = true;
+    const safe = { parentNodeId: 1, targetAreaId: 4 };
+    const risky = { parentNodeId: 2, targetAreaId: 5 };
+    const generateMoves = (state, side) => {
+        if (side !== 'red') return [];
+        if (state.currentThreat) {
+            return [{ parentNodeId: 9, targetAreaId: 1, attacks: false }];
+        }
+        if (state.vulnerable) {
+            return [{ parentNodeId: 9, targetAreaId: 5, attacks: true }];
+        }
+        return [];
+    };
+    const simulateMove = (state, move, side) => {
+        if (side === 'blue') {
+            const next = position({
+                blueRoots: 2,
+                vulnerable: move.targetAreaId === risky.targetAreaId
+            });
+            next.currentThreat = false;
+            return next;
+        }
+        if (side === 'red' && state.vulnerable && move.attacks) {
+            return position({ blueRoots: 1 });
+        }
+        return state;
+    };
+
+    const result = analyzer.findMandatoryDefenses(
+        game, [safe, risky], 'blue', { red: 6, blue: 1 }, simulateMove, generateMoves
+    );
+
+    assert.equal(result.hasImmediateThreat, true);
+    assert.equal(result.hasStructuralThreat, true);
+    assert.deepEqual(result.moves, [safe]);
+    assert.equal(result.complete, true);
+});
+
 test('mandatory defense filters an attack that exposes a root to a verified reply', () => {
     const analyzer = new TacticalAnalyzer();
     const game = position({ blueRoots: 2 });
