@@ -4,6 +4,9 @@ import { Node } from './Node.js';
 export class GameState {
     constructor() {
         this.nodes = [];
+        // Node IDs are unique and stable for the lifetime of a state. Keep a
+        // derived index so search-time parent/ancestor lookups are O(1).
+        this._nodeById = new Map();
         this.currentTurn = 'red';
         this.nodeIdCounter = 0;
         this.isGameOver = false;
@@ -21,7 +24,7 @@ export class GameState {
             console.warn(`现在是 ${this.currentTurn} 的回合，不能由 ${owner} 操作！`);
             return null;
         }
-        const parentNode = parentId === null ? null : this.nodes.find(n => n.id === parentId && !n.isDestroyed);
+        const parentNode = parentId === null ? null : this.getNode(parentId);
         if (parentId !== null && (!parentNode || parentNode.owner !== owner)) {
             console.warn('拒绝创建节点：父节点不存在、已摧毁或属于另一方。');
             return null;
@@ -29,6 +32,7 @@ export class GameState {
         const newNode = new Node(this.generateId(), x, y, owner, parentId);
         newNode.areaId = areaId;
         this.nodes.push(newNode);
+        this._nodeById.set(newNode.id, newNode);
         if (parentId !== null) {
             parentNode.addChild(newNode.id);
             if (parentNode.isRoot) parentNode.hasUsedRootGrowth = true;
@@ -44,7 +48,7 @@ export class GameState {
 
     getAliveNodes() { return this.nodes.filter(n => !n.isDestroyed); }
     getAliveNodesByOwner(owner) { return this.nodes.filter(n => n.owner === owner && !n.isDestroyed); }
-    getNode(id) { return this.nodes.find(n => n.id === id); }
+    getNode(id) { return this._nodeById.get(id); }
     switchTurn() {
         if (this.isGameOver) return;
         // Frozen nodes remain unavailable until their owner completes a full turn.
@@ -54,7 +58,7 @@ export class GameState {
 
     deleteNodes(nodeIds) {
         // Deleting a node must also delete every descendant.
-        const byId = new Map(this.nodes.map(node => [node.id, node]));
+        const byId = this._nodeById;
         const idSet = new Set();
         const stack = [...nodeIds];
 
@@ -73,6 +77,7 @@ export class GameState {
             }
         }
         this.nodes = this.nodes.filter(node => !idSet.has(node.id));
+        for (const id of idSet) this._nodeById.delete(id);
         return [...idSet];
     }
 
@@ -81,11 +86,14 @@ export class GameState {
     // validation while still copying every mutable node field and child list.
     clone() {
         const copy = new GameState();
-        copy.nodes = this.nodes.map(source => {
+        copy.nodes = new Array(this.nodes.length);
+        for (let index = 0; index < this.nodes.length; index++) {
+            const source = this.nodes[index];
             const node = new Node(source.id, source.x, source.y, source.owner, source.parentId);
             Object.assign(node, source, { childrenIds: [...source.childrenIds] });
-            return node;
-        });
+            copy.nodes[index] = node;
+            copy._nodeById.set(node.id, node);
+        }
         copy.currentTurn = this.currentTurn;
         copy.nodeIdCounter = this.nodeIdCounter;
         copy.isGameOver = this.isGameOver;
@@ -189,7 +197,9 @@ export class GameState {
         }
 
         const state = new GameState();
-        state.nodes = data.nodes.map(raw => {
+        state.nodes = new Array(data.nodes.length);
+        for (let index = 0; index < data.nodes.length; index++) {
+            const raw = data.nodes[index];
             const node = new Node(raw.id, raw.x, raw.y, raw.owner, raw.parentId);
             Object.assign(node, raw, {
                 childrenIds: [...raw.childrenIds],
@@ -197,8 +207,9 @@ export class GameState {
                 // is sufficient evidence that the root has already grown.
                 hasUsedRootGrowth: raw.hasUsedRootGrowth ?? (raw.isRoot && raw.childrenIds.length > 0)
             });
-            return node;
-        });
+            state.nodes[index] = node;
+            state._nodeById.set(node.id, node);
+        }
         state.currentTurn = data.currentTurn;
         state.nodeIdCounter = data.nodeIdCounter;
         state.isGameOver = data.isGameOver;

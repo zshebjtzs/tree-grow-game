@@ -76,6 +76,32 @@ test('save round-trip preserves frozen state and rejects inconsistent child refe
 });
 
 
+test('node lookup index stays synchronized across growth, cloning, loading and cascade deletion', () => {
+    const game = new GameState();
+    const root = game.addNode(null, 0, 0, 1, 'red');
+    const branch = game.addNode(root.id, 1, 1, 2, 'red');
+    const leaf = game.addNode(branch.id, 2, 2, 3, 'red');
+
+    assert.equal(game.getNode(root.id), root);
+    assert.equal(game.getNode(branch.id), branch);
+    assert.equal(game.getNode(leaf.id), leaf);
+
+    const clone = game.clone();
+    assert.notEqual(clone.getNode(branch.id), branch);
+    assert.equal(clone.getNode(branch.id), clone.nodes[1]);
+    clone.deleteNodes([branch.id]);
+    assert.equal(clone.getNode(branch.id), undefined);
+    assert.equal(clone.getNode(leaf.id), undefined);
+    assert.equal(game.getNode(branch.id), branch);
+
+    const restored = GameState.fromJSON(game.toJSON());
+    assert.equal(restored.getNode(leaf.id), restored.nodes[2]);
+
+    const next = game.addNode(root.id, 3, 3, 4, 'red');
+    assert.ok(next);
+    assert.equal(game.getNode(next.id), next);
+});
+
 test('toJSON returns a detached snapshot of nodes and child arrays', () => {
     const game = new GameState();
     const root = game.addNode(null, 0, 0, 1, 'red');
