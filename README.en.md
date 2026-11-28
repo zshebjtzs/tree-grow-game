@@ -241,6 +241,7 @@ tree-grow-game/
 ├── THIRD_PARTY_NOTICES.md   # Third-party license notices
 ├── CONTRIBUTING.md          # Contribution guidelines
 ├── README-OFFLINE.txt       # Browser offline package instructions
+├── README.md                # Simplified Chinese project README
 ├── README.en.md             # English README
 ├── index.html               # Page entry point
 ├── package.json             # Dependencies and npm scripts
