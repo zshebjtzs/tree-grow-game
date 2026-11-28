@@ -216,6 +216,7 @@ tree-grow-game/
 │   ├── renderer/            # Canvas 2D 渲染
 │   ├── replay/              # 对局历史与回放数据校验
 │   ├── storage/             # 存档编解码
+│   ├── tutorial/            # 教程模块
 │   └── main.js              # 游戏入口与流程协调
 ├── scripts/                 # 启动、基准测试和开发辅助脚本
 ├── tests/                   # 集成测试
