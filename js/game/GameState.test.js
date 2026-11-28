@@ -16,6 +16,9 @@ test('child nodes require an alive parent owned by the acting player', () => {
     const redRoot = game.addNode(null, 10, 10, 1, 'red');
     assert.ok(redRoot);
     assert.equal(game.addNode(redRoot.id, 20, 20, 2, 'blue'), null);
+    redRoot.isDestroyed = true;
+    assert.equal(game.addNode(redRoot.id, 20, 20, 2, 'red'), null);
+    redRoot.isDestroyed = false;
     const blueRoot = game.addNode(null, 30, 30, 3, 'blue');
     assert.ok(blueRoot);
     assert.equal(game.addNode(blueRoot.id, 40, 40, 4, 'red'), null);
@@ -75,6 +78,32 @@ test('save round-trip preserves frozen state and rejects inconsistent child refe
     assert.throws(() => GameState.fromJSON(invalid), /父子节点关系无效/);
 });
 
+
+test('node lookup index stays synchronized across growth, cloning, loading and cascade deletion', () => {
+    const game = new GameState();
+    const root = game.addNode(null, 0, 0, 1, 'red');
+    const branch = game.addNode(root.id, 1, 1, 2, 'red');
+    const leaf = game.addNode(branch.id, 2, 2, 3, 'red');
+
+    assert.equal(game.getNode(root.id), root);
+    assert.equal(game.getNode(branch.id), branch);
+    assert.equal(game.getNode(leaf.id), leaf);
+
+    const clone = game.clone();
+    assert.notEqual(clone.getNode(branch.id), branch);
+    assert.equal(clone.getNode(branch.id), clone.nodes[1]);
+    clone.deleteNodes([branch.id]);
+    assert.equal(clone.getNode(branch.id), undefined);
+    assert.equal(clone.getNode(leaf.id), undefined);
+    assert.equal(game.getNode(branch.id), branch);
+
+    const restored = GameState.fromJSON(game.toJSON());
+    assert.equal(restored.getNode(leaf.id), restored.nodes[2]);
+
+    const next = game.addNode(root.id, 3, 3, 4, 'red');
+    assert.ok(next);
+    assert.equal(game.getNode(next.id), next);
+});
 
 test('toJSON returns a detached snapshot of nodes and child arrays', () => {
     const game = new GameState();

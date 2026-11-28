@@ -26,6 +26,43 @@ test('alpha-beta search chooses the maximin move', () => {
     assert.ok(result.cutoffs > 0, 'alpha-beta should prune at least one reply');
 });
 
+test('depth one reuses the complete root evaluation without applying or evaluating children twice', () => {
+    const engine = new SearchEngine({ now: () => 0 });
+    const applied = new Map();
+    const evaluated = new Map();
+    const root = { currentTurn: 'red', isGameOver: false, id: 'root' };
+    const moves = ['a', 'b', 'c'];
+    const result = engine.search({
+        rootState: root,
+        rootMoves: moves,
+        maxDepth: 1,
+        timeBudgetMs: 100,
+        getMoveKey: move => move,
+        getPositionKey: state => state.id,
+        applyMove: (_state, move) => {
+            applied.set(move, (applied.get(move) || 0) + 1);
+            return { id: move, currentTurn: 'blue', isGameOver: false, score: move === 'b' ? 9 : 3 };
+        },
+        generateMoves: () => [],
+        evaluate: state => {
+            evaluated.set(state.id, (evaluated.get(state.id) || 0) + 1);
+            return state.score;
+        },
+        orderMoves: (_state, candidates) => [...candidates].reverse()
+    });
+
+    assert.equal(result.move, 'b');
+    assert.equal(result.value, 9);
+    assert.equal(result.completedDepth, 1);
+    assert.equal(result.rootEvaluations, 3);
+    assert.equal(result.rootEvaluationCacheHits, 3);
+    for (const move of moves) {
+        assert.equal(applied.get(move), 1, `root child ${move} should only be simulated once`);
+        assert.equal(evaluated.get(move), 1, `root child ${move} should only be evaluated once`);
+    }
+});
+
+
 test('budget exhaustion keeps the last fully completed iteration', () => {
     let clock = 0;
     const engine = new SearchEngine({ now: () => clock++ });
@@ -34,7 +71,7 @@ test('budget exhaustion keeps the last fully completed iteration', () => {
         rootMoves: ['first', 'second'],
         maxDepth: 5,
         timeBudgetMs: 1000,
-        maxNodes: 2,
+        maxNodes: 15,
         getPositionKey: state => JSON.stringify(state),
         applyMove: (state, move, side) => side === 'red'
             ? { currentTurn: 'blue', isGameOver: false, branch: move, score: move === 'first' ? 5 : 1 }
@@ -49,7 +86,7 @@ test('budget exhaustion keeps the last fully completed iteration', () => {
 });
 
 
-test('search never exceeds the configured node budget', () => {
+test('search never exceeds the configured work budget', () => {
     const engine = new SearchEngine({ now: () => 0 });
     const result = engine.search({
         rootState: { currentTurn: 'red', isGameOver: false, ply: 0 },
@@ -68,8 +105,9 @@ test('search never exceeds the configured node budget', () => {
         orderMoves: (state, moves) => moves
     });
 
-    assert.equal(result.nodes, 1);
-    assert.ok(result.nodes <= 1);
+    assert.equal(result.workUnits, 1);
+    assert.ok(result.workUnits <= 1);
+    assert.equal(result.rootEvaluationComplete, false);
     assert.equal(result.completedDepth, 0,
         'an incomplete first iteration must not be reported as completed');
 });
@@ -567,4 +605,21 @@ test('search honors an absolute deadline shared with decision preparation', () =
     assert.equal(result.completedDepth, 0);
     assert.equal(result.nodes, 0,
         'the search phase must not restart a fresh budget after preparation used the shared deadline');
+});
+
+
+test('empty root candidate sets return the complete zero-work result shape', () => {
+    const result = new SearchEngine({ now: () => 0 }).search({
+        rootState: { currentTurn: 'red', score: 7 },
+        rootMoves: [],
+        evaluate: state => state.score,
+        maxDepth: 3,
+        maxNodes: 100
+    });
+    assert.equal(result.move, null);
+    assert.equal(result.value, 7);
+    assert.equal(result.nodes, 0);
+    assert.equal(result.workUnits, 0);
+    assert.equal(result.rootEvaluations, 0);
+    assert.equal(result.rootEvaluationComplete, true);
 });
