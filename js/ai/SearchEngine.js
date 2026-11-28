@@ -207,6 +207,7 @@ export class SearchEngine {
                     if (cachedValue === null) continue;
                     value = cachedValue;
                     stats.rootEvaluationCacheHits++;
+                    stats.nodes++;
                 } else {
                     const next = applyMove(rootState, move, getSideToMove(rootState));
                     if (!next) continue;
