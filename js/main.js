@@ -100,6 +100,7 @@ const menuBtn = document.getElementById('menuBtn');
 const redNodeCount = document.getElementById('red-node-count');
 const blueNodeCount = document.getElementById('blue-node-count');
 const modeIndicator = document.getElementById('mode-indicator');
+const mapSeedIndicator = document.getElementById('map-seed-indicator');
 const zoomOutBtn = document.getElementById('zoom-out-btn');
 const zoomInBtn = document.getElementById('zoom-in-btn');
 const fitMapBtn = document.getElementById('fit-map-btn');
@@ -116,6 +117,9 @@ const areaCountInput = document.getElementById('area-count-input');
 const generationSeedInput = document.getElementById('generation-seed-input');
 function isAIPlayer(side) {
     return Boolean(activeMatchConfig && isAIControlled(activeMatchConfig, side));
+}
+function updateMapSeedIndicator() {
+    if (mapSeedIndicator) mapSeedIndicator.textContent = `地图 ${mapAreaCount} · Seed ${generationSeed ?? '—'}`;
 }
 function getSideDifficulty(side) {
     return getAIConfig(activeMatchConfig, side)?.difficulty || 'medium';
@@ -376,7 +380,7 @@ function renderMatchResult(result) {
     resultMeta.replaceChildren(); const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
         `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
-    const meta = [modeLabel, ...aiSummary, '获胜方：' + winnerLabel];
+    const meta = [modeLabel, ...aiSummary, `地图 ${mapAreaCount} 区域`, `Seed ${generationSeed ?? '未知'}`, '获胜方：' + winnerLabel];
     if (result.historyIncomplete) meta.push('部分历史数据不可用'); meta.forEach(value => appendResultText(resultMeta, 'span', '', value));
     const overview = [['对局时长', formatMatchDuration(result.durationMs)], ['总回合数', result.totalTurns], ['红方最终存活', result.players.red.survivingNodes + ' 节点 / ' + result.players.red.survivingRoots + ' 根'], ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 / ' + result.players.blue.survivingRoots + ' 根']];
     resultOverview.replaceChildren(); for (const [label, value] of overview) { const card = document.createElement('div'); card.className = 'result-overview-card'; appendResultText(card, 'small', '', label); appendResultText(card, 'strong', '', value); resultOverview.appendChild(card); }
@@ -994,6 +998,7 @@ function applyLoadedGameData(data, sourceName = '存档') {
         generationSeed = data.generationSeed ?? null;
         openingRandom = generationSeed == null ? Math.random : createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
         applyMapSetupConfig({ areaCount: mapAreaCount, seed: generationSeed });
+        updateMapSeedIndicator();
         game = restoredGame;
 
         // Restore the match mode and difficulty saved with the game.
@@ -1575,6 +1580,7 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null) {
     generationSeed = selectedMapConfig.seed == null ? createRandomSeed() : normalizeSeed(selectedMapConfig.seed);
     applyMapSetupConfig({ areaCount: mapAreaCount, seed: selectedMapConfig.seed });
     openingRandom = createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
+    updateMapSeedIndicator();
     applySetupConfig(config);
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理上一局自动恢复记录失败：', error); }
     if (feedbackTimeoutId !== null) { clearTimeout(feedbackTimeoutId); feedbackTimeoutId = null; }
