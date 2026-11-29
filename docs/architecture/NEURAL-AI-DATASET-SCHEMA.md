@@ -192,7 +192,7 @@ source.kind 第一版允许：
 
 来源必须包含可追溯 ID。真实存档导入前应剔除昵称、账号、文件路径等非训练必要信息；数据集不保存个人身份信息。
 
-训练/验证/测试切分以 splitGroupId 为分组键。一个完整对局及其所有相邻局面、同 seed 的派生局面必须进入同一 split，禁止按单条 position 随机切分造成泄漏。对局来源不足以隔离时，暂不进入泛化测试集。
+训练/验证/测试切分以关联分组为边界：相同 gameId、splitGroupId 或 mapGeneratorVersion + map.seed 的样本必须进入同一 split。实现时将三个键通过并查集求传递闭包，避免不同身份字段之间的间接关联造成泄漏。禁止按单条 position 随机切分。独立分组不足三个时，拒绝生成虚假的空验证集/测试集。
 
 建议使用规范化内容哈希生成去重指纹，但哈希算法、规范化字段集合和版本必须固定；哈希不是样本身份或数据来源的替代品。
 
@@ -219,7 +219,7 @@ Schema v1 校验器至少检查：
 
 - N1-B — Position Suite：建立固定局面目录、分类、稳定 ID、来源与预期战术事实。
 - N1-C — Collector & Validator：实现通用 Schema v1 批量采集 API、正式规则/合法行动复核、结构化隔离报告和 JSON CLI；不同来源需先由专用适配器规范化为 Schema v1。
-- N1-D — Split & Export：实现按 gameId/seed 分组的数据切分、数据清单、可复现导出和泄漏检查。
+- N1-D — Split & Export：实现按 gameId、splitGroupId 和 mapGeneratorVersion+seed 传递关联分组的数据切分、SHA-256 Manifest、可复现 JSON 导出和重新加载校验。
 
 在 N1-C 开始前，必须先核实实际地图生成器版本的来源，以及现有 SearchEngine 是否能输出根行动分布；不能在 Schema 消费端猜测这两项信息。
 

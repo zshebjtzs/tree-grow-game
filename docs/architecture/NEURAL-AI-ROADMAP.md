@@ -272,11 +272,11 @@ L = lambda_policy * L_policy
 ## 7. 阶段路线与验收门槛
 
 - [x] **N0 — Feasibility & Benchmark Audit**：审查现有 AI、确认可复用组件、盘点基准工具、定义神经网络研究边界。
-- [ ] **N1 — Dataset Contract & Position Suite**：样本 schema、固定局面集、标签定义、数据隔离和导出验证。
+- [x] **N1 — Dataset Contract & Position Suite**：Schema、25 条固定局面、Collector/Validator、分组切分、数据清单与可复现导出均已实现。
   - [x] N1-A — Dataset Schema v1：定义样本身份、地图/状态、合法行动、标签来源、切分与校验契约。
   - [x] N1-B — Position Suite：建立 25 条固定局面（4 条既有性能 benchmark、1 条战斗反例、8 条人工设计的中盘/防守/残局/复杂拓扑局面、12 条来自独立 seed 的生产 Voronoi 开局与中盘局面）；全部状态通过正式规则重放，合法行动由 Adapter 生成并验证，地图可由 seeds 重建，Schema v1 样本身份/来源/版本/状态/legalActions/标签占位/splitGroupId 字段齐全。教师标签、通用 Collector/Validator 与数据切分导出仍属于 N1-C/N1-D。
   - [x] N1-C — Collector & Validator：实现通用 Schema v1 批量采集 API、地图/状态/标签校验、正式 Adapter 合法行动复核、重复身份检测、结构化隔离报告与 JSON CLI。输入限定为已规范化样本；存档/历史和教师搜索适配器尚未实现。
-  - [ ] N1-D — Split & Export：实现数据集分组切分与可复现导出。
+  - [x] N1-D — Split & Export：以 gameId、splitGroupId 和 mapGeneratorVersion+seed 的传递关联构造不可拆分组；采用固定 seed 的确定性分组切分；生成包含版本、比例、组数、样本数与 SHA-256 的 Manifest；CLI 写出 train/validation/test 并重新读取复验哈希和泄漏约束。独立组不足三个或任何样本未通过 N1-C 校验时拒绝导出。
 - [ ] **N2 — Offline Model Baseline**：Python/PyTorch 训练管线；MLP 与异构 GNN 的最小可比实验。
 - [ ] **N3 — Neural Evaluator Prototype**：离线推理与现有固定评估器差分，不接入正式玩家对局。
 - [ ] **N4 — Hybrid Search Integration**：Value / Policy 与现有搜索协作，保留 heuristic fallback。

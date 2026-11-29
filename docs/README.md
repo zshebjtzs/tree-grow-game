@@ -9,6 +9,7 @@ This directory separates current implementation guidance from historical enginee
 - [Neural AI Roadmap](./architecture/NEURAL-AI-ROADMAP.md): neural-network research, heterogeneous graph representation, hybrid search, model lifecycle, and staged validation.
 - [Neural AI Dataset Schema](./architecture/NEURAL-AI-DATASET-SCHEMA.md): versioned training-sample contract, state/topology representation, legal actions, label provenance, and dataset split rules.
 - [Neural AI Dataset Collector](./architecture/NEURAL-AI-DATASET-COLLECTOR.md): Schema v1 collection API, authoritative validation, quarantine reports, and JSON CLI.
+- [Neural AI Dataset Split & Export](./architecture/NEURAL-AI-DATASET-SPLIT-EXPORT.md): leakage-safe group splitting, deterministic manifests, SHA-256 integrity checks, and reproducible JSON exports.
 - [Neural AI Position Suite](./architecture/NEURAL-AI-POSITION-SUITE.md): fixed-position coverage, existing benchmark fixtures, validation requirements, and N1-B acceptance criteria.
 - [Interactive Tutorial](./systems/INTERACTIVE-TUTORIAL.md): current tutorial flow, isolated runtime, and implementation constraints.
 

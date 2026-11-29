@@ -14,7 +14,8 @@
     "benchmark:replay": "node scripts/benchmark-replay-save.js",
     "verify:pages": "node scripts/verify-pages-build.js",
     "analyze:ai-save": "node scripts/analyze-ai-save.js",
-    "collect:ai-dataset": "node scripts/collect-ai-dataset.js"
+    "collect:ai-dataset": "node scripts/collect-ai-dataset.js",
+    "split:ai-dataset": "node scripts/split-ai-dataset.js"
   },
   "dependencies": {
     "d3-delaunay": "^6.0.4"

@@ -1,0 +1,66 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { splitNeuralAIDataset, verifyNeuralAIDatasetExport } from './ai-dataset-splitter.js';
+
+function parseArgs(argv) {
+    const options = { input: null, outputDir: null, seed: 'treegrow-dataset-split-v1' };
+    for (let index = 0; index < argv.length; index++) {
+        const arg = argv[index];
+        if (arg === '--input') options.input = argv[++index] || null;
+        else if (arg === '--output-dir') options.outputDir = argv[++index] || null;
+        else if (arg === '--seed') options.seed = argv[++index] || null;
+        else if (arg === '--help' || arg === '-h') {
+            console.log('Usage: npm run split:ai-dataset -- --input dataset.json --output-dir ./dataset-export [--seed split-v1]');
+            process.exit(0);
+        } else throw new Error(`Unknown argument: ${arg}`);
+    }
+    if (!options.input || !options.outputDir || !options.seed) {
+        throw new Error('Both --input and --output-dir, plus a non-empty --seed, are required.');
+    }
+    return options;
+}
+
+function writeJson(path, value) {
+    writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function main() {
+    const options = parseArgs(process.argv.slice(2));
+    const inputPath = resolve(options.input);
+    const outputDir = resolve(options.outputDir);
+    const parsed = JSON.parse(readFileSync(inputPath, 'utf8'));
+    const samples = Array.isArray(parsed) ? parsed : parsed?.samples;
+    if (!Array.isArray(samples)) throw new TypeError('Input JSON must be an array or contain a samples array.');
+
+    const result = splitNeuralAIDataset(samples, { seed: options.seed, batchId: inputPath });
+    mkdirSync(outputDir, { recursive: true });
+    for (const name of ['train', 'validation', 'test']) {
+        writeJson(resolve(outputDir, `${name}.json`), {
+            schemaVersion: 1,
+            split: name,
+            samples: result.splits[name]
+        });
+    }
+    writeJson(resolve(outputDir, 'manifest.json'), result.manifest);
+
+    const reloaded = {};
+    for (const name of ['train', 'validation', 'test']) {
+        reloaded[name] = JSON.parse(readFileSync(resolve(outputDir, `${name}.json`), 'utf8')).samples;
+    }
+    const verification = verifyNeuralAIDatasetExport({ splits: reloaded, manifest: result.manifest });
+    if (!verification.valid) throw new Error(`export verification failed: ${JSON.stringify(verification.errors)}`);
+
+    console.log(`[AI Dataset Split] samples=${result.manifest.totalSamples} groups=${result.manifest.totalGroups}`);
+    for (const name of ['train', 'validation', 'test']) {
+        const item = result.manifest.splits[name];
+        console.log(`[AI Dataset Split] ${name}: ${item.sampleCount} samples / ${item.splitGroupCount} groups / ${(item.actualRatio * 100).toFixed(2)}%`);
+    }
+    console.log(`[AI Dataset Split] manifest: ${resolve(outputDir, 'manifest.json')}`);
+}
+
+try {
+    main();
+} catch (error) {
+    console.error(`[AI Dataset Split] ${error.message}`);
+    process.exitCode = 1;
+}
