@@ -1,7 +1,7 @@
 // js/main.js
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
-import { MapManager } from './core/MapManager.js';
+import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
 import { RuleEngine } from './game/RuleEngine.js';
@@ -827,6 +827,7 @@ async function getGameBlob() {
         mapSeeds: mapManager.seeds,
         areaCount: mapAreaCount,
         generationSeed,
+        mapGeneratorVersion: MAP_GENERATOR_VERSION,
         redBaseId: redBaseId,
         blueBaseId: blueBaseId,
         gamePhase: gamePhase,
@@ -1559,7 +1560,7 @@ function persistLastMatch() {
     try {
         localStorage.setItem(LAST_MATCH_KEY, JSON.stringify({
             schemaVersion: 2, gameState: game.toJSON(), mapSeeds: mapManager.seeds,
-            areaCount: mapAreaCount, generationSeed,
+            areaCount: mapAreaCount, generationSeed, mapGeneratorVersion: MAP_GENERATOR_VERSION,
             redBaseId, blueBaseId, gamePhase, isAIMode,
             playersConfig: activeMatchConfig?.players || null,
             playerSide: 'red',
