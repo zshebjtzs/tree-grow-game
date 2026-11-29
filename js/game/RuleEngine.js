@@ -1,4 +1,8 @@
 // js/game/RuleEngine.js
+
+// Increment RULES_VERSION whenever a gameplay rule changes incompatibly.
+export const RULESET_ID = 'tree-grow';
+export const RULES_VERSION = 1;
 export class RuleEngine {
     constructor(mapManager) {
         this.mapManager = mapManager;
