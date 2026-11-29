@@ -23,11 +23,6 @@ export class CanvasDrawer {
 
     get isLocked() { return this.mode === 'locked'; }
 
-    setTheme(theme) {
-        this.theme = theme === 'light' ? 'light' : 'dark';
-        return this.theme;
-    }
-
     setMode(mode) {
         if (mode !== 'locked' && mode !== 'unlocked') throw new TypeError('Viewport mode must be locked or unlocked');
         this.mode = mode;
