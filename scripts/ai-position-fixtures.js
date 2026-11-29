@@ -129,6 +129,14 @@ function createConnectedFixture(kind) {
         categories: kind === 'branching'
             ? ['branching', 'multi-route-expansion']
             : ['combat-proximity', 'tactical-contact'],
+        expectedFacts: kind === 'combat'
+            ? {
+                legalAttackExists: true,
+                attackerSide: 'blue',
+                attackTargetAreaId: 15,
+                removesDefendingRoot: true
+            }
+            : {},
         source: 'synthetic-benchmark',
         snapshot: { ...game.toJSON(), redBaseId: 1, blueBaseId: 26 },
         adjacency: sparse.adjacency,
