@@ -13,7 +13,7 @@ This directory separates current implementation guidance from historical enginee
 - [Neural AI Position Suite](./architecture/NEURAL-AI-POSITION-SUITE.md): fixed-position coverage, existing benchmark fixtures, validation requirements, and N1-B acceptance criteria.
 - [Neural AI Training Environment](./architecture/NEURAL-AI-TRAINING-ENVIRONMENT.md): isolated Python/PyTorch baseline, Schema v1 Dataset Loader, manifest verification, and cross-language CI.
 - [Neural AI Feature Encoder](./architecture/NEURAL-AI-FEATURE-ENCODER.md): versioned Area/Growth heterogeneous graph features, typed relations, legal-action indexing, and variable-size graph batching.
-- [Neural AI MLP Baseline](./architecture/NEURAL-AI-MLP-BASELINE.md): non-message-passing control model, provenance-aware Value/Policy targets, supervised training gates, and label-coverage requirements.
+- [Neural AI MLP Baseline](./architecture/NEURAL-AI-MLP-BASELINE.md): non-message-passing control model, provenance-aware Value/Policy targets, supervised training gates, and label-coverage requirements.\n- [Neural AI Save-History Collector](./architecture/NEURAL-AI-SAVE-HISTORY-COLLECTOR.md): validated existing save histories, offline teacher inference, outcome provenance, and N1-C collection.
 - [Interactive Tutorial](./systems/INTERACTIVE-TUTORIAL.md): current tutorial flow, isolated runtime, and implementation constraints.
 
 ## Architecture tracking
