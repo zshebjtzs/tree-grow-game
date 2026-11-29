@@ -37,9 +37,13 @@ Manifest v1 记录：
 
 ## 4. CLI
 
-输入可以是 JSON 数组，也可以是含 `samples` 数组的对象：
+输入可以是 JSON 数组、含 `samples` 数组的对象，或直接使用内置的 25 条 Position Suite：
 
 ```bash
+# 直接切分内置 Position Suite
+npm run split:ai-dataset -- --position-suite --output-dir ./dataset-export --seed experiment-001
+
+# 切分其他来源经 N1-C 校验的 Schema v1 JSON
 npm run split:ai-dataset -- --input dataset.json --output-dir ./dataset-export --seed experiment-001
 ```
 

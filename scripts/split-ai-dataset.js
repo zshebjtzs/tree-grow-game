@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { splitNeuralAIDataset, verifyNeuralAIDatasetExport } from './ai-dataset-splitter.js';
 
 function parseArgs(argv) {

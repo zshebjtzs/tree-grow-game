@@ -31,6 +31,28 @@ test('the production Position Suite can be split without violating its provenanc
     assert.deepEqual(verifyNeuralAIDatasetExport(result), { valid: true, errors: [] });
 });
 
+test('split CLI can export the built-in 25-position suite directly', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-position-suite-'));
+    try {
+        const outputDir = join(directory, 'export');
+        const cli = fileURLToPath(new URL('../scripts/split-ai-dataset.js', import.meta.url));
+        const result = spawnSync(process.execPath, [cli, '--position-suite', '--output-dir', outputDir, '--seed', 'position-suite-cli-v1'], {
+            encoding: 'utf8'
+        });
+        assert.equal(result.status, 0, result.stderr);
+        const splits = {};
+        for (const name of ['train', 'validation', 'test']) {
+            splits[name] = JSON.parse(readFileSync(join(outputDir, `${name}.json`), 'utf8')).samples;
+        }
+        const manifest = JSON.parse(readFileSync(join(outputDir, 'manifest.json'), 'utf8'));
+        assert.equal(manifest.totalSamples, 25);
+        assert.equal(manifest.batchId, 'position-suite-v1');
+        assert.deepEqual(verifyNeuralAIDatasetExport({ splits, manifest }), { valid: true, errors: [] });
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
 test('split CLI writes and reload-verifies all four export files', () => {
     const directory = mkdtempSync(join(tmpdir(), 'treegrow-n1d-'));
     try {
