@@ -1,0 +1,62 @@
+# Save-History Teacher Label Collector
+
+状态：首版实现；等待 CI 验收与真实存档验证。
+
+## Purpose
+
+`scripts/collect-ai-save-history.js` imports existing, complete TreeGrow save histories and derives Schema v1 training samples. It does not create, advance, or simulate a new match.
+
+The import pipeline:
+
+1. Decode the native `.sav` container or plain JSON.
+2. Validate the full save and history chain with `ReplaySaveValidator`.
+3. Require a complete, non-empty history, matching ruleset version, and the current explicit map-generator version.
+4. Reconstruct each historical pre-action state.
+5. Recompute the complete legal-action list through the existing `TreeGrowAIAdapter`.
+6. Run the configured teacher AI on that historical state and record its selected legal action as Schema v1 `chosen-action`.
+7. Attach Outcome only when the final history snapshot is terminal and both `lastMatchResult` and a finished `MatchTracker` agree on the winner and victory event.
+8. Run all generated samples through the existing N1-C Collector; invalid samples are quarantined.
+9. Export the accepted samples and a separate report. N1-D splitting remains a separate command and still requires at least three independent groups.
+
+## Usage
+
+One or more existing save files can be imported:
+
+```bash
+npm run collect:ai-save-history -- --input ./match-a.sav --input ./match-b.sav --output ./dataset/save-history.json --difficulty hard
+```
+
+The command writes:
+
+- `save-history.json`: accepted Schema v1 samples only.
+- `save-history.json.report.json`: per-file import summary, skipped positions, failures and N1-C quarantine details.
+
+A non-zero exit code is returned if any input failed, any sample was quarantined, or no sample was accepted. The report is retained for diagnosis.
+
+After accumulating enough independent games/maps, combine approved samples and run the existing N1-D splitter:
+
+```bash
+npm run split:ai-dataset -- --input ./dataset/combined.json --output-dir ./dataset/split --seed save-history-v1
+```
+
+The splitter independently revalidates every sample and checks grouping leakage.
+
+## Label semantics and limitations
+
+- Teacher Policy is `chosen-action`, not a search-root probability distribution. The selected move is stored as a one-hot target only after verifying it belongs to the rule-generated legal-action set.
+- The teacher ID includes the configured AI difficulty and rules version. Search budget, completed depth, node count and decision-completeness metadata are retained where available.
+- Re-running a teacher on a historical position is offline inference, not self-play: no action is applied to the historical state and no new game is generated.
+- The teacher label describes the current AI's preference, not ground-truth optimal play.
+- Teacher Value remains null. Raw PositionEvaluator scores are not silently normalized.
+- Outcome is attached only to a validated complete terminal history with a consistent MatchTracker victory event. Unfinished or incomplete histories receive no Outcome label.
+- Player names, account identifiers, local file paths and save filenames are not copied into samples. Game IDs are content-derived hashes of gameplay state and history.
+- Map seed is null when the save does not carry a reproducible generation seed. The split group then uses a hash of the verified map topology.
+- A single save normally contributes only one independent game group; it is not enough to create train/validation/test splits. Multiple independent groups are required.
+
+## Safety and validation boundary
+
+- The collector reads existing files only.
+- It never invokes the tournament runner, self-play, AI-vs-AI match generation, or the game runtime.
+- It does not alter the source save.
+- The authoritative ReplaySaveValidator, TreeGrowAIAdapter and N1-C Collector remain the validation authorities.
+- The resulting samples are not considered training-ready until the N1-D manifest export is successfully produced and reviewed.
