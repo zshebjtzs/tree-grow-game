@@ -1,20 +1,27 @@
 import { DIFFICULTY_LEVELS } from '../ai/DifficultyProfiles.js';
+import { normalizeMatchConfig, getMatchMode } from '../app/MatchSides.js';
 
 const SIDES=['red','blue'];
 const empty=()=>({growthCount:0,attackCount:0,successfulAttackCount:0,destroyedNodes:0,freezeCount:0,rootDestroyedCount:0,maxTreeSize:0,maxBranching:0,maxDepth:0,uniqueAreas:[]});
 const copy=value=>JSON.parse(JSON.stringify(value));
-const freeze=value=>{if(value&&typeof value==='object'&&!Object.isFrozen(value)){Object.freeze(value);Object.values(value).forEach(freeze);}return value;};
+const freeze=value=>{if(value&&typeof value==='object'&&!Object.isFrozen(value)){Object.freeze(value);Object.values(value).forEach(freeze);}};
 export class MatchTracker{
- constructor({startedAt=Date.now(),mode='pvp',difficulty='medium',historyIncomplete=false}={}){
-  if(!Number.isFinite(startedAt)||!['pvp','pve'].includes(mode)||!DIFFICULTY_LEVELS.includes(difficulty))throw new TypeError('对局统计初始化参数无效');
-  this.startedAt=startedAt;this.endedAt=null;this.mode=mode;this.difficulty=difficulty;this.historyIncomplete=!!historyIncomplete;this.totalTurns=0;
+ constructor({startedAt=Date.now(),mode='pvp',difficulty='medium',players=null,historyIncomplete=false}={}){
+  if(!Number.isFinite(startedAt)||!['pvp','pve','ai-vs-ai'].includes(mode)||!DIFFICULTY_LEVELS.includes(difficulty))throw new TypeError('对局统计初始化参数无效');
+  this.startedAt=startedAt;this.endedAt=null;this.mode=mode;this.difficulty=difficulty;
+  this.playersConfig=players?normalizeMatchConfig({players}).players:null;
+  this.historyIncomplete=!!historyIncomplete;this.totalTurns=0;
   this.players={red:empty(),blue:empty()};this.events=[];this.maxDestructionPerAttack={red:0,blue:0};this.rootCounts={red:0,blue:0};this.finished=false;
  }
- static start(game,config={},options={}){const t=new MatchTracker({...options,mode:config.mode||'pvp',difficulty:config.difficulty||'medium'});t.observe(game);t.rootCounts={red:game.getPlayerRootNodes('red').length,blue:game.getPlayerRootNodes('blue').length};return t;}
+ static start(game,config={},options={}){
+  const normalized=normalizeMatchConfig(config);
+  const t=new MatchTracker({...options,mode:getMatchMode(normalized),difficulty:normalized.players.red.control==='ai'?normalized.players.red.difficulty:normalized.players.blue.difficulty||'medium',players:normalized.players});
+  t.observe(game);t.rootCounts={red:game.getPlayerRootNodes('red').length,blue:game.getPlayerRootNodes('blue').length};return t;
+ }
  static fromJSON(data){
   try{
-   if(!data||data.schemaVersion!==1||!Number.isFinite(data.startedAt)||!['pvp','pve'].includes(data.mode)||!data.players||!Array.isArray(data.events)||!Number.isInteger(data.totalTurns)||data.totalTurns<0)return null;
-   const t=new MatchTracker({startedAt:data.startedAt,mode:data.mode,difficulty:data.difficulty,historyIncomplete:data.historyIncomplete});
+   if(!data||data.schemaVersion!==1||!Number.isFinite(data.startedAt)||!['pvp','pve','ai-vs-ai'].includes(data.mode)||!data.players||!Array.isArray(data.events)||!Number.isInteger(data.totalTurns)||data.totalTurns<0)return null;
+   const t=new MatchTracker({startedAt:data.startedAt,mode:data.mode,difficulty:data.difficulty,players:data.playersConfig,historyIncomplete:data.historyIncomplete});
    for(const side of SIDES){const p=data.players[side];if(!p||!['growthCount','attackCount','successfulAttackCount','destroyedNodes','freezeCount','rootDestroyedCount','maxTreeSize','maxBranching','maxDepth'].every(k=>Number.isInteger(p[k])&&p[k]>=0)||!Array.isArray(p.uniqueAreas))return null;t.players[side]=copy(p);}
    if(data.endedAt!=null&&!Number.isFinite(data.endedAt))return null;
    t.endedAt=data.endedAt??null;t.totalTurns=data.totalTurns;t.events=copy(data.events);
@@ -47,7 +54,7 @@ export class MatchTracker{
  getResult(game,at=Date.now()){
   const ended=this.endedAt??Math.max(at,this.startedAt),players=copy(this.players);for(const side of SIDES){players[side].survivingNodes=game.getAliveNodesByOwner(side).length;players[side].survivingRoots=game.getPlayerRootNodes(side).length;players[side].finalOccupiedAreas=[...new Set(game.getAliveNodesByOwner(side).map(n=>n.areaId))].length;players[side].attackConversionRate=players[side].attackCount?players[side].successfulAttackCount/players[side].attackCount:null;}
   const victory=[...this.events].reverse().find(e=>e.type==='VICTORY');
-  return freeze({schemaVersion:1,mode:this.mode,difficulty:this.mode==='pve'?this.difficulty:null,startedAt:this.startedAt,endedAt:this.endedAt,durationMs:Math.max(0,ended-this.startedAt),totalTurns:this.totalTurns,winner:victory?.side??null,winReason:victory?.reason??null,historyIncomplete:this.historyIncomplete,players,maxDestructionPerAttack:copy(this.maxDestructionPerAttack),events:copy(this.events)});
+  return freeze({schemaVersion:1,mode:this.mode,difficulty:this.mode==='pve'?this.difficulty:null,playersConfig:this.playersConfig?copy(this.playersConfig):null,startedAt:this.startedAt,endedAt:this.endedAt,durationMs:Math.max(0,ended-this.startedAt),totalTurns:this.totalTurns,winner:victory?.side??null,winReason:victory?.reason??null,historyIncomplete:this.historyIncomplete,players,maxDestructionPerAttack:copy(this.maxDestructionPerAttack),events:copy(this.events)});
  }
- toJSON(){return copy({schemaVersion:1,startedAt:this.startedAt,endedAt:this.endedAt,mode:this.mode,difficulty:this.difficulty,historyIncomplete:this.historyIncomplete,totalTurns:this.totalTurns,players:this.players,events:this.events,maxDestructionPerAttack:this.maxDestructionPerAttack,rootCounts:this.rootCounts,finished:this.finished});}
+ toJSON(){return copy({schemaVersion:1,startedAt:this.startedAt,endedAt:this.endedAt,mode:this.mode,difficulty:this.difficulty,playersConfig:this.playersConfig,historyIncomplete:this.historyIncomplete,totalTurns:this.totalTurns,players:this.players,events:this.events,maxDestructionPerAttack:this.maxDestructionPerAttack,rootCounts:this.rootCounts,finished:this.finished});}
 }
