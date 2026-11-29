@@ -162,6 +162,24 @@ function createConnectedFixture(kind) {
                     removesDefendingRoot: false
                 }
                 : {},
+        tacticalLabels: kind === 'combat'
+            ? [{
+                name: 'cascade-loss',
+                value: true,
+                perspective: 'blue',
+                verifier: 'rule-engine-simulation',
+                verificationDepth: 1
+            }]
+            : kind === 'combat-safe'
+                ? [{
+                    name: 'branch-protection',
+                    value: true,
+                    perspective: 'blue',
+                    verifier: 'rule-engine-simulation',
+                    verificationDepth: 1
+                }]
+                : [],
+        splitGroupId: 'split-synthetic-chord-graph-v1',
         rulesetId: RULESET_ID,
         rulesVersion: RULES_VERSION,
         mapGeneratorVersion: 'synthetic-graph-v1',
