@@ -82,8 +82,8 @@ Position Suite 是一组版本化、可恢复、可审计的固定局面，用�
 
 ## 7. 已完成的 N1-B 子工作
 
-- 将四个 benchmark 局面提取到 `scripts/ai-position-fixtures.js`，benchmark 与回归测试共用同一数据源。
-- 新增一个基于生产 `MapManager` 的确定性 Voronoi 开局局面，固定 seed 为 `20261129`；记录原始 seeds、地图尺寸、区域中心、邻接和地图生成器版本，并验证通过原始 seeds 可重建相同拓扑。
+- 将四个 benchmark 局面提取到 `scripts/ai-position-fixtures.js`，benchmark 与回归测试共用同一数据源；生产 Voronoi 局面只进入完整 Position Suite，不加入搜索微基准，避免改变现有性能基线的运行成本。
+- 新增一个基于生产 `MapManager` 的确定性 Voronoi 开局局面，固定 seed 为 `20261129`；记录原始 seeds、地图尺寸、区域中心、邻接和地图生成器版本，并验证通过原始 seeds 可重建相同拓扑。通过 `createNeuralAIPositionFixtures()` 纳入完整回归集，但不纳入 `createBenchmarkPositionFixtures()` 的搜索性能微基准。
 - 在 `RuleEngine.js` 显式导出 `RULESET_ID` 与 `RULES_VERSION`，为后续数据样本提供规则版本来源。
 - 为四个局面登记稳定 ID、覆盖分类和 `synthetic-benchmark` 来源标识。
 - 新增 `tests/ai-position-suite.test.js`：验证地图邻接对称性、区域中心、GameState 快照往返、按正式生长规则逐节点重放、合法行动集合确定性和合法性；并验证 combat 局面存在合法攻击，可通过正式模拟摧毁防守方根树。
