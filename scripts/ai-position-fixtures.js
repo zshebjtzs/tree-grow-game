@@ -230,7 +230,17 @@ export function createBenchmarkPositionFixtures() {
         createSparseFixture(),
         createQuietFixture(),
         createConnectedFixture('branching'),
-        createConnectedFixture('combat'),
+        createConnectedFixture('combat')
+    ];
+}
+
+/**
+ * Return the complete current neural-AI regression suite, including production
+ * map samples that are intentionally excluded from the search microbenchmark.
+ */
+export function createNeuralAIPositionFixtures() {
+    return [
+        ...createBenchmarkPositionFixtures(),
         createGeneratedOpeningFixture()
     ];
 }
