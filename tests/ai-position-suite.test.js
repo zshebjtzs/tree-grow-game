@@ -143,3 +143,37 @@ test('sparse fixture uses a connected long-range chord for its second blue branc
     assert.ok(sparse.adjacency[27].includes(40));
     assert.equal(sparse.snapshot.nodes.find(node => node.id === 7)?.areaId, 40);
 });
+
+test('combat fixture proves a legal attack that removes the defending root tree', () => {
+    const fixture = createBenchmarkPositionFixtures().find(item =>
+        item.id === 'benchmark-combat-v1'
+    );
+    assert.ok(fixture);
+    assert.deepEqual(fixture.expectedFacts, {
+        legalAttackExists: true,
+        attackerSide: 'blue',
+        attackTargetAreaId: 15,
+        removesDefendingRoot: true
+    });
+
+    const adapter = new TreeGrowAIAdapter({
+        adjacency: fixture.adjacency,
+        areaCenters: fixture.areaCenters
+    });
+    const state = adapter.createState(fixture.snapshot);
+    const bases = getBases(fixture.snapshot);
+    const attack = adapter.generateMoves(state, 'blue', bases).find(move =>
+        move.targetAreaId === fixture.expectedFacts.attackTargetAreaId
+    );
+
+    assert.ok(attack, 'expected the blue side to have a legal attack on area 15');
+    assert.equal(attack.attacks, true);
+
+    const next = adapter.simulateMove(state, attack, 'blue', bases, {
+        alreadyValidated: true
+    });
+    assert.ok(next);
+    assert.equal(next.isGameOver, true);
+    assert.equal(next.getPlayerRootNodes('red').length, 0);
+    assert.equal(next.getNode(fixture.snapshot.redBaseId), undefined);
+});
