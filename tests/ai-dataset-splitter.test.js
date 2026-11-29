@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
     splitNeuralAIDataset,
     verifyNeuralAIDatasetExport,
@@ -17,6 +22,38 @@ function allSamples() {
         source: { ...sample.source, sourceId: `split-test-${index}` }
     }));
 }
+
+test('the production Position Suite can be split without violating its provenance groups', () => {
+    const result = splitNeuralAIDataset(createNeuralAIPositionSamples(), { seed: 'position-suite-n1d-v1' });
+    assert.equal(result.manifest.totalSamples, 25);
+    assert.ok(result.manifest.totalGroups >= 3);
+    assert.ok(['train', 'validation', 'test'].every(name => result.splits[name].length > 0));
+    assert.deepEqual(verifyNeuralAIDatasetExport(result), { valid: true, errors: [] });
+});
+
+test('split CLI writes and reload-verifies all four export files', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-n1d-'));
+    try {
+        const input = join(directory, 'samples.json');
+        const outputDir = join(directory, 'export');
+        writeFileSync(input, JSON.stringify({ samples: allSamples() }));
+        const cli = fileURLToPath(new URL('../scripts/split-ai-dataset.js', import.meta.url));
+        const result = spawnSync(process.execPath, [cli, '--input', input, '--output-dir', outputDir, '--seed', 'cli-test'], {
+            encoding: 'utf8'
+        });
+        assert.equal(result.status, 0, result.stderr);
+        const splits = {};
+        for (const name of ['train', 'validation', 'test']) {
+            const payload = JSON.parse(readFileSync(join(outputDir, `${name}.json`), 'utf8'));
+            assert.equal(payload.split, name);
+            splits[name] = payload.samples;
+        }
+        const manifest = JSON.parse(readFileSync(join(outputDir, 'manifest.json'), 'utf8'));
+        assert.deepEqual(verifyNeuralAIDatasetExport({ splits, manifest }), { valid: true, errors: [] });
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
 
 test('split is deterministic and independent of input ordering', () => {
     const samples = allSamples();
