@@ -1,4 +1,4 @@
-import { normalizeMatchConfig, getAISides } from '../app/MatchSides.js';
+import { normalizeMatchConfig } from '../app/MatchSides.js';
 
 const SIDES = ['red', 'blue'];
 const emptyState = () => ({ uses: 0, coolingDown: false });
