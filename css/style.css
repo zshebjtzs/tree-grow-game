@@ -485,7 +485,20 @@
 @media(prefers-reduced-motion:reduce){.theme-toggle{transition:none}}
 
 
-/* Replay board canvas backdrop follows the active theme. */
+/* Replay workspace: theme the complete board column and its controls.
+   The map canvas itself keeps the original white board palette in both themes. */
+:root[data-theme="light"] .replay-board-column{
+    background:#fff;
+    border-color:rgba(49,82,74,.16);
+    box-shadow:0 8px 24px rgba(35,65,55,.06);
+}
+:root[data-theme="light"] .replay-board-heading{color:#30483f}
+:root[data-theme="light"] .replay-board-heading span{color:#82958b}
+:root[data-theme="light"] .replay-readonly-tag{
+    color:#397e68!important;
+    background:#edf5ef;
+    border-color:rgba(49,112,82,.18);
+}
 :root[data-theme="light"] .replay-canvas-container{
     border-color:rgba(63,104,91,.22);
     background:
@@ -501,3 +514,12 @@
     border-color:rgba(63,104,91,.22);
     box-shadow:0 12px 30px rgba(35,65,55,.12),0 0 0 1px rgba(63,104,91,.10);
 }
+:root[data-theme="light"] .replay-control-panel{color:#52675d}
+:root[data-theme="light"] .replay-speed-label{color:#71877c}
+:root[data-theme="light"] .replay-speed-select{
+    color:#405b4d;
+    background:#fff;
+    border-color:rgba(49,82,74,.2);
+}
+:root[data-theme="light"] .replay-progress-row{color:#71877c}
+:root[data-theme="light"] #replay-progress{accent-color:#4d9a78}
