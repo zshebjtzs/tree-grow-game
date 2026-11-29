@@ -51,7 +51,7 @@ test('manifest hashes and reloaded split export verify; tampering is detected', 
     const result = splitNeuralAIDataset(allSamples(), { seed: 'manifest-seed' });
     assert.deepEqual(verifyNeuralAIDatasetExport(result), { valid: true, errors: [] });
     const tampered = structuredClone(result);
-    tampered.splits.test[0].position.sideToMove = 'blue';
+    tampered.splits.test[0].source.sourceId = 'tampered-source';
     const verification = verifyNeuralAIDatasetExport(tampered);
     assert.equal(verification.valid, false);
     assert.ok(verification.errors.some(error => error.code === 'SPLIT_HASH_MISMATCH'));
