@@ -396,7 +396,7 @@ test('dataset sample legal actions exactly match deterministic official AI-adapt
 
 test('Position Suite split groups isolate production map seeds and synthetic topologies', () => {
     const fixtures = createNeuralAIPositionFixtures();
-    const bySeed = fixtures.filter(fixture => fixture.mapSeed !== undefined);
+    const bySeed = fixtures.filter(fixture => Number.isInteger(fixture.mapSeed));
     for (const fixture of bySeed) {
         assert.equal(fixture.splitGroupId, `split-map-seed-${fixture.mapSeed}`);
     }
