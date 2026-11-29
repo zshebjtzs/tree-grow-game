@@ -177,7 +177,7 @@ export function buildSaveHistorySamples(rawData, validated, { difficulty = 'hard
         };
 
         if (legalActions.length > 0) {
-            const selected = teacher.getBestMove({ ...state.toJSON(), ...bases }, record.side);
+            const selected = teacher.getBestMove({ ...state.toJSON(), redBaseId: bases.red, blueBaseId: bases.blue }, record.side);
             const selectedKey = selected
                 ? `${selected.parentNodeId}:${selected.targetAreaId}`
                 : null;
