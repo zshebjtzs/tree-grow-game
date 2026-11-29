@@ -483,3 +483,21 @@
 :root[data-theme="light"] .tutorial-screen .toolbar-button,:root[data-theme="light"] .replay-screen .toolbar-button{color:#4b6259;background:#fff;border-color:rgba(49,82,74,.2)}
 @media(max-width:520px){.theme-toggle-label{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.theme-toggle{transition:none}}
+
+
+/* Replay board canvas backdrop follows the active theme. */
+:root[data-theme="light"] .replay-canvas-container{
+    border-color:rgba(63,104,91,.22);
+    background:
+        radial-gradient(ellipse at 50% 48%,rgba(115,170,145,.12),transparent 68%),
+        linear-gradient(rgba(69,111,96,.055) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(69,111,96,.055) 1px,transparent 1px),
+        linear-gradient(145deg,#edf4ef,#e4eee8 62%,#f3f7f4);
+}
+:root[data-theme="light"] .replay-canvas-container::before{
+    background:radial-gradient(ellipse at center,transparent 48%,rgba(48,84,66,.08) 100%);
+}
+:root[data-theme="light"] #replayCanvas{
+    border-color:rgba(63,104,91,.22);
+    box-shadow:0 12px 30px rgba(35,65,55,.12),0 0 0 1px rgba(63,104,91,.10);
+}
