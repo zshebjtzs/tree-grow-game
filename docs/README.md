@@ -4,8 +4,14 @@ This directory separates current implementation guidance from historical enginee
 
 ## Current documentation
 
+- [Multi-mode Architecture](./architecture/MULTI-MODE-ARCHITECTURE.md): TreeGrow 2.0 target architecture, mode/ruleset boundaries, shared infrastructure, compatibility strategy, and staged migration roadmap.
 - [AI Architecture](./architecture/AI-ARCHITECTURE.md): current AI decision pipeline, adapter contract, search-engine boundary, and six difficulty budgets.
 - [Interactive Tutorial](./systems/INTERACTIVE-TUTORIAL.md): current tutorial flow, isolated runtime, and implementation constraints.
+
+## Architecture tracking
+
+- [Issue #30 — Multi-mode architecture and integration](https://github.com/zshebjtzs/tree-grow-game/issues/30): implementation phases, decisions, and acceptance tracking.
+- [Issue #25 — Classic, Campaign, and Quick modes](https://github.com/zshebjtzs/tree-grow-game/issues/25): product and gameplay design for each mode.
 
 ## Historical archive
 
@@ -26,4 +32,3 @@ The archive preserves records from completed development stages. These documents
 
 - [Replay/Save F3–F5 Acceptance](./archive/replay/REPLAY-SAVE-F3-F5-ACCEPTANCE.md)
 - [Replay/Save Performance Baseline](./archive/replay/REPLAY-SAVE-PERFORMANCE-BASELINE.md)
-
