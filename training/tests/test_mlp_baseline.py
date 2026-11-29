@@ -45,15 +45,45 @@ class MLPBaselineTests(unittest.TestCase):
         self.assertEqual(targets.policy.tolist(), [0.75, 0.25])
         self.assertIsNone(targets.value)
 
+    def test_schema_v1_chosen_action_maps_to_one_hot_legal_target(self):
+        sample = make_sample()
+        sample["labels"]["teacherPolicy"] = {
+            "kind": "chosen-action",
+            "teacherId": "fixture-teacher",
+            "perspective": "red",
+            "actions": [
+                {"action": {"parentNodeId": 10, "targetAreaId": 2}, "probability": 1.0}
+            ],
+        }
+        targets = build_supervised_targets(sample, encode_sample(sample))
+        self.assertEqual(targets.policy.tolist(), [1.0, 0.0])
+        self.assertEqual(targets.policy_source, "chosen-action:fixture-teacher")
+
     def test_rejects_policy_action_outside_legal_action_set(self):
         sample = make_sample()
         sample["labels"]["teacherPolicy"] = {
             "kind": "chosen-action",
             "teacherId": "fixture-teacher",
             "perspective": "red",
-            "action": {"parentNodeId": 10, "targetAreaId": 6},
+            "actions": [
+                {"action": {"parentNodeId": 10, "targetAreaId": 6}, "probability": 1.0}
+            ],
         }
         with self.assertRaisesRegex(ValueError, "not legal"):
+            build_supervised_targets(sample, encode_sample(sample))
+
+    def test_rejects_malformed_chosen_action_cardinality_and_probability(self):
+        sample = make_sample()
+        sample["labels"]["teacherPolicy"] = {
+            "kind": "chosen-action", "teacherId": "fixture-teacher",
+            "perspective": "red", "actions": [],
+        }
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            build_supervised_targets(sample, encode_sample(sample))
+        sample["labels"]["teacherPolicy"]["actions"] = [
+            {"action": {"parentNodeId": 10, "targetAreaId": 2}, "probability": 0.5}
+        ]
+        with self.assertRaisesRegex(ValueError, "must equal one"):
             build_supervised_targets(sample, encode_sample(sample))
 
     def test_outcome_is_converted_to_side_to_move_perspective(self):
@@ -81,7 +111,7 @@ class MLPBaselineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "scale must explicitly"):
             build_supervised_targets(sample, encode_sample(sample))
 
-    def test_one_epoch_trains_from_explicit_fixture_labels(self):
+    def test_one_epoch_trains_from_schema_v1_outcome_and_chosen_action(self):
         sample = make_sample()
         sample["labels"]["outcome"] = {
             "winner": "red", "result": "win", "perspective": "red",
@@ -90,7 +120,9 @@ class MLPBaselineTests(unittest.TestCase):
         sample["labels"]["teacherPolicy"] = {
             "kind": "chosen-action", "teacherId": "unit-test-teacher",
             "perspective": "red",
-            "action": {"parentNodeId": 10, "targetAreaId": 2},
+            "actions": [
+                {"action": {"parentNodeId": 10, "targetAreaId": 2}, "probability": 1.0}
+            ],
         }
         model = TreeGrowMLP()
         optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
