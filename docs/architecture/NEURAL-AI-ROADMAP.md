@@ -288,4 +288,4 @@ L = lambda_policy * L_policy
 5. 第一版不需要 MuZero，也不需要让神经网络学习规则模拟。优先完成监督学习、Value Head、Policy Head 与现有搜索的融合验证。
 6. 当前不修改正式 AI 行为，不引入 Python / ONNX 运行时依赖，不运行自我对弈或锦标赛。
 
-后续进度、实验结论与设计变更统一在 [Neural AI 跟踪 Issue](https://github.com/zshebjtzs/tree-grow-game/issues) 维护，并同步更新本文。
+后续进度、实验结论与设计变更统一在 [Issue #44 — 神经网络与混合搜索系统](https://github.com/zshebjtzs/tree-grow-game/issues/44) 维护，并同步更新本文。
