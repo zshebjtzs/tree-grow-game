@@ -122,7 +122,12 @@ function createConnectedFixture(kind) {
         game.currentTurn = 'red';
         const redRoot = game.addNode(null, 0, 0, 1, 'red');
         const redBranch = game.addNode(redRoot.id, 130, 0, 14, 'red');
-        game.addNode(redBranch.id, 140, 0, kind === 'combat' ? 15 : 13, 'red');
+        game.addNode(redBranch.id, 140, 0, 15, 'red');
+        if (kind === 'combat-safe') {
+            // The second child makes area 14 a branching ancestor. Combat on
+            // area 15 removes that child but must preserve the branch and root.
+            game.addNode(redBranch.id, 120, 0, 13, 'red');
+        }
 
         game.currentTurn = 'blue';
         const blueRoot = game.addNode(null, 250, 0, 26, 'blue');
