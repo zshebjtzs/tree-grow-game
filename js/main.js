@@ -51,9 +51,24 @@ function applyTheme(theme, persist = true) {
     }
 }
 applyTheme(document.documentElement.dataset.theme, false);
+
+function mountThemeToggle() {
+    const activeScreen = document.querySelector('#app > section:not([hidden])');
+    const host = activeScreen?.querySelector('[data-theme-host]');
+    if (host && themeToggle && themeToggle.parentElement !== host) host.appendChild(themeToggle);
+}
+
 themeToggle?.addEventListener('click', () => {
     applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
 });
+
+const themeHostObserver = new MutationObserver(mountThemeToggle);
+themeHostObserver.observe(document.getElementById('app'), {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['hidden']
+});
+mountThemeToggle();
 
 let activeMatchConfig = null;
 let matchTracker = null;
@@ -1083,6 +1098,7 @@ function showAppScreen(screen) {
     resultScreen.hidden = screen !== 'result';
     replayScreen.hidden = screen !== 'replay';
     document.body.dataset.screen = screen;
+    mountThemeToggle();
     if (screen === 'game') requestAnimationFrame(() => fitGameCanvas());
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
     if (screen === 'menu') updateMenuUI();
