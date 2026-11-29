@@ -219,6 +219,29 @@ test('mandatory-defense fixture contains a verified immediate base threat and co
     );
     assert.ok(blueWinningMove, 'blue must have an immediate legal attack on the red base');
     assert.equal(blueWinningMove.attacks, true);
+
+    const redMoves = adapter.generateMoves(state, 'red', bases);
+    assert.ok(redMoves.length > 1, 'the position should contain tempting non-defensive alternatives');
+    for (const move of redMoves) {
+        const next = adapter.simulateMove(state, move, 'red', bases, {
+            alreadyValidated: true
+        });
+        assert.ok(next);
+        if (move.targetAreaId === fixture.expectedFacts.attackTargetAreaId) {
+            assert.equal(next.isGameOver, true);
+            assert.equal(next.getPlayerRootNodes('blue').length, 0);
+            continue;
+        }
+        assert.equal(next.isGameOver, false);
+        const retainedThreat = adapter.generateMoves(next, 'blue', bases).some(candidate =>
+            candidate.targetAreaId === fixture.snapshot.redBaseId
+        );
+        assert.equal(
+            retainedThreat,
+            true,
+            `non-defensive move to area ${move.targetAreaId} must leave blue's immediate base threat intact`
+        );
+    }
 });
 
 test('full-board endgame has exactly one legal immediate winning action', () => {
