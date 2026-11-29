@@ -274,7 +274,7 @@ L = lambda_policy * L_policy
 - [x] **N0 — Feasibility & Benchmark Audit**：审查现有 AI、确认可复用组件、盘点基准工具、定义神经网络研究边界。
 - [ ] **N1 — Dataset Contract & Position Suite**：样本 schema、固定局面集、标签定义、数据隔离和导出验证。
   - [x] N1-A — Dataset Schema v1：定义样本身份、地图/状态、合法行动、标签来源、切分与校验契约。
-  - [ ] N1-B — Position Suite：建立固定局面集（进行中；已登记现有 benchmark fixture、覆盖矩阵与验收标准，尚未完成规则验证和自动化回归）。
+  - [ ] N1-B — Position Suite：建立固定局面集（进行中；已提取 4 个可复用 benchmark fixture，修复 1 个非法父子区域连接，并增加规则重放、拓扑与合法行动回归测试；覆盖数量和战术局面仍不足）。
   - [ ] N1-C — Collector & Validator：实现采集器与 Schema 校验器。
   - [ ] N1-D — Split & Export：实现数据集分组切分与可复现导出。
 - [ ] **N2 — Offline Model Baseline**：Python/PyTorch 训练管线；MLP 与异构 GNN 的最小可比实验。
