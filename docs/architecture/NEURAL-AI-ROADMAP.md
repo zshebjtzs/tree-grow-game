@@ -1,6 +1,6 @@
 # TreeGrow Neural AI：架构与研究路线
 
-状态：N0 可行性审计与评测设计已完成；尚未引入模型、训练代码或运行时依赖。本文是持续维护的研究基线，不是一次性实现清单。
+状态：N0、N1 已完成；N2-A Python/PyTorch 环境基线已建立，等待 CI 验证。N2-B 数据读取与后续模型工作尚未开始。本文是持续维护的研究基线，不是一次性实现清单。
 
 ## 1. 目标与设计原则
 
@@ -103,6 +103,7 @@ Game State
 **Value Head**
 
 输入局面及评估视角，输出有界价值，例如当前行动方的胜负倾向。训练标签需要明确区分：
+
 - 搜索教师的估值（teacher value）：反映当前教师搜索与评估器的判断；
 - 终局结果（outcome）：来自完整对局的真实结果；
 - 战术标签（tactical label）：例如是否存在立即胜利或已验证的强制防守。
@@ -185,6 +186,7 @@ L = lambda_policy * L_policy
 ### N3 — Neural Evaluator 接入
 
 将神经网络封装为独立 evaluator/provider，与现有固定权重评估器并存：
+
 - `heuristic`：当前固定权重评估；
 - `neural`：模型 Value Head；
 - `hybrid`：受控融合两者。
@@ -198,6 +200,7 @@ L = lambda_policy * L_policy
 ### N5 — 运行时推理与模型交付
 
 训练端使用 Python + PyTorch。模型导出格式与运行时待原型比较；ONNX Runtime Web 是候选，而非预先锁定。验证：
+
 - Web Worker 与浏览器支持；
 - WebView2 桌面环境兼容性；
 - CPU / WebGPU 可用性与回退；
@@ -230,6 +233,7 @@ L = lambda_policy * L_policy
 ### B. 固定局面决策质量
 
 建立版本化位置集，覆盖：
+
 - 安静扩张与分支构造；
 - 基地竞速、路线阻断与空间受限；
 - 单根暴露、多根同时受威胁；
@@ -278,6 +282,12 @@ L = lambda_policy * L_policy
   - [x] N1-C — Collector & Validator：实现通用 Schema v1 批量采集 API、地图/状态/标签校验、正式 Adapter 合法行动复核、重复身份检测、结构化隔离报告与 JSON CLI。输入限定为已规范化样本；存档/历史和教师搜索适配器尚未实现。
   - [x] N1-D — Split & Export：以 gameId、splitGroupId 和 mapGeneratorVersion+seed 的传递关联构造不可拆分组；采用固定 seed 的确定性分组切分；生成包含版本、比例、组数、样本数与 SHA-256 的 Manifest；CLI 写出 train/validation/test 并重新读取复验哈希和泄漏约束。独立组不足三个或任何样本未通过 N1-C 校验时拒绝导出。
 - [ ] **N2 — Offline Model Baseline**：Python/PyTorch 训练管线；MLP 与异构 GNN 的最小可比实验。
+  - [ ] N2-A — Python/PyTorch 环境：固定 Python/PyTorch 版本，建立独立训练包、CPU smoke test 和 CI。
+  - [ ] N2-B — Dataset Loader：严格读取 Schema v1，保留样本身份、来源和 split 边界。
+  - [ ] N2-C — Feature Encoder：从原始状态确定性派生 Area/Growth 异构图张量并分配新 featureVersion。
+  - [ ] N2-D — MLP Baseline：建立最小可训练模型和训练/验证流程。
+  - [ ] N2-E — Heterogeneous GNN：实现关系感知消息传递并与 MLP 对照。
+  - [ ] N2-F — Experiment Report：记录配置、随机种子、数据版本、模型产物与验证指标。
 - [ ] **N3 — Neural Evaluator Prototype**：离线推理与现有固定评估器差分，不接入正式玩家对局。
 - [ ] **N4 — Hybrid Search Integration**：Value / Policy 与现有搜索协作，保留 heuristic fallback。
 - [ ] **N5 — Runtime Packaging**：浏览器 Worker / WebView2 推理、模型版本治理与性能验收。
