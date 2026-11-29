@@ -379,7 +379,7 @@ function failAITurn(message) {
     game.isGameOver = true;
     updateUI();
     renderGame();
-    alert('AI 对战发生错误，已停止本局游戏。请重新开始或切换双人模式。');
+    alert('AI 行动发生错误，已停止本局游戏。请检查 Worker 环境或重新配置双方控制方式。');
 }
 
 if (window.Worker) {
