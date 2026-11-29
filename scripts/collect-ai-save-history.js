@@ -1,0 +1,312 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { pathToFileURL } from 'node:url';
+
+import { MapManager, MAP_GENERATOR_VERSION } from '../js/core/MapManager.js';
+import { GameState } from '../js/game/GameState.js';
+import { MatchTracker } from '../js/game/MatchTracker.js';
+import { AIController } from '../js/ai/AIController.js';
+import { TreeGrowAIAdapter } from '../js/ai/TreeGrowAIAdapter.js';
+import { DIFFICULTY_LEVELS } from '../js/ai/DifficultyProfiles.js';
+import { RULESET_ID, RULES_VERSION } from '../js/game/RuleEngine.js';
+import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
+import { collectNeuralAIDataset, DATASET_COLLECTOR_VERSION } from './ai-dataset-collector.js';
+
+const SAVE_MAGIC = Buffer.from([0x54, 0x47, 0x53, 0x56, 0x01, 0x0a]);
+
+function canonicalize(value) {
+    if (Array.isArray(value)) return value.map(canonicalize);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+}
+
+function sha256(value) {
+    const text = typeof value === 'string' ? value : JSON.stringify(canonicalize(value));
+    return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+function readSave(path) {
+    const bytes = readFileSync(path);
+    const jsonBytes = bytes.subarray(0, SAVE_MAGIC.length).equals(SAVE_MAGIC)
+        ? gunzipSync(bytes.subarray(SAVE_MAGIC.length))
+        : bytes;
+    return JSON.parse(jsonBytes.toString('utf8'));
+}
+
+function confirmedOutcome(validated) {
+    const history = validated.history;
+    if (history.historyIncomplete || !history.actions.length) return null;
+    const finalSnapshot = history.actions.at(-1).after;
+    const result = finalSnapshot?.lastMatchResult;
+    const tracker = finalSnapshot?.matchTracker
+        ? MatchTracker.fromJSON(finalSnapshot.matchTracker)
+        : null;
+    if (finalSnapshot?.gameState?.isGameOver !== true ||
+        !result || result.schemaVersion !== 1 ||
+        !['red', 'blue'].includes(result.winner) ||
+        !tracker || !tracker.finished || !Number.isFinite(tracker.endedAt)) {
+        return null;
+    }
+    const victory = [...tracker.events].reverse().find(event => event.type === 'VICTORY');
+    if (!victory || victory.side !== result.winner ||
+        !['enemy_base_reached', 'all_roots_destroyed'].includes(victory.reason)) {
+        return null;
+    }
+    return {
+        winner: result.winner,
+        result: 'win',
+        perspective: 'red',
+        value: result.winner === 'red' ? 1 : -1,
+        termination: victory.reason,
+        gameComplete: true
+    };
+}
+
+function createGameIdentity(rawData, history) {
+    const identity = {
+        mapSeeds: rawData.mapSeeds,
+        generationSeed: rawData.generationSeed ?? null,
+        mapGeneratorVersion: rawData.mapGeneratorVersion,
+        redBaseId: rawData.redBaseId,
+        blueBaseId: rawData.blueBaseId,
+        initialSnapshot: history.initialSnapshot,
+        actions: history.actions.map(record => ({
+            side: record.side,
+            action: record.action,
+            before: record.before,
+            after: record.after
+        }))
+    };
+    return `save-history-${sha256(identity)}`;
+}
+
+/**
+ * Convert one ReplaySaveValidator-approved history into Schema v1 samples.
+ * Teacher inference labels historical states; it never advances or generates a game.
+ */
+export function buildSaveHistorySamples(rawData, validated, { difficulty = 'hard' } = {}) {
+    if (!DIFFICULTY_LEVELS.includes(difficulty)) throw new TypeError(`Unknown teacher difficulty: ${difficulty}`);
+    const { history, mapManager, mapAreas } = validated;
+    if (!history || history.historyIncomplete || history.actions.length === 0) {
+        throw new Error('A complete, non-empty match history is required; incomplete save histories are not eligible.');
+    }
+    if (history.rulesetVersion !== RULES_VERSION) {
+        throw new Error(`History ruleset version ${history.rulesetVersion} does not match runtime version ${RULES_VERSION}.`);
+    }
+    if (!Number.isInteger(rawData.mapGeneratorVersion) ||
+        rawData.mapGeneratorVersion !== MAP_GENERATOR_VERSION) {
+        throw new Error('Save mapGeneratorVersion is missing or does not match the current verified generator.');
+    }
+    if (rawData.generationSeed != null &&
+        (!Number.isInteger(rawData.generationSeed) || rawData.generationSeed < 0)) {
+        throw new Error('Save generationSeed is invalid.');
+    }
+
+    const gameId = createGameIdentity(rawData, history);
+    const mapGeneratorVersion = String(rawData.mapGeneratorVersion);
+    const mapSeed = rawData.generationSeed ?? null;
+    const mapFingerprint = sha256({
+        mapGeneratorVersion,
+        mapSeeds: rawData.mapSeeds,
+        adjacency: mapManager.adjacency,
+        centers: mapAreas.map(area => area.center)
+    });
+    const splitGroupId = mapSeed === null
+        ? `map-topology-${mapFingerprint}`
+        : `map-v${mapGeneratorVersion}-seed-${mapSeed}`;
+    const areaCenters = mapAreas.map(area => [area.center.x, area.center.y]);
+    const adjacency = Object.fromEntries(Object.entries(mapManager.adjacency)
+        .map(([id, neighbors]) => [id, [...neighbors]]));
+    const bases = { red: rawData.redBaseId, blue: rawData.blueBaseId };
+    const adapter = new TreeGrowAIAdapter({ adjacency, areaCenters });
+    const teacher = new AIController(difficulty, adjacency, areaCenters, adapter);
+    const teacherId = `treegrow-search-${difficulty}-classic-v${RULES_VERSION}`;
+    const outcome = confirmedOutcome(validated);
+    const samples = [];
+    const skipped = [];
+
+    for (const record of history.actions) {
+        if (record.action.type !== 'growth') {
+            skipped.push({ sequence: record.sequence, reason: 'non-growth-action' });
+            continue;
+        }
+        const state = GameState.fromJSON(record.before.gameState);
+        if (state.currentTurn !== record.side || state.isGameOver) {
+            throw new Error(`History action ${record.sequence} does not describe a live position for its recorded side.`);
+        }
+        const legalActions = adapter.generateMoves(state, record.side, bases).map(move => ({
+            parentNodeId: move.parentNodeId,
+            targetAreaId: move.targetAreaId
+        }));
+        const sampleId = `${gameId}-ply-${String(record.sequence).padStart(6, '0')}`;
+        const sample = {
+            schemaVersion: 1,
+            sampleId,
+            gameId,
+            positionIndex: record.sequence,
+            rulesetId: RULESET_ID,
+            rulesVersion: `classic-v${RULES_VERSION}`,
+            mapGeneratorVersion,
+            featureVersion: 'raw-state-v1',
+            source: {
+                kind: 'save-history',
+                sourceId: gameId,
+                collectorVersion: DATASET_COLLECTOR_VERSION
+            },
+            map: {
+                seed: mapSeed,
+                areaCount: mapAreas.length,
+                areaCenters,
+                adjacency
+            },
+            position: {
+                sideToMove: record.side,
+                redBaseId: rawData.redBaseId,
+                blueBaseId: rawData.blueBaseId,
+                gameState: state.toJSON()
+            },
+            legalActions,
+            labels: {
+                teacherPolicy: null,
+                teacherValue: null,
+                outcome: outcome ? structuredClone(outcome) : null,
+                tactical: []
+            },
+            splitGroupId
+        };
+
+        if (legalActions.length > 0) {
+            const selected = teacher.getBestMove(state.toJSON(), record.side);
+            const selectedKey = selected
+                ? `${selected.parentNodeId}:${selected.targetAreaId}`
+                : null;
+            const legalKeys = new Set(legalActions.map(action => `${action.parentNodeId}:${action.targetAreaId}`));
+            if (selectedKey && !legalKeys.has(selectedKey)) {
+                throw new Error(`Teacher returned a non-legal action at history position ${record.sequence}.`);
+            }
+            if (selectedKey) {
+                const stats = teacher.lastSearchStats || {};
+                sample.labels.teacherPolicy = {
+                    kind: 'chosen-action',
+                    teacherId,
+                    perspective: record.side,
+                    actions: [{
+                        action: {
+                            parentNodeId: selected.parentNodeId,
+                            targetAreaId: selected.targetAreaId
+                        },
+                        probability: 1.0
+                    }],
+                    searchConfig: {
+                        difficulty,
+                        configuredTargetMs: stats.configuredTargetMs ?? null,
+                        completedDepth: stats.completedDepth ?? null,
+                        nodes: stats.nodes ?? null,
+                        elapsedMs: stats.totalMs ?? null,
+                        preparationComplete: stats.preparationComplete ?? null,
+                        tacticalDecisionComplete: stats.tacticalDecisionComplete ?? null
+                    }
+                };
+            } else {
+                skipped.push({ sequence: record.sequence, reason: 'teacher-returned-no-action' });
+            }
+        } else {
+            skipped.push({ sequence: record.sequence, reason: 'no-legal-actions' });
+        }
+        samples.push(sample);
+    }
+
+    return {
+        gameId,
+        splitGroupId,
+        samples,
+        skipped,
+        outcomeAttached: Boolean(outcome),
+        historyActionCount: history.actions.length
+    };
+}
+
+function parseArgs(argv) {
+    const options = { inputs: [], output: null, difficulty: 'hard' };
+    for (let index = 0; index < argv.length; index++) {
+        const arg = argv[index];
+        if (arg === '--input') options.inputs.push(argv[++index] || '');
+        else if (arg === '--output') options.output = argv[++index] || null;
+        else if (arg === '--difficulty') options.difficulty = argv[++index] || '';
+        else if (arg === '--help' || arg === '-h') {
+            console.log('Usage: npm run collect:ai-save-history -- --input match.sav [--input another.sav] --output ./save-history-samples.json [--difficulty beginner|easy|medium|hard|expert|master]');
+            process.exit(0);
+        } else throw new Error(`Unknown argument: ${arg}`);
+    }
+    if (!options.inputs.length || options.inputs.some(path => !path) || !options.output) {
+        throw new Error('At least one --input and one --output are required.');
+    }
+    if (!DIFFICULTY_LEVELS.includes(options.difficulty)) {
+        throw new Error(`Unknown difficulty: ${options.difficulty}`);
+    }
+    return options;
+}
+
+export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}) {
+    const samples = [];
+    const files = [];
+    const failures = [];
+    for (const inputPath of inputPaths) {
+        if (!existsSync(inputPath)) {
+            failures.push({ fileName: basename(inputPath), error: 'file-not-found' });
+            continue;
+        }
+        try {
+            const rawData = readSave(inputPath);
+            const validated = ReplaySaveValidator.validate(rawData);
+            const result = buildSaveHistorySamples(rawData, validated, { difficulty });
+            samples.push(...result.samples);
+            files.push({
+                fileName: basename(inputPath),
+                gameId: result.gameId,
+                historyActionCount: result.historyActionCount,
+                sampleCount: result.samples.length,
+                skipped: result.skipped,
+                outcomeAttached: result.outcomeAttached
+            });
+        } catch (error) {
+            failures.push({ fileName: basename(inputPath), error: error.message });
+        }
+    }
+    const collection = collectNeuralAIDataset(samples, { batchId: 'verified-save-history-import' });
+    return {
+        samples: collection.accepted,
+        report: {
+            collectorVersion: collection.collectorVersion,
+            difficulty,
+            inputFileCount: inputPaths.length,
+            importedFileCount: files.length,
+            acceptedSampleCount: collection.accepted.length,
+            quarantined: collection.quarantined,
+            failures,
+            files
+        }
+    };
+}
+
+async function main() {
+    const options = parseArgs(process.argv.slice(2));
+    const { samples, report } = collectSaveHistoryFiles(options.inputs, { difficulty: options.difficulty });
+    const outputPath = resolve(options.output);
+    const reportPath = `${outputPath}.report.json`;
+    writeFileSync(outputPath, `${JSON.stringify({ schemaVersion: 1, samples }, null, 2)}\\n`, 'utf8');
+    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\\n`, 'utf8');
+    console.log(`[AI Save History] accepted=${samples.length}, importedFiles=${report.importedFileCount}/${report.inputFileCount}`);
+    console.log(`[AI Save History] samples: ${outputPath}`);
+    console.log(`[AI Save History] report: ${reportPath}`);
+    if (report.failures.length || report.quarantined.length || !samples.length) process.exitCode = 2;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+    await main().catch(error => {
+        console.error(`[AI Save History] ${error.message}`);
+        process.exitCode = 1;
+    });
+}
