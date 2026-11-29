@@ -1050,10 +1050,16 @@ function appendReplayMeta(label, value) {
 function renderReplayMetadata(fileName, warnings) {
     replayFileName.textContent = fileName || '已导入存档';
     replayMetadataPanel.replaceChildren();
-    appendReplayMeta('对战模式', replayMetadata.mode === 'pve' ? '人机对战' : '双人对战');
-    if (replayMetadata.mode === 'pve') {
-        appendReplayMeta('玩家阵营', replayMetadata.playerSide === 'red' ? '红方' : '蓝方');
-        appendReplayMeta('AI 难度', getDifficultyLabel(replayMetadata.difficulty));
+    const replayModeLabel = replayMetadata.mode === 'ai-vs-ai' ? 'AI vs AI'
+        : replayMetadata.mode === 'pve' ? '人机对战' : '双人对战';
+    appendReplayMeta('对战模式', replayModeLabel);
+    if (replayMetadata.playersConfig) {
+        for (const side of ['red', 'blue']) {
+            const player = replayMetadata.playersConfig[side];
+            const sideName = side === 'red' ? '红方' : '蓝方';
+            appendReplayMeta(sideName + '控制', player.control === 'ai' ? 'AI' : '人工');
+            if (player.control === 'ai') appendReplayMeta(sideName + ' AI 难度', getDifficultyLabel(player.difficulty));
+        }
     }
     appendReplayMeta('红方基地', '区域 ' + replayMetadata.redBaseId);
     appendReplayMeta('蓝方基地', '区域 ' + replayMetadata.blueBaseId);
