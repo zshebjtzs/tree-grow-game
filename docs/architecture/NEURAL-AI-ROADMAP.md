@@ -274,7 +274,7 @@ L = lambda_policy * L_policy
 - [x] **N0 — Feasibility & Benchmark Audit**：审查现有 AI、确认可复用组件、盘点基准工具、定义神经网络研究边界。
 - [ ] **N1 — Dataset Contract & Position Suite**：样本 schema、固定局面集、标签定义、数据隔离和导出验证。
   - [x] N1-A — Dataset Schema v1：定义样本身份、地图/状态、合法行动、标签来源、切分与校验契约。
-  - [ ] N1-B — Position Suite：建立固定局面集（进行中；保留 4 个既有性能 benchmark fixture，新增 1 个不进入性能 microbenchmark 的根树级联战术反例，并增加 4 个不同 seed 的生产 Voronoi 开局 fixture；回归测试覆盖规则重放、拓扑、地图重建、合法行动，以及根树级联摧毁正反例。当前共 9 条局面，Defense、Endgame、复杂拓扑和完整 Schema 样本字段仍待补齐）。
+  - [x] N1-B — Position Suite：建立 25 条固定局面（4 条既有性能 benchmark、1 条战斗反例、8 条人工设计的中盘/防守/残局/复杂拓扑局面、12 条来自独立 seed 的生产 Voronoi 开局与中盘局面）；全部状态通过正式规则重放，合法行动由 Adapter 生成并验证，地图可由 seeds 重建，Schema v1 样本身份/来源/版本/状态/legalActions/标签占位/splitGroupId 字段齐全。教师标签、通用 Collector/Validator 与数据切分导出仍属于 N1-C/N1-D。
   - [ ] N1-C — Collector & Validator：实现采集器与 Schema 校验器。
   - [ ] N1-D — Split & Export：实现数据集分组切分与可复现导出。
 - [ ] **N2 — Offline Model Baseline**：Python/PyTorch 训练管线；MLP 与异构 GNN 的最小可比实验。
