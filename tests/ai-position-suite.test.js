@@ -195,7 +195,7 @@ test('combat-safe fixture distinguishes branch loss from root-tree loss', () => 
     assert.deepEqual(fixture.expectedFacts, {
         legalAttackExists: true,
         attackerSide: 'blue',
-        attackTargetAreaId: 14,
+        attackTargetAreaId: 15,
         removesDefendingRoot: false
     });
 
@@ -209,7 +209,7 @@ test('combat-safe fixture distinguishes branch loss from root-tree loss', () => 
         move.targetAreaId === fixture.expectedFacts.attackTargetAreaId
     );
 
-    assert.ok(attack, 'expected the blue side to have a legal attack on area 14');
+    assert.ok(attack, 'expected the blue side to have a legal attack on area 15');
     assert.equal(attack.attacks, true);
 
     const next = adapter.simulateMove(state, attack, 'blue', bases, {
@@ -218,8 +218,9 @@ test('combat-safe fixture distinguishes branch loss from root-tree loss', () => 
     assert.ok(next);
     assert.equal(next.getPlayerRootNodes('red').length, 1);
     assert.ok(next.getNode(fixture.snapshot.redBaseId));
-    assert.equal(next.getNode(2), undefined);
-    assert.equal(next.getNode(3), undefined);
+    assert.ok(next.getNode(2), 'the branching ancestor must survive');
+    assert.equal(next.getNode(3), undefined, 'the attacked child must be removed');
+    assert.ok(next.getNode(4), 'the sibling branch must survive');
 });
 
 test('all generated Voronoi fixtures record reproducible map-generator provenance', () => {
