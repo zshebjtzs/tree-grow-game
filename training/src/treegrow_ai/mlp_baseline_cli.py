@@ -59,12 +59,24 @@ def main() -> int:
         }, ensure_ascii=False, indent=2, allow_nan=False))
         return 0
 
-    if not samples["train"] or not samples["validation"]:
-        print("Training requires non-empty train and validation splits.", file=sys.stderr)
+    if not samples["train"] or not samples["validation"] or not samples["test"]:
+        print("Training requires non-empty train, validation and test splits.", file=sys.stderr)
         return 2
-    if coverage["train"]["valueLabeled"] + coverage["train"]["policyLabeled"] == 0:
+    active_tasks = [
+        task for task in ("value", "policy")
+        if coverage["train"][f"{task}Labeled"] > 0
+    ]
+    if not active_tasks:
         print("Training split contains no labels; refusing to fabricate targets.", file=sys.stderr)
         return 2
+    for split_name in ("validation", "test"):
+        for task in active_tasks:
+            if coverage[split_name][f"{task}Labeled"] == 0:
+                print(
+                    f"{split_name} split has no {task} labels required by the training task.",
+                    file=sys.stderr,
+                )
+                return 2
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
     history = []
     try:
@@ -76,6 +88,7 @@ def main() -> int:
         print(f"Training aborted: {error}", file=sys.stderr)
         return 2
 
+    test_metrics = evaluate(model, samples["test"])
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     torch.save({
@@ -85,12 +98,14 @@ def main() -> int:
         "config": model.config.__dict__,
         "stateDict": model.state_dict(),
         "history": history,
+        "testMetrics": test_metrics,
         "labelCoverage": coverage,
     }, output_path)
     print(json.dumps({
         "modelVersion": MODEL_VERSION,
         "checkpoint": str(output_path),
         "history": history,
+        "testMetrics": test_metrics,
         "labelCoverage": coverage,
     }, ensure_ascii=False, indent=2, allow_nan=False))
     return 0

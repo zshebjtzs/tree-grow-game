@@ -18,7 +18,7 @@ class MLPBaselineTests(unittest.TestCase):
         output = model(graph)
         self.assertEqual(model.config.model_version, MODEL_VERSION)
         self.assertEqual(output["value"].shape, torch.Size([]))
-        self.assertTrue(-1.0 <= float(output["value"]) <= 1.0)
+        self.assertTrue(-1.0 <= float(output["value"].detach()) <= 1.0)
         self.assertEqual(output["policy_logits"].shape, (len(sample["legalActions"]),))
         self.assertEqual(output["state_embedding"].shape, (64,))
 
@@ -80,6 +80,24 @@ class MLPBaselineTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "scale must explicitly"):
             build_supervised_targets(sample, encode_sample(sample))
+
+    def test_one_epoch_trains_from_explicit_fixture_labels(self):
+        sample = make_sample()
+        sample["labels"]["outcome"] = {
+            "winner": "red", "result": "win", "perspective": "red",
+            "value": 1, "termination": "ruleset-terminal", "gameComplete": True,
+        }
+        sample["labels"]["teacherPolicy"] = {
+            "kind": "chosen-action", "teacherId": "unit-test-teacher",
+            "perspective": "red",
+            "action": {"parentNodeId": 10, "targetAreaId": 2},
+        }
+        model = TreeGrowMLP()
+        optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+        metrics = train_epoch(model, [sample], optimizer)
+        self.assertEqual(metrics["steps"], 1.0)
+        self.assertEqual(metrics["value_samples"], 1.0)
+        self.assertEqual(metrics["policy_samples"], 1.0)
 
     def test_training_refuses_to_invent_missing_labels(self):
         sample = make_sample()

@@ -80,7 +80,7 @@ def train_epoch(
 def evaluate(
     model: TreeGrowMLP,
     samples: Sequence[Mapping[str, Any]],
-) -> dict[str, float]:
+) -> dict[str, float | None]:
     model.eval()
     value_errors: list[float] = []
     policy_losses: list[float] = []
@@ -96,8 +96,8 @@ def evaluate(
             loss = -(targets.policy * torch.log_softmax(output["policy_logits"], dim=0)).sum()
             policy_losses.append(float(loss))
     return {
-        "value_mae": sum(value_errors) / len(value_errors) if value_errors else float("nan"),
-        "policy_cross_entropy": sum(policy_losses) / len(policy_losses) if policy_losses else float("nan"),
+        "value_mae": sum(value_errors) / len(value_errors) if value_errors else None,
+        "policy_cross_entropy": sum(policy_losses) / len(policy_losses) if policy_losses else None,
         "value_samples": float(len(value_errors)),
         "policy_samples": float(len(policy_losses)),
     }
