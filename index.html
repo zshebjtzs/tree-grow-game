@@ -7,11 +7,11 @@
 <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
-<button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换到浅色主题" aria-pressed="false" title="切换到浅色主题"><span class="theme-toggle-icon" aria-hidden="true">☀</span><span class="theme-toggle-label">浅色</span></button>
 <main id="app">
 <section id="menu-screen" class="app-screen menu-screen">
 <div class="menu-orbit menu-orbit-one" aria-hidden="true"></div><div class="menu-orbit menu-orbit-two" aria-hidden="true"></div>
 <div class="menu-content">
+<div class="theme-toggle-host menu-theme-host" data-theme-host="menu"></div>
 <div class="game-mark" aria-hidden="true"><span></span><span></span><span></span><i></i></div>
 <p class="eyebrow">A GRAPH-BASED TERRITORY STRATEGY GAME</p>
 <h1>生长树<span>：图论</span></h1>
@@ -35,7 +35,7 @@
 <section id="tutorial-screen" class="tutorial-screen" hidden>
 <header class="tutorial-header">
 <div><p class="eyebrow">INTERACTIVE TUTORIAL</p><h1>从零学会生长树</h1></div>
-<div class="tutorial-header-actions"><span id="tutorial-progress">第 1 / 10 节</span><button id="tutorial-exit" class="toolbar-button">退出教程</button></div>
+<div class="tutorial-header-actions"><span id="tutorial-progress">第 1 / 10 节</span><button id="tutorial-exit" class="toolbar-button">退出教程</button><div class="theme-toggle-host" data-theme-host="tutorial"></div></div>
 </header>
 <div class="tutorial-layout">
 <div id="tutorial-canvas-container" class="tutorial-canvas-container">
@@ -53,7 +53,7 @@
 </section>
 <section id="setup-screen" class="app-screen setup-screen" hidden>
 <div class="setup-card">
-<button id="back-to-menu-btn" class="back-link">← 返回主菜单</button>
+<div class="setup-topbar"><button id="back-to-menu-btn" class="back-link">← 返回主菜单</button><div class="theme-toggle-host" data-theme-host="setup"></div></div>
 <p class="eyebrow">NEW MATCH</p><h1>对局配置</h1><p class="setup-description">分别配置双方控制方式，开始一场新的对局。</p>
 <div class="side-setup-grid">
 <section class="side-setup-card red-side-setup" aria-labelledby="red-side-title">
@@ -82,6 +82,7 @@
 <header id="ui-header" class="game-header">
 <div class="game-brand"><span class="brand-symbol">枝</span><div><strong>生长树：图论</strong><small>STRATEGY MATCH</small></div><nav class="game-menu-links" aria-label="项目链接"><a href="https://github.com/zshebjtzs/tree-grow-game" target="_blank" rel="noopener noreferrer">项目仓库</a><a href="https://github.com/zshebjtzs" target="_blank" rel="noopener noreferrer">开发者 GitHub</a></nav></div>
 <div id="game-status-area"><div class="status-row"><span class="status-chip" id="mode-indicator">双人对战</span><span class="status-chip map-seed-chip" id="map-seed-indicator" title="当前地图的复现种子">地图 50 · Seed —</span><span class="status-chip red-chip">红方节点 <strong id="red-node-count">0</strong></span><span class="status-chip blue-chip">蓝方节点 <strong id="blue-node-count">0</strong></span></div><div class="turn-controls"><div id="turnIndicator">准备开局</div><div class="audio-controls" aria-label="音效设置"><button id="audio-mute-btn" class="toolbar-button audio-mute-button" type="button" aria-pressed="false">音效：开</button><label class="audio-volume-label" for="audio-volume">音量</label><input id="audio-volume" class="audio-volume" type="range" min="0" max="1" step="0.05" value="0.32" aria-label="音效音量"></div><button id="pauseBtn" class="toolbar-button" disabled>暂停</button><button id="saveBtn" class="toolbar-button">保存</button><button id="loadBtn" class="toolbar-button">读档</button><button id="restartBtn" class="toolbar-button">重开</button><button id="menuBtn" class="toolbar-button">主菜单</button><button id="undo-red-btn" class="toolbar-button undo-button" type="button" hidden>悔棋 · 剩余 3</button><button id="undo-blue-btn" class="toolbar-button undo-button" type="button" hidden>悔棋 · 剩余 3</button><button id="undo-player-btn" class="toolbar-button undo-button" type="button" hidden>悔棋 · 剩余 3</button><button id="endTurn" class="toolbar-button toolbar-primary" disabled>跳过回合</button></div></div>
+<div class="theme-toggle-host game-theme-host" data-theme-host="game"></div>
 </header>
 <div class="game-stage"><div class="stage-caption"><span class="stage-indicator"></span><span id="stage-caption-text">基地部署</span><span class="stage-caption-note">默认完整显示 · 可缩放查看细节</span><div class="map-zoom-controls"><button id="viewport-mode-btn" class="zoom-button viewport-mode-button" type="button" aria-pressed="false">解锁地图</button><button id="zoom-out-btn" class="zoom-button" aria-label="缩小地图">−</button><span id="zoom-level" class="zoom-level">100%</span><button id="zoom-in-btn" class="zoom-button" aria-label="放大地图">+</button><button id="fit-map-btn" class="zoom-button fit-button">适应窗口</button><button id="reset-viewport-btn" class="zoom-button fit-button" type="button">恢复默认</button></div></div><div id="canvas-container" data-viewport-mode="locked"><span id="viewport-mode-hint" class="viewport-mode-hint">锁定状态：点击地图进行游戏操作</span>
 <span id="fullscreen-tip" class="fullscreen-tip" role="status">建议按 F11 进入全屏模式，以获得更大的地图视野和更好的游戏体验。</span><canvas id="gameCanvas" width="1800" height="1200" aria-label="生长树对局地图，地图已锁定，可进行游戏操作"></canvas></div><div class="game-footer" aria-label="对局信息面板">
@@ -103,6 +104,7 @@
 </section>
 <section id="result-screen" class="app-screen result-screen" hidden>
 <div class="result-shell">
+<div class="theme-toggle-host result-theme-host" data-theme-host="result"></div>
 <header class="result-hero"><p class="eyebrow">MATCH COMPLETE</p><h1 id="result-title">对局结束</h1><p id="result-subtitle" class="result-subtitle"></p><div id="result-meta" class="result-meta"></div></header>
 <section class="result-panel result-overview-panel"><div class="result-section-heading"><h2>对局概览</h2><span>Match Overview</span></div><div id="result-overview" class="result-overview"></div></section>
 <section class="result-panel"><div class="result-section-heading"><h2>战略表现</h2><span>Strategic Performance</span></div><div id="result-strategy" class="result-comparison"></div></section>
@@ -118,7 +120,7 @@
     </div>
     <div class="replay-header-actions">
         <span id="replay-file-name">尚未导入存档</span>
-        <button id="replay-import-btn" class="button button-primary" type="button">导入 .sav 存档</button>
+        <button id="replay-import-btn" class="button button-primary" type="button">导入 .sav 存档</button><div class="theme-toggle-host" data-theme-host="replay"></div>
         <input id="replay-file-input" type="file" accept=".sav,.json,application/json" hidden>
     </div>
 </header>
