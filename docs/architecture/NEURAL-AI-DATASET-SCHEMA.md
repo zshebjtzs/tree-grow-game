@@ -1,6 +1,6 @@
 # TreeGrow AI Dataset Contract — Schema v1
 
-状态：N1-A 设计基线。本文定义训练样本的逻辑契约；尚未实现采集器、序列化器或训练代码。若源码事实与本文冲突，应先核对并修订契约，不得静默猜测字段。
+状态：N1-A 契约基线，N1-C Collector & Validator 已实现。本文定义训练样本逻辑契约；采集器消费已规范化的 Schema v1 样本，不负责训练或自动推断数据来源。若源码事实与本文冲突，应先核对并修订契约，不得静默猜测字段。
 
 ## 1. 设计目标
 
@@ -218,7 +218,7 @@ Schema v1 校验器至少检查：
 本文件只完成数据契约，不意味着 N1 完成。后续分项：
 
 - N1-B — Position Suite：建立固定局面目录、分类、稳定 ID、来源与预期战术事实。
-- N1-C — Collector & Validator：从合成 fixture、经验证存档/历史和教师搜索导出 Schema v1，并实现校验器。
+- N1-C — Collector & Validator：实现通用 Schema v1 批量采集 API、正式规则/合法行动复核、结构化隔离报告和 JSON CLI；不同来源需先由专用适配器规范化为 Schema v1。
 - N1-D — Split & Export：实现按 gameId/seed 分组的数据切分、数据清单、可复现导出和泄漏检查。
 
 在 N1-C 开始前，必须先核实实际地图生成器版本的来源，以及现有 SearchEngine 是否能输出根行动分布；不能在 Schema 消费端猜测这两项信息。

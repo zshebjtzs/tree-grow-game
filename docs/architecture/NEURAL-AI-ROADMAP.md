@@ -275,7 +275,7 @@ L = lambda_policy * L_policy
 - [ ] **N1 — Dataset Contract & Position Suite**：样本 schema、固定局面集、标签定义、数据隔离和导出验证。
   - [x] N1-A — Dataset Schema v1：定义样本身份、地图/状态、合法行动、标签来源、切分与校验契约。
   - [x] N1-B — Position Suite：建立 25 条固定局面（4 条既有性能 benchmark、1 条战斗反例、8 条人工设计的中盘/防守/残局/复杂拓扑局面、12 条来自独立 seed 的生产 Voronoi 开局与中盘局面）；全部状态通过正式规则重放，合法行动由 Adapter 生成并验证，地图可由 seeds 重建，Schema v1 样本身份/来源/版本/状态/legalActions/标签占位/splitGroupId 字段齐全。教师标签、通用 Collector/Validator 与数据切分导出仍属于 N1-C/N1-D。
-  - [ ] N1-C — Collector & Validator：实现采集器与 Schema 校验器。
+  - [x] N1-C — Collector & Validator：实现通用 Schema v1 批量采集 API、地图/状态/标签校验、正式 Adapter 合法行动复核、重复身份检测、结构化隔离报告与 JSON CLI。输入限定为已规范化样本；存档/历史和教师搜索适配器尚未实现。
   - [ ] N1-D — Split & Export：实现数据集分组切分与可复现导出。
 - [ ] **N2 — Offline Model Baseline**：Python/PyTorch 训练管线；MLP 与异构 GNN 的最小可比实验。
 - [ ] **N3 — Neural Evaluator Prototype**：离线推理与现有固定评估器差分，不接入正式玩家对局。
