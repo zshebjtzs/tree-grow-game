@@ -6,7 +6,10 @@ import { MapManager, MAP_GENERATOR_VERSION } from '../js/core/MapManager.js';
 import { createRandom } from '../js/core/SeededRandom.js';
 import { RuleEngine, RULESET_ID, RULES_VERSION } from '../js/game/RuleEngine.js';
 import { TreeGrowAIAdapter } from '../js/ai/TreeGrowAIAdapter.js';
-import { createBenchmarkPositionFixtures } from '../scripts/ai-position-fixtures.js';
+import {
+    createBenchmarkPositionFixtures,
+    createNeuralAIPositionFixtures
+} from '../scripts/ai-position-fixtures.js';
 
 function getBases(snapshot) {
     return {
@@ -63,8 +66,9 @@ function replayFixture(fixture) {
 }
 
 test('neural AI benchmark fixtures have stable unique identities and coverage labels', () => {
-    const fixtures = createBenchmarkPositionFixtures();
+    const fixtures = createNeuralAIPositionFixtures();
     assert.equal(fixtures.length, 5);
+    assert.equal(createBenchmarkPositionFixtures().length, 4);
 
     const ids = fixtures.map(fixture => fixture.id);
     assert.equal(new Set(ids).size, ids.length);
@@ -78,7 +82,7 @@ test('neural AI benchmark fixtures have stable unique identities and coverage la
 });
 
 test('all fixture maps have valid symmetric adjacency and finite area centers', () => {
-    for (const fixture of createBenchmarkPositionFixtures()) {
+    for (const fixture of createNeuralAIPositionFixtures()) {
         const { adjacency, areaCenters } = fixture;
         assert.equal(areaCenters.length, 50, `${fixture.id}: unexpected area count`);
 
@@ -103,14 +107,14 @@ test('all fixture maps have valid symmetric adjacency and finite area centers', 
 });
 
 test('every benchmark position can be reconstructed through the official growth rules', () => {
-    for (const fixture of createBenchmarkPositionFixtures()) {
+    for (const fixture of createNeuralAIPositionFixtures()) {
         const restored = GameState.fromJSON(fixture.snapshot);
         assert.deepEqual(restored.toJSON(), replayFixture(fixture).toJSON(), fixture.id);
     }
 });
 
 test('every fixture exposes a deterministic non-empty legal action set from the AI adapter', () => {
-    for (const fixture of createBenchmarkPositionFixtures()) {
+    for (const fixture of createNeuralAIPositionFixtures()) {
         const adapter = new TreeGrowAIAdapter({
             adjacency: fixture.adjacency,
             areaCenters: fixture.areaCenters
@@ -140,14 +144,14 @@ test('every fixture exposes a deterministic non-empty legal action set from the 
 });
 
 test('sparse fixture uses a connected long-range chord for its second blue branch', () => {
-    const sparse = createBenchmarkPositionFixtures().find(fixture => fixture.id === 'benchmark-sparse-v1');
+    const sparse = createNeuralAIPositionFixtures().find(fixture => fixture.id === 'benchmark-sparse-v1');
     assert.ok(sparse);
     assert.ok(sparse.adjacency[27].includes(40));
     assert.equal(sparse.snapshot.nodes.find(node => node.id === 7)?.areaId, 40);
 });
 
 test('combat fixture proves a legal attack that removes the defending root tree', () => {
-    const fixture = createBenchmarkPositionFixtures().find(item =>
+    const fixture = createNeuralAIPositionFixtures().find(item =>
         item.id === 'benchmark-combat-v1'
     );
     assert.ok(fixture);
@@ -181,7 +185,7 @@ test('combat fixture proves a legal attack that removes the defending root tree'
 });
 
 test('generated Voronoi fixture records reproducible map-generator provenance', () => {
-    const fixture = createBenchmarkPositionFixtures().find(item =>
+    const fixture = createNeuralAIPositionFixtures().find(item =>
         item.id === 'generated-voronoi-opening-seed-20261129-v1'
     );
     assert.ok(fixture);
