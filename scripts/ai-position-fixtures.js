@@ -1,4 +1,6 @@
 import { GameState } from '../js/game/GameState.js';
+import { MapManager, MAP_GENERATOR_VERSION } from '../js/core/MapManager.js';
+import { createRandom } from '../js/core/SeededRandom.js';
 
 const AREA_COUNT = 50;
 
@@ -144,6 +146,79 @@ function createConnectedFixture(kind) {
     };
 }
 
+function createGeneratedOpeningFixture() {
+    const mapSeed = 20261129;
+    const mapWidth = 1800;
+    const mapHeight = 1200;
+    const manager = new MapManager(mapWidth, mapHeight);
+    manager.generateMap(AREA_COUNT, 6, createRandom(mapSeed));
+
+    const areaCenters = manager.areas.map(area => [...area.center]);
+    const adjacency = manager.adjacency;
+    const redBaseId = 1;
+    const blueBaseId = AREA_COUNT;
+    const redBranchAreaId = (adjacency[redBaseId] || []).find(areaId =>
+        areaId !== blueBaseId
+    );
+    if (!redBranchAreaId) {
+        throw new Error('Generated map has no legal first branch for the red root');
+    }
+
+    const blueBranchAreaId = (adjacency[blueBaseId] || []).find(areaId =>
+        areaId !== redBaseId && areaId !== redBranchAreaId
+    );
+    if (!blueBranchAreaId) {
+        throw new Error('Generated map has no legal first branch for the blue root');
+    }
+
+    const game = new GameState();
+    game.currentTurn = 'red';
+    const redRoot = game.addNode(
+        null, areaCenters[redBaseId - 1][0], areaCenters[redBaseId - 1][1],
+        redBaseId, 'red'
+    );
+    game.addNode(
+        redRoot.id,
+        areaCenters[redBranchAreaId - 1][0],
+        areaCenters[redBranchAreaId - 1][1],
+        redBranchAreaId,
+        'red'
+    );
+
+    game.currentTurn = 'blue';
+    const blueRoot = game.addNode(
+        null, areaCenters[blueBaseId - 1][0], areaCenters[blueBaseId - 1][1],
+        blueBaseId, 'blue'
+    );
+    game.addNode(
+        blueRoot.id,
+        areaCenters[blueBranchAreaId - 1][0],
+        areaCenters[blueBranchAreaId - 1][1],
+        blueBranchAreaId,
+        'blue'
+    );
+
+    return {
+        id: 'generated-voronoi-opening-seed-20261129-v1',
+        name: 'generated-opening',
+        categories: ['opening', 'production-voronoi-map'],
+        source: 'map-manager-seeded',
+        mapSeed,
+        mapGeneratorVersion: MAP_GENERATOR_VERSION,
+        mapWidth,
+        mapHeight,
+        areaCount: AREA_COUNT,
+        seeds: manager.seeds.map(seed => [...seed]),
+        snapshot: {
+            ...game.toJSON(),
+            redBaseId,
+            blueBaseId
+        },
+        adjacency: structuredClone(adjacency),
+        areaCenters
+    };
+}
+
 /**
  * Return deterministic synthetic positions used by the AI benchmark.
  *
@@ -155,6 +230,7 @@ export function createBenchmarkPositionFixtures() {
         createSparseFixture(),
         createQuietFixture(),
         createConnectedFixture('branching'),
-        createConnectedFixture('combat')
+        createConnectedFixture('combat'),
+        createGeneratedOpeningFixture()
     ];
 }
