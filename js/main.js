@@ -60,7 +60,6 @@ function mountThemeToggle() {
 
 themeToggle?.addEventListener('click', () => {
     applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
-    refreshCanvasTheme();
 });
 
 const themeHostObserver = new MutationObserver(mountThemeToggle);
@@ -85,17 +84,6 @@ let generationSeed = null;
 let openingRandom = Math.random;
 const drawer = new CanvasDrawer('gameCanvas');
 const replayDrawer = new CanvasDrawer('replayCanvas');
-drawer.setTheme(document.documentElement.dataset.theme);
-replayDrawer.setTheme(document.documentElement.dataset.theme);
-
-function refreshCanvasTheme() {
-    const theme = document.documentElement.dataset.theme;
-    drawer.setTheme(theme);
-    replayDrawer.setTheme(theme);
-
-    if (document.body.dataset.screen === 'replay') redrawReplayForTheme();
-    else if (document.body.dataset.screen === 'game') renderGame();
-}
 let replaySession = null;
 let replayController = null;
 let replayAnimationController = null;
