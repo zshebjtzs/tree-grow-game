@@ -1,6 +1,6 @@
 # TreeGrow MLP Baseline
 
-状态：N2-D 初始实现已提交，等待 CI 验收。当前没有训练出可报告棋力的模型。
+状态：N2-D MLP Baseline 实现与 CI dry-run 验收通过；当前没有训练出可报告棋力的模型。
 
 ## 1. Purpose
 
@@ -128,3 +128,17 @@ separate train/validation/test experiment is completed.
 - No self-play, AI-vs-AI tournament or batch match generation is run.
 - MLP ignores graph edges by design; N2-E will use the same feature contract
   and dataset splits for a controlled architecture comparison.
+
+
+## 7. CI acceptance
+
+- Dedicated workflow: [Neural AI Python #46282666358](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46282666358) — success.
+- Python unit tests: 31 passed.
+- Existing JavaScript Position Suite was regenerated, verified by the Python Schema v1 loader, and encoded with N2-C before model inference.
+- Forward pass: Train 20/20 positions, Validation 3/3, Test 2/2.
+- Policy logits align with the authoritative legal-action list: Train 193, Validation 10, Test 9.
+- Label coverage: zero Value and Policy labels in all three splits.
+- `trainingPerformed: false`; no optimizer step, checkpoint or claimed model metric was produced.
+- Project CI: [#46282666333](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46282666333) — success. Tournament steps were skipped.
+
+The first successful forward pass validates architecture and interface compatibility only. It does not establish a trained baseline, playing strength, or generalization.
