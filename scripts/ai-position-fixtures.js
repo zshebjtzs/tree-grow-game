@@ -221,7 +221,6 @@ function createGeneratedOpeningFixture() {
             mapSource: 'map-manager-seeded'
         },
         mapSeed,
-        mapGeneratorVersion: MAP_GENERATOR_VERSION,
         mapWidth,
         mapHeight,
         areaCount: AREA_COUNT,
