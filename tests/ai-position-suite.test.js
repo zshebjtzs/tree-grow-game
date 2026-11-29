@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { GameState } from '../js/game/GameState.js';
-import { RuleEngine } from '../js/game/RuleEngine.js';
+import { MapManager, MAP_GENERATOR_VERSION } from '../js/core/MapManager.js';
+import { createRandom } from '../js/core/SeededRandom.js';
+import { RuleEngine, RULESET_ID, RULES_VERSION } from '../js/game/RuleEngine.js';
 import { TreeGrowAIAdapter } from '../js/ai/TreeGrowAIAdapter.js';
 import { createBenchmarkPositionFixtures } from '../scripts/ai-position-fixtures.js';
 
@@ -62,15 +64,15 @@ function replayFixture(fixture) {
 
 test('neural AI benchmark fixtures have stable unique identities and coverage labels', () => {
     const fixtures = createBenchmarkPositionFixtures();
-    assert.equal(fixtures.length, 4);
+    assert.equal(fixtures.length, 5);
 
     const ids = fixtures.map(fixture => fixture.id);
     assert.equal(new Set(ids).size, ids.length);
 
     for (const fixture of fixtures) {
-        assert.match(fixture.id, /^benchmark-[a-z-]+-v1$/);
+        assert.match(fixture.id, /^[a-z0-9-]+-v1$/);
         assert.ok(Array.isArray(fixture.categories) && fixture.categories.length > 0);
-        assert.equal(fixture.source, 'synthetic-benchmark');
+        assert.ok(['synthetic-benchmark', 'map-manager-seeded'].includes(fixture.source));
         assert.equal(fixture.snapshot.currentTurn, 'blue');
     }
 });
@@ -176,4 +178,29 @@ test('combat fixture proves a legal attack that removes the defending root tree'
     assert.equal(next.isGameOver, true);
     assert.equal(next.getPlayerRootNodes('red').length, 0);
     assert.equal(next.getNode(fixture.snapshot.redBaseId), undefined);
+});
+
+test('generated Voronoi fixture records reproducible map-generator provenance', () => {
+    const fixture = createBenchmarkPositionFixtures().find(item =>
+        item.id === 'generated-voronoi-opening-seed-20261129-v1'
+    );
+    assert.ok(fixture);
+    assert.equal(fixture.source, 'map-manager-seeded');
+    assert.equal(fixture.mapGeneratorVersion, MAP_GENERATOR_VERSION);
+    assert.equal(fixture.mapSeed, 20261129);
+    assert.equal(fixture.areaCount, 50);
+    assert.equal(fixture.seeds.length, fixture.areaCount);
+
+    const manager = new MapManager(fixture.mapWidth, fixture.mapHeight);
+    manager.loadMapFromSeeds(fixture.seeds);
+    assert.deepEqual(manager.adjacency, fixture.adjacency);
+    assert.deepEqual(
+        manager.areas.map(area => area.center),
+        fixture.areaCenters
+    );
+});
+
+test('TreeGrow ruleset exposes an explicit version for dataset provenance', () => {
+    assert.equal(RULESET_ID, 'tree-grow');
+    assert.equal(RULES_VERSION, 1);
 });
