@@ -23,8 +23,9 @@ Position Suite 是一组版本化、可恢复、可审计的固定局面，用�
 | `benchmark-quiet-v1` | quiet | 双方相对安静的分支扩张 | 搜索性能基准、规则回归 | 已验证当前快照可按规则重放；尚缺完整 Schema 元数据、splitGroupId 和战术事实标签 |
 | `benchmark-branching-v1` | branching | 多分支结构与行动选择 | 搜索性能基准、规则回归 | 已验证当前快照可按规则重放；尚缺复杂拓扑、完整 Schema 元数据和战术事实标签 |
 | `benchmark-combat-v1` | combat | 双方结构接近的战斗局面 | 搜索性能基准、规则回归、根节点级联正例 | 已验证蓝方存在攻击区域 15 的合法行动，模拟后红方根树被完整摧毁；仍缺反例与更丰富战术类别 |
+| `generated-voronoi-opening-seed-20261129-v1` | generated-opening | 生产 Voronoi 地图上的开局扩张 | 地图生成器可复现性、规则回归 | 已记录 map seed、MAP_GENERATOR_VERSION、原始 seeds、区域中心和邻接；仍缺完整 Schema 样本字段与更多真实地图种子 |
 
-上述 ID 已成为当前测试资产的稳定标识。四个局面均为合成图拓扑，不是生产 Voronoi 地图生成器导出的地图，也不代表 fixture 已完成 Schema v1 校验。每条 fixture 当前提供地图邻接、区域中心、GameState 快照、分类和来源；Schema v1 还要求完整版本元数据、合法行动记录和 splitGroupId。
+上述 ID 已成为当前测试资产的稳定标识。前四个局面为合成图拓扑；第五个局面由生产 `MapManager` 生成，并通过保存的原始 seeds 重新构建验证。当前 fixture 已提供地图邻接、区域中心、GameState 快照、分类和来源；Schema v1 还要求完整样本身份、合法行动记录和 splitGroupId。
 
 ## 3. 目标覆盖矩阵
 
@@ -49,7 +50,7 @@ Position Suite 是一组版本化、可恢复、可审计的固定局面，用�
 每个正式条目应映射到 Dataset Schema v1，至少包含：
 
 - 稳定的 `sampleId`、`gameId`、`positionIndex`；
-- `rulesetId`、`rulesVersion`、`mapGeneratorVersion`、`featureVersion`；
+- `rulesetId`、`rulesVersion`、`mapGeneratorVersion`、`featureVersion`；当前规则来源已显式提供 `RULESET_ID = tree-grow`、`RULES_VERSION = 1`，地图来源已显式提供 `MAP_GENERATOR_VERSION = 1`。
 - 完整地图区域中心和邻接表；
 - 完整 GameState 快照、`sideToMove`、双方基地 ID；
 - 正式规则引擎生成的完整 `legalActions`；
@@ -82,15 +83,17 @@ Position Suite 是一组版本化、可恢复、可审计的固定局面，用�
 ## 7. 已完成的 N1-B 子工作
 
 - 将四个 benchmark 局面提取到 `scripts/ai-position-fixtures.js`，benchmark 与回归测试共用同一数据源。
+- 新增一个基于生产 `MapManager` 的确定性 Voronoi 开局局面，固定 seed 为 `20261129`；记录原始 seeds、地图尺寸、区域中心、邻接和地图生成器版本，并验证通过原始 seeds 可重建相同拓扑。
+- 在 `RuleEngine.js` 显式导出 `RULESET_ID` 与 `RULES_VERSION`，为后续数据样本提供规则版本来源。
 - 为四个局面登记稳定 ID、覆盖分类和 `synthetic-benchmark` 来源标识。
 - 新增 `tests/ai-position-suite.test.js`：验证地图邻接对称性、区域中心、GameState 快照往返、按正式生长规则逐节点重放、合法行动集合确定性和合法性；并验证 combat 局面存在合法攻击，可通过正式模拟摧毁防守方根树。
 - 修正 sparse fixture：原蓝方分支从区域 27 指向区域 37，但两区域在该合成拓扑中并不相邻；现改为区域 40，并同步坐标。该修正避免将非法状态继续作为基准输入。
 
 ## 8. 当前阻塞与下一步
 
-- 当前四个局面仍是合成图拓扑，不能代表生产 Voronoi 地图分布；需要补充真实生成地图来源的 fixture。
+- 当前五个局面中四个仍是合成图拓扑，只有一个生产 Voronoi 地图；需要增加多个 map seed，避免模型/特征测试只适配单一拓扑。
 - 需要核实规则版本和地图生成器版本的真实来源；不得根据 package 版本或存档版本推断。
-- 当前局面只有四条；combat 已覆盖 Cascade / Root Threat 的一个正例，但尚无对应反例，也未覆盖 Defense、Endgame 和复杂拓扑。
+- 当前局面只有五条；combat 已覆盖 Cascade / Root Threat 的一个正例，但尚无对应反例，也未覆盖 Defense、Endgame 和复杂拓扑。
 - 还没有 Schema v1 完整记录、splitGroupId 和经过验证的战术事实标签。
 - 下一步扩充战术局面前，先确认 CI 对新增测试的实际执行结果，再补充真实地图来源与规则边界用例。
 
