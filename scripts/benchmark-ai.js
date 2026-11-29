@@ -4,6 +4,9 @@ import { AIController } from '../js/ai/AIController.js';
 import { DIFFICULTY_LEVELS } from '../js/ai/DifficultyProfiles.js';
 import { createBenchmarkPositionFixtures } from './ai-position-fixtures.js';
 
+const ITERATIONS = 40;
+const WARMUP = 5;
+
 function percentile(sorted, fraction) {
     return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
 }
