@@ -1,4 +1,6 @@
 import { GameState } from '../js/game/GameState.js';
+import { RuleEngine } from '../js/game/RuleEngine.js';
+import { TreeGrowAIAdapter } from '../js/ai/TreeGrowAIAdapter.js';
 import { MapManager, MAP_GENERATOR_VERSION } from '../js/core/MapManager.js';
 import { createRandom } from '../js/core/SeededRandom.js';
 import { RULESET_ID, RULES_VERSION } from '../js/game/RuleEngine.js';
@@ -248,6 +250,328 @@ function createGeneratedOpeningFixture(mapSeed) {
     };
 }
 
+
+function createCycleMap() {
+    const adjacency = {};
+    for (let areaId = 1; areaId <= AREA_COUNT; areaId++) {
+        const previous = areaId === 1 ? AREA_COUNT : areaId - 1;
+        const next = areaId === AREA_COUNT ? 1 : areaId + 1;
+        adjacency[areaId] = [previous, next];
+    }
+    return {
+        adjacency,
+        areaCenters: Array.from({ length: AREA_COUNT }, (_, index) => [index * 10, 0])
+    };
+}
+
+function createGridMap() {
+    const width = 10;
+    const height = 5;
+    const adjacency = {};
+    const areaCenters = [];
+    for (let row = 0; row < height; row++) {
+        for (let column = 0; column < width; column++) {
+            const areaId = row * width + column + 1;
+            const neighbors = [];
+            if (column > 0) neighbors.push(areaId - 1);
+            if (column + 1 < width) neighbors.push(areaId + 1);
+            if (row > 0) neighbors.push(areaId - width);
+            if (row + 1 < height) neighbors.push(areaId + width);
+            adjacency[areaId] = neighbors;
+            areaCenters.push([column * 100, row * 100]);
+        }
+    }
+    return { adjacency, areaCenters };
+}
+
+function createCuratedFixture({
+    id,
+    categories,
+    adjacency,
+    areaCenters,
+    mapGeneratorVersion,
+    splitGroupId,
+    redBaseId,
+    blueBaseId,
+    redEdges = [],
+    blueEdges = [],
+    sideToMove = 'blue',
+    expectedFacts = {},
+    tacticalLabels = []
+}) {
+    const game = new GameState();
+    const rules = new RuleEngine({ adjacency });
+    const roots = {};
+
+    for (const [owner, areaId] of [['red', redBaseId], ['blue', blueBaseId]]) {
+        game.currentTurn = owner;
+        const center = areaCenters[areaId - 1];
+        roots[owner] = game.addNode(null, center[0], center[1], areaId, owner);
+        if (!roots[owner]) throw new Error(`${id}: failed to create ${owner} root`);
+    }
+
+    const addEdges = (owner, edges) => {
+        for (const [parentAreaId, targetAreaId] of edges) {
+            game.currentTurn = owner;
+            const parent = game.getAliveNodesByOwner(owner).find(node =>
+                node.areaId === parentAreaId
+            );
+            if (!parent) {
+                throw new Error(`${id}: missing ${owner} parent at area ${parentAreaId}`);
+            }
+            const validation = rules.canGrow(game, parent, targetAreaId, {
+                ownBaseId: owner === 'red' ? redBaseId : blueBaseId,
+                enemyBaseId: owner === 'red' ? blueBaseId : redBaseId
+            });
+            if (!validation.allowed) {
+                throw new Error(
+                    `${id}: illegal curated edge ${owner} ${parentAreaId}->${targetAreaId}: ${validation.reason}`
+                );
+            }
+            const center = areaCenters[targetAreaId - 1];
+            const child = game.addNode(parent.id, center[0], center[1], targetAreaId, owner);
+            if (!child) throw new Error(`${id}: failed to add area ${targetAreaId}`);
+        }
+    };
+
+    addEdges('red', redEdges);
+    addEdges('blue', blueEdges);
+    game.currentTurn = sideToMove;
+
+    return {
+        id,
+        name: id.replace(/-v1$/, ''),
+        categories,
+        expectedFacts,
+        tacticalLabels,
+        rulesetId: RULESET_ID,
+        rulesVersion: RULES_VERSION,
+        mapGeneratorVersion,
+        source: {
+            kind: 'synthetic',
+            sourceId: `position-suite/${id}`,
+            mapSource: mapGeneratorVersion
+        },
+        splitGroupId,
+        mapSeed: null,
+        areaCount: areaCenters.length,
+        snapshot: {
+            ...game.toJSON(),
+            redBaseId,
+            blueBaseId
+        },
+        adjacency: structuredClone(adjacency),
+        areaCenters: areaCenters.map(center => [...center])
+    };
+}
+
+function createCuratedSyntheticFixtures() {
+    const sparse = createSparseFixture();
+    const cycle = createCycleMap();
+    const grid = createGridMap();
+    const sparseOptions = {
+        adjacency: sparse.adjacency,
+        areaCenters: sparse.areaCenters,
+        mapGeneratorVersion: 'synthetic-graph-v1',
+        splitGroupId: 'split-synthetic-chord-graph-v1',
+        redBaseId: 1,
+        blueBaseId: 26
+    };
+    const cycleOptions = {
+        ...cycle,
+        mapGeneratorVersion: 'synthetic-cycle-v1',
+        splitGroupId: 'split-synthetic-cycle-v1',
+        redBaseId: 1,
+        blueBaseId: 26
+    };
+    const gridOptions = {
+        ...grid,
+        mapGeneratorVersion: 'synthetic-grid-5x10-v1',
+        splitGroupId: 'split-synthetic-grid-5x10-v1',
+        redBaseId: 1,
+        blueBaseId: 50
+    };
+
+    const chain = (start, end, step = 1) => {
+        const edges = [];
+        for (let area = start; area !== end; area += step) {
+            edges.push([area, area + step]);
+        }
+        return edges;
+    };
+
+    const defenseBlueEdges = chain(26, 2, -1);
+    const endgameRedEdges = chain(1, 25, 1);
+    const endgameBlueEdges = chain(26, 50, 1);
+    const lowMobilityRedEdges = chain(1, 48, 1);
+
+    return [
+        createCuratedFixture({
+            ...sparseOptions,
+            id: 'synthetic-midgame-balanced-v1',
+            categories: ['midgame', 'balanced-development', 'multi-frontier'],
+            redEdges: [[1, 2], [2, 3], [3, 4], [4, 5], [3, 15], [15, 16]],
+            blueEdges: [[26, 27], [27, 28], [28, 29], [29, 30], [27, 40], [40, 41]],
+            sideToMove: 'red'
+        }),
+        createCuratedFixture({
+            ...sparseOptions,
+            id: 'synthetic-midgame-branching-v1',
+            categories: ['midgame', 'branching', 'multi-route-expansion'],
+            redEdges: [[1, 2], [2, 3], [2, 15], [3, 4], [15, 16], [16, 17], [4, 5]],
+            blueEdges: [[26, 27], [27, 28], [27, 40], [28, 29], [29, 30], [40, 41], [41, 42]],
+            sideToMove: 'blue'
+        }),
+        createCuratedFixture({
+            ...sparseOptions,
+            id: 'synthetic-frontier-contest-v1',
+            categories: ['midgame', 'frontier-contest', 'route-race'],
+            redEdges: chain(1, 10, 1),
+            blueEdges: chain(26, 17, -1),
+            sideToMove: 'red'
+        }),
+        createCuratedFixture({
+            ...sparseOptions,
+            id: 'synthetic-multi-branch-pressure-v1',
+            categories: ['midgame', 'branching', 'pressure'],
+            redEdges: [[1, 2], [2, 3], [2, 15], [3, 4], [4, 5], [15, 16], [16, 17], [17, 18]],
+            blueEdges: [[26, 27], [27, 28], [27, 40], [28, 29], [29, 30], [40, 41], [41, 42], [42, 43]],
+            sideToMove: 'blue'
+        }),
+        createCuratedFixture({
+            ...sparseOptions,
+            id: 'synthetic-mandatory-defense-v1',
+            categories: ['defense', 'base-threat', 'root-cascade'],
+            blueEdges: defenseBlueEdges,
+            sideToMove: 'red',
+            expectedFacts: {
+                defensiveAttackExists: true,
+                attackerSide: 'red',
+                attackTargetAreaId: 2,
+                removesAttackingRootTree: true,
+                enemyImmediateBaseThreat: true
+            },
+            tacticalLabels: [{
+                name: 'mandatory-defense',
+                value: true,
+                perspective: 'red',
+                verifier: 'rule-engine-simulation',
+                verificationDepth: 1
+            }]
+        }),
+        createCuratedFixture({
+            ...cycleOptions,
+            id: 'synthetic-full-board-endgame-v1',
+            categories: ['endgame', 'forced-win', 'single-legal-action'],
+            redEdges: endgameRedEdges,
+            blueEdges: endgameBlueEdges,
+            sideToMove: 'red',
+            expectedFacts: {
+                legalActionCount: 1,
+                immediateWinExists: true,
+                winningTargetAreaId: 26
+            },
+            tacticalLabels: [{
+                name: 'immediate-win',
+                value: true,
+                perspective: 'red',
+                verifier: 'rule-engine-legal-action',
+                verificationDepth: 1
+            }]
+        }),
+        createCuratedFixture({
+            ...gridOptions,
+            id: 'synthetic-grid-complex-topology-v1',
+            categories: ['complex-topology', 'midgame', 'branching'],
+            redEdges: [[1, 2], [2, 3], [3, 4], [3, 13], [13, 14], [14, 15]],
+            blueEdges: [[50, 49], [49, 48], [48, 47], [48, 38], [38, 37], [37, 36]],
+            sideToMove: 'red'
+        }),
+        createCuratedFixture({
+            ...cycleOptions,
+            id: 'synthetic-low-mobility-endgame-v1',
+            categories: ['endgame', 'low-mobility', 'forced-extension'],
+            redEdges: lowMobilityRedEdges,
+            sideToMove: 'red',
+            expectedFacts: { legalActionCount: 1, onlyLegalTargetAreaId: 49 }
+        })
+    ];
+}
+
+function findShortestPath(adjacency, start, target) {
+    const queue = [start];
+    const previous = new Map([[start, null]]);
+    for (let head = 0; head < queue.length; head++) {
+        const current = queue[head];
+        if (current === target) break;
+        for (const neighbor of adjacency[current] || []) {
+            if (previous.has(neighbor)) continue;
+            previous.set(neighbor, current);
+            queue.push(neighbor);
+        }
+    }
+    if (!previous.has(target)) return null;
+    const path = [];
+    for (let cursor = target; cursor !== null; cursor = previous.get(cursor)) {
+        path.push(cursor);
+    }
+    return path.reverse();
+}
+
+function findMapDiameterPath(adjacency) {
+    let bestPath = null;
+    for (let start = 1; start <= AREA_COUNT; start++) {
+        for (let target = start + 1; target <= AREA_COUNT; target++) {
+            const path = findShortestPath(adjacency, start, target);
+            if (path && (!bestPath || path.length > bestPath.length)) bestPath = path;
+        }
+    }
+    return bestPath;
+}
+
+function createGeneratedMidgameFixture(mapSeed) {
+    const mapWidth = 1800;
+    const mapHeight = 1200;
+    const manager = new MapManager(mapWidth, mapHeight);
+    manager.generateMap(AREA_COUNT, 6, createRandom(mapSeed));
+    const areaCenters = manager.areas.map(area => [...area.center]);
+    const adjacency = structuredClone(manager.adjacency);
+    const path = findMapDiameterPath(adjacency);
+    if (!path || path.length < 8) {
+        throw new Error(`Generated map seed ${mapSeed} has insufficient graph diameter for a midgame fixture`);
+    }
+
+    const redBaseId = path[0];
+    const blueBaseId = path[path.length - 1];
+    const redEdges = [
+        [path[0], path[1]],
+        [path[1], path[2]],
+        [path[2], path[3]]
+    ];
+    const last = path.length - 1;
+    const blueEdges = [
+        [path[last], path[last - 1]],
+        [path[last - 1], path[last - 2]],
+        [path[last - 2], path[last - 3]]
+    ];
+
+    return createCuratedFixture({
+        id: `generated-voronoi-midgame-seed-${mapSeed}-v1`,
+        categories: ['midgame', 'production-voronoi-map', 'frontier-development'],
+        adjacency,
+        areaCenters,
+        mapGeneratorVersion: String(MAP_GENERATOR_VERSION),
+        splitGroupId: `split-map-seed-${mapSeed}`,
+        redBaseId,
+        blueBaseId,
+        redEdges,
+        blueEdges,
+        sideToMove: 'red',
+        mapSeed,
+        mapSource: 'map-manager-seeded'
+    });
+}
+
 /**
  * Return deterministic synthetic positions used by the AI benchmark.
  *
@@ -267,12 +591,72 @@ export function createBenchmarkPositionFixtures() {
  * Return the complete current neural-AI regression suite, including production
  * map samples that are intentionally excluded from the search microbenchmark.
  */
-const GENERATED_MAP_SEEDS = [20261129, 20261130, 20261131, 20261132];
+const GENERATED_OPENING_SEEDS = [20261129, 20261130, 20261131, 20261132];
+const GENERATED_MIDGAME_SEEDS = [
+    20261133, 20261134, 20261135, 20261136,
+    20261137, 20261138, 20261139, 20261140
+];
 
 export function createNeuralAIPositionFixtures() {
     return [
         ...createBenchmarkPositionFixtures(),
         createConnectedFixture('combat-safe'),
-        ...GENERATED_MAP_SEEDS.map(createGeneratedOpeningFixture)
+        ...createCuratedSyntheticFixtures(),
+        ...GENERATED_OPENING_SEEDS.map(createGeneratedOpeningFixture),
+        ...GENERATED_MIDGAME_SEEDS.map(createGeneratedMidgameFixture)
     ];
+}
+
+export function createNeuralAIPositionSamples() {
+    return createNeuralAIPositionFixtures().map(fixture => {
+        const adapter = new TreeGrowAIAdapter({
+            adjacency: fixture.adjacency,
+            areaCenters: fixture.areaCenters
+        });
+        const moves = adapter.generateMoves(
+            adapter.createState(fixture.snapshot),
+            fixture.snapshot.currentTurn,
+            { red: fixture.snapshot.redBaseId, blue: fixture.snapshot.blueBaseId }
+        );
+        const gameState = Object.fromEntries(Object.entries(fixture.snapshot).filter(([key]) =>
+            !['redBaseId', 'blueBaseId'].includes(key)
+        ));
+        return {
+            schemaVersion: 1,
+            sampleId: `${fixture.id}-sample-v1`,
+            gameId: `position-suite-game-${fixture.id}`,
+            positionIndex: 0,
+            rulesetId: fixture.rulesetId,
+            rulesVersion: fixture.rulesVersion,
+            mapGeneratorVersion: fixture.mapGeneratorVersion,
+            featureVersion: 'raw-state-v1',
+            source: {
+                ...fixture.source,
+                collectorVersion: 'position-suite-v1'
+            },
+            map: {
+                seed: fixture.mapSeed ?? null,
+                areaCount: fixture.areaCenters.length,
+                areaCenters: fixture.areaCenters.map(center => [...center]),
+                adjacency: structuredClone(fixture.adjacency)
+            },
+            position: {
+                sideToMove: fixture.snapshot.currentTurn,
+                redBaseId: fixture.snapshot.redBaseId,
+                blueBaseId: fixture.snapshot.blueBaseId,
+                gameState
+            },
+            legalActions: moves.map(move => ({
+                parentNodeId: move.parentNodeId,
+                targetAreaId: move.targetAreaId
+            })),
+            labels: {
+                teacherPolicy: null,
+                teacherValue: null,
+                outcome: null,
+                tactical: fixture.tacticalLabels || []
+            },
+            splitGroupId: fixture.splitGroupId || 'split-synthetic-chord-graph-v1'
+        };
+    });
 }
