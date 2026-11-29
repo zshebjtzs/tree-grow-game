@@ -423,7 +423,7 @@ function createCuratedSyntheticFixtures() {
         return edges;
     };
 
-    const defenseBlueEdges = chain(26, 2, -1);
+    const defenseBlueEdges = [[26, 39], [39, 2]];
     const endgameRedEdges = chain(1, 25, 1);
     const endgameBlueEdges = chain(26, 50, 1);
     const lowMobilityRedEdges = chain(1, 48, 1);
