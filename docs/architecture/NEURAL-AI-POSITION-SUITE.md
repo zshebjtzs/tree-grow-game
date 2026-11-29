@@ -50,7 +50,7 @@ Position Suite 是一组版本化、可恢复、可审计的固定局面，用�
 每个正式条目应映射到 Dataset Schema v1，至少包含：
 
 - 稳定的 `sampleId`、`gameId`、`positionIndex`；
-- `rulesetId`、`rulesVersion`、`mapGeneratorVersion`、`featureVersion`；当前规则来源已显式提供 `RULESET_ID = tree-grow`、`RULES_VERSION = 1`，地图来源已显式提供 `MAP_GENERATOR_VERSION = 1`。
+- `rulesetId`、`rulesVersion`、`mapGeneratorVersion`、`featureVersion`；当前规则来源已显式提供 `RULESET_ID = classic`、`RULES_VERSION = 1`，地图来源已显式提供 `MAP_GENERATOR_VERSION = 1`；fixture 序列化时将地图生成器版本转换为 Schema v1 要求的字符串类型。
 - 完整地图区域中心和邻接表；
 - 完整 GameState 快照、`sideToMove`、双方基地 ID；
 - 正式规则引擎生成的完整 `legalActions`；
