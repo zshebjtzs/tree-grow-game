@@ -23,6 +23,11 @@ export class CanvasDrawer {
 
     get isLocked() { return this.mode === 'locked'; }
 
+    setTheme(theme) {
+        this.theme = theme === 'light' ? 'light' : 'dark';
+        return this.theme;
+    }
+
     setMode(mode) {
         if (mode !== 'locked' && mode !== 'unlocked') throw new TypeError('Viewport mode must be locked or unlocked');
         this.mode = mode;
@@ -106,9 +111,9 @@ export class CanvasDrawer {
         const ctx = this.mapCtx;
         ctx.clearRect(0, 0, this.mapCanvas.width, this.mapCanvas.height);
 
-        // Canvas does not inherit CSS theme variables, so resolve its palette
-        // from the document theme whenever the static map is rebuilt.
-        const isLightTheme = typeof document === 'undefined' || document.documentElement?.dataset?.theme !== 'dark';
+        // Canvas does not inherit CSS variables. Theme is injected explicitly
+        // by the application so replay and live boards use the same palette.
+        const isLightTheme = this.theme === 'light';
         const palette = isLightTheme
             ? { background: '#f8f9fa', grid: 'rgba(45, 72, 62, 0.10)', area: '#f8f9fa', border: '#52645d', label: '#33463e', hover: '#087f70' }
             : { background: '#1b2935', grid: 'rgba(211, 229, 226, 0.10)', area: '#243543', border: '#718894', label: '#d5e2e2', hover: '#8bd3b7' };
