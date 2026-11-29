@@ -156,7 +156,7 @@ function createConnectedFixture(kind) {
                 ? {
                     legalAttackExists: true,
                     attackerSide: 'blue',
-                    attackTargetAreaId: 14,
+                    attackTargetAreaId: 15,
                     removesDefendingRoot: false
                 }
                 : {},
