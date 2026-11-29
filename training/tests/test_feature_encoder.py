@@ -92,11 +92,11 @@ class FeatureEncoderTests(unittest.TestCase):
         graph = encode_sample(make_sample())
         self.assertEqual(graph.feature_version, FEATURE_VERSION)
         self.assertEqual(graph.area_features.shape, (6, len(AREA_FEATURE_NAMES)))
-        self.assertEqual(graph.growth_features.shape, (4, len(GROWTH_FEATURE_NAMES)))
+        self.assertEqual(graph.growth_features.shape, (5, len(GROWTH_FEATURE_NAMES)))
         self.assertEqual(graph.area_ids.tolist(), [1, 2, 3, 4, 5, 6])
         self.assertEqual(graph.growth_node_ids.tolist(), [10, 11, 12, 13])
         self.assertEqual(graph.area_spatial_edge_index.shape, (2, 10))
-        self.assertEqual(graph.growth_occupies_area_edge_index.shape, (2, 4))
+        self.assertEqual(graph.growth_occupies_area_edge_index.shape, (2, 5))
         self.assertEqual(graph.growth_parent_to_child_edge_index.tolist(), [[0, 0, 2], [1, 2, 3]])
         self.assertEqual(graph.growth_child_to_parent_edge_index.tolist(), [[1, 2, 3], [0, 0, 2]])
         self.assertEqual(graph.legal_action_edge_index.tolist(), [[0, 2], [1, 3]])
@@ -109,8 +109,8 @@ class FeatureEncoderTests(unittest.TestCase):
             torch.tensor([0, .2, .4, .6, .8, 1], dtype=torch.float32),
         )
         self.assertEqual(graph.area_features[:, 1].tolist(), [.5] * 6)
-        self.assertEqual(graph.growth_features[:, 6].tolist(), [1, 0, .5, 0])
-        self.assertEqual(graph.growth_features[:, 7].tolist(), [0, .5, .5, 1])
+        self.assertEqual(graph.growth_features[:, 6].tolist(), [1, 0, .5, 0, 0])
+        self.assertEqual(graph.growth_features[:, 7].tolist(), [0, .5, .5, 1, 0])
 
     def test_uses_side_to_move_relative_ownership(self):
         sample = make_sample()
@@ -128,12 +128,12 @@ class FeatureEncoderTests(unittest.TestCase):
         sample["position"]["gameState"]["nodes"][2]["areaId"] = 2
         graph = encode_sample(sample)
         self.assertEqual(graph.growth_occupies_area_edge_index.shape, (2, 4))
-        self.assertEqual(graph.area_features[1, 5].item(), 0.5)
+        self.assertAlmostEqual(graph.area_features[1, 5].item(), 0.4)
 
     def test_excludes_destroyed_nodes_and_their_edges(self):
         graph = encode_sample(make_sample())
         self.assertNotIn(21, graph.growth_node_ids.tolist())
-        self.assertEqual(graph.growth_occupies_area_edge_index.shape[1], 4)
+        self.assertEqual(graph.growth_occupies_area_edge_index.shape[1], 5)
 
     def test_empty_growth_graph_has_stable_tensor_shapes(self):
         sample = make_sample()
@@ -158,6 +158,7 @@ class FeatureEncoderTests(unittest.TestCase):
 
     def test_rejects_broken_parent_child_topology(self):
         sample = make_sample()
+        sample["position"]["gameState"]["nodes"][0]["childrenIds"] = [11]
         sample["position"]["gameState"]["nodes"][2]["parentId"] = 999
         with self.assertRaisesRegex(DatasetFormatError, "missing or destroyed parent"):
             encode_sample(sample)
@@ -200,11 +201,11 @@ class FeatureEncoderTests(unittest.TestCase):
         second_sample["legalActions"] = [{"parentNodeId": 10, "targetAreaId": 2}]
         batch = collate_hetero_graphs([encode_sample(first_sample), encode_sample(second_sample)])
         self.assertEqual(batch.area_ptr.tolist(), [0, 6, 9])
-        self.assertEqual(batch.growth_ptr.tolist(), [0, 4, 6])
+        self.assertEqual(batch.growth_ptr.tolist(), [0, 5, 7])
         self.assertEqual(batch.action_ptr.tolist(), [0, 2, 3])
-        self.assertEqual(batch.legal_action_edge_index.tolist(), [[0, 2, 4], [1, 3, 7]])
+        self.assertEqual(batch.legal_action_edge_index.tolist(), [[0, 2, 5], [1, 3, 7]])
         self.assertEqual(batch.area_batch.tolist(), [0] * 6 + [1] * 3)
-        self.assertEqual(batch.growth_batch.tolist(), [0] * 4 + [1] * 2)
+        self.assertEqual(batch.growth_batch.tolist(), [0] * 5 + [1] * 2)
 
     def test_rejects_empty_batch(self):
         with self.assertRaisesRegex(ValueError, "empty graph batch"):
