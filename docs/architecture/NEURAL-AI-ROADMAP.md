@@ -1,6 +1,6 @@
 # TreeGrow Neural AI：架构与研究路线
 
-状态：N0、N1、N2-A、N2-B、N2-C 均已完成；N2-C Area/Growth 异构图 Feature Encoder 已通过专用 CI 和真实 Position Suite 全量编码验收。本文是持续维护的研究基线，不是一次性实现清单。
+状态：N0、N1、N2-A、N2-B、N2-C 已完成；N2-D MLP Baseline 与历史存档教师标签采集管线正在实现和验收。本文是持续维护的研究基线，不是一次性实现清单。
 
 ## 当前进度
 
@@ -311,3 +311,18 @@ L = lambda_policy * L_policy
 6. 当前不修改正式 AI 行为，不引入 Python / ONNX 运行时依赖，不运行自我对弈或锦标赛。
 
 后续进度、实验结论与设计变更统一在 [Issue #44 — 神经网络与混合搜索系统](https://github.com/zshebjtzs/tree-grow-game/issues/44) 维护，并同步更新本文。
+
+
+### N2-D — Saved-History Teacher Label Collection（进行中）
+
+- 新增 `scripts/collect-ai-save-history.js`，支持导入一个或多个既有 `.sav` / JSON 存档。
+- 每个输入先经过 `ReplaySaveValidator`，拒绝无历史、历史不完整、规则版本不匹配或地图生成器版本不匹配的存档。
+- 对每个历史生长行动的行动前局面，使用当前正式 `TreeGrowAIAdapter` 重新生成完整合法行动集合，并离线运行指定难度教师 AI。
+- 教师只对历史局面进行推理，不执行行动、不推进状态、不生成新对局；输出严格标记为 Schema v1 `chosen-action`，不伪装成根访问分布。
+- 终局 Outcome 仅在末端快照为终局、`lastMatchResult` 与已完成 `MatchTracker` 的胜者和胜利事件一致时附加；未完成局面不生成 Outcome。
+- 生成的样本通过既有 N1-C Collector；非法样本进入隔离报告。输出报告不将本地存档路径、玩家昵称或账号写入训练样本。
+- `mapGeneratorVersion` 必须与当前显式版本一致；没有可复现 seed 时使用地图拓扑哈希建立 splitGroupId。
+- CLI：`npm run collect:ai-save-history -- --input ./match.sav --output ./dataset/save-history.json --difficulty hard`；支持重复 `--input`。
+- 采集和 N1-D 切分分开执行；单局数据不能直接生成 train/validation/test。
+- 当前仍未导入用户真实存档，未运行模型训练；Teacher Value 保持 null。
+- 项目 CI [#46286661857](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286661857) success；Neural AI Python CI [#46286661820](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286661820) success。AI-vs-AI Tournament steps skipped。
