@@ -1,6 +1,7 @@
 import { GameState } from '../js/game/GameState.js';
 import { MapManager, MAP_GENERATOR_VERSION } from '../js/core/MapManager.js';
 import { createRandom } from '../js/core/SeededRandom.js';
+import { RULESET_ID, RULES_VERSION } from '../js/game/RuleEngine.js';
 
 const AREA_COUNT = 50;
 
@@ -39,7 +40,10 @@ function createSparseFixture() {
         id: 'benchmark-sparse-v1',
         name: 'sparse',
         categories: ['opening', 'sparse-expansion'],
-        source: 'synthetic-benchmark',
+        rulesetId: RULESET_ID,
+        rulesVersion: RULES_VERSION,
+        mapGeneratorVersion: 'synthetic-graph-v1',
+        source: { kind: 'synthetic', sourceId: 'position-suite/benchmark-sparse-v1' },
         snapshot: { ...game.toJSON(), redBaseId: 1, blueBaseId: 26 },
         adjacency,
         areaCenters
@@ -88,7 +92,10 @@ function createQuietFixture() {
         id: 'benchmark-quiet-v1',
         name: 'quiet',
         categories: ['quiet-expansion', 'branching'],
-        source: 'synthetic-benchmark',
+        rulesetId: RULESET_ID,
+        rulesVersion: RULES_VERSION,
+        mapGeneratorVersion: 'synthetic-graph-v1',
+        source: { kind: 'synthetic', sourceId: 'position-suite/benchmark-quiet-v1' },
         snapshot: { ...game.toJSON(), redBaseId: 1, blueBaseId: 50 },
         adjacency,
         areaCenters: Array.from({ length: AREA_COUNT }, (_, index) => [index * 10, 0])
@@ -139,7 +146,10 @@ function createConnectedFixture(kind) {
                 removesDefendingRoot: true
             }
             : {},
-        source: 'synthetic-benchmark',
+        rulesetId: RULESET_ID,
+        rulesVersion: RULES_VERSION,
+        mapGeneratorVersion: 'synthetic-graph-v1',
+        source: { kind: 'synthetic', sourceId: `position-suite/benchmark-${kind}-v1` },
         snapshot: { ...game.toJSON(), redBaseId: 1, blueBaseId: 26 },
         adjacency: sparse.adjacency,
         areaCenters: sparse.areaCenters
@@ -202,7 +212,14 @@ function createGeneratedOpeningFixture() {
         id: 'generated-voronoi-opening-seed-20261129-v1',
         name: 'generated-opening',
         categories: ['opening', 'production-voronoi-map'],
-        source: 'map-manager-seeded',
+        rulesetId: RULESET_ID,
+        rulesVersion: RULES_VERSION,
+        mapGeneratorVersion: String(MAP_GENERATOR_VERSION),
+        source: {
+            kind: 'synthetic',
+            sourceId: 'position-suite/generated-voronoi-seed-20261129',
+            mapSource: 'map-manager-seeded'
+        },
         mapSeed,
         mapGeneratorVersion: MAP_GENERATOR_VERSION,
         mapWidth,
