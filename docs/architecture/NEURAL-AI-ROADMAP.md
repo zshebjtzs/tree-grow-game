@@ -153,6 +153,8 @@ prior(a) = softmax(logit(a)) over legal actions
 
 ### N1 — 数据契约与固定局面集
 
+数据契约详见 [NEURAL-AI-DATASET-SCHEMA.md](./NEURAL-AI-DATASET-SCHEMA.md)。N1 拆分为 N1-A（Schema 设计）、N1-B（固定局面集）、N1-C（采集与校验）、N1-D（数据切分与导出）。
+
 定义版本化样本格式，至少包括：
 
 - `schemaVersion`
@@ -271,6 +273,10 @@ L = lambda_policy * L_policy
 
 - [x] **N0 — Feasibility & Benchmark Audit**：审查现有 AI、确认可复用组件、盘点基准工具、定义神经网络研究边界。
 - [ ] **N1 — Dataset Contract & Position Suite**：样本 schema、固定局面集、标签定义、数据隔离和导出验证。
+  - [x] N1-A — Dataset Schema v1：定义样本身份、地图/状态、合法行动、标签来源、切分与校验契约。
+  - [ ] N1-B — Position Suite：建立固定局面集。
+  - [ ] N1-C — Collector & Validator：实现采集器与 Schema 校验器。
+  - [ ] N1-D — Split & Export：实现数据集分组切分与可复现导出。
 - [ ] **N2 — Offline Model Baseline**：Python/PyTorch 训练管线；MLP 与异构 GNN 的最小可比实验。
 - [ ] **N3 — Neural Evaluator Prototype**：离线推理与现有固定评估器差分，不接入正式玩家对局。
 - [ ] **N4 — Hybrid Search Integration**：Value / Policy 与现有搜索协作，保留 heuristic fallback。
