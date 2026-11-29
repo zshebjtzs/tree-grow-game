@@ -1,6 +1,6 @@
 # TreeGrow Neural AI：架构与研究路线
 
-状态：N0、N1、N2-A、N2-B 已完成；N2-C Area/Growth 异构图 Feature Encoder 已实现并纳入 CI 验收。本文是持续维护的研究基线，不是一次性实现清单。
+状态：N0、N1、N2-A、N2-B、N2-C 均已完成；N2-C Area/Growth 异构图 Feature Encoder 已通过专用 CI 和真实 Position Suite 全量编码验收。本文是持续维护的研究基线，不是一次性实现清单。
 
 ## 当前进度
 

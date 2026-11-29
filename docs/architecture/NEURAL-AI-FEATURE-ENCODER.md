@@ -1,6 +1,6 @@
 # TreeGrow Heterogeneous Graph Feature Encoder
 
-状态：N2-C 实现完成，等待 CI 验收。
+状态：N2-C 已完成并通过 CI（23 项 Python 单元测试 + 25 条真实 Position Suite 全量编码与批处理）。
 
 ## 1. Scope and source of truth
 
@@ -120,3 +120,20 @@ The test suite covers:
 - legal-action endpoint validation;
 - deterministic output and source immutability;
 - variable-size disjoint-union batching and independent index offsets.
+
+
+## 8. CI acceptance
+
+The dedicated Neural AI Python workflow passed on commit `30bf9a9084fb514c0ed19d7fa22645c4f8af0a4b`:
+
+- Python unit tests: 23 passed.
+- The JavaScript Position Suite was freshly generated and exported through N1-D.
+- Python verified the Schema v1 export and encoded all 25 samples.
+- All three splits were individually batched with matching pre-batch and post-batch node/action counts.
+- Train: 20 samples, 1,000 Area nodes, 182 Growth nodes, 4,446 directed spatial edges, 142 parent→child edges, 193 legal actions.
+- Validation: 3 samples, 150 Area nodes, 107 Growth nodes, 448 directed spatial edges, 101 parent→child edges, 10 legal actions.
+- Test: 2 samples, 100 Area nodes, 16 Growth nodes, 362 directed spatial edges, 12 parent→child edges, 9 legal actions.
+
+Workflow: [Neural AI Python #46281227046](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46281227046).
+
+The regular project CI also passed: [CI #46281226979](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46281226979). The workflow's AI tournament steps were skipped; no AI-vs-AI tournament or self-play was run.
