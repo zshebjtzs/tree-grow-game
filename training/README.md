@@ -49,10 +49,11 @@ against the manifest before exposing records to PyTorch:
 python -m treegrow_ai.dataset_cli --input-dir ./dataset-export
 ```
 
-The loader returns three `SchemaV1Dataset` instances. Each item preserves the
-original JSON sample, including IDs, source, rules/map/feature versions, raw
-GameState, legal actions, labels and split group. It does not create tensors or
-infer labels; feature encoding belongs to N2-C.
+Each split JSON file is a wrapper object containing `schemaVersion`, `split`,
+and `samples`. The loader returns three `SchemaV1Dataset` instances. Each item
+preserves the original sample, including IDs, source, rules/map/feature versions,
+raw GameState, legal actions, labels and split group. It does not create tensors
+or infer labels; feature encoding belongs to N2-C.
 
 The loader rejects unknown schema/feature versions, malformed records,
 duplicate IDs/JSON keys, modified split hashes and cross-split group leakage.

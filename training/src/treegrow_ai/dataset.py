@@ -338,9 +338,15 @@ def load_dataset_export(directory: str | Path) -> dict[str, SchemaV1Dataset]:
     for split_name in SPLIT_NAMES:
         path = root / f"{split_name}.json"
         payload = _load_json(path)
-        _require(isinstance(payload, list), f"{path}: split file must contain a JSON array")
-        raw_splits[split_name] = payload
-        for index, sample in enumerate(payload):
+        _require(_is_object(payload), f"{path}: split file must contain a JSON object")
+        _require(payload.get("schemaVersion") == SCHEMA_VERSION,
+                 f"{path}: split wrapper schemaVersion mismatch")
+        _require(payload.get("split") == split_name,
+                 f"{path}: split wrapper name mismatch; expected {split_name}")
+        samples = payload.get("samples")
+        _require(isinstance(samples, list), f"{path}: split wrapper samples must be an array")
+        raw_splits[split_name] = samples
+        for index, sample in enumerate(samples):
             validate_schema_v1_sample(sample, index=index)
 
     manifest = _load_json(root / "manifest.json")

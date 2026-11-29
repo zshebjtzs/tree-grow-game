@@ -54,7 +54,8 @@ def make_sample(index: int) -> dict:
 
 def write_export(root: Path, splits: dict[str, list[dict]]) -> None:
     for name, samples in splits.items():
-        (root / f"{name}.json").write_text(json.dumps(samples), encoding="utf-8")
+        wrapper = {"schemaVersion": 1, "split": name, "samples": samples}
+        (root / f"{name}.json").write_text(json.dumps(wrapper), encoding="utf-8")
     all_samples = [sample for name in ("train", "validation", "test") for sample in splits[name]]
     manifest = {
         "manifestVersion": 1,
@@ -100,6 +101,17 @@ class DatasetLoaderTests(unittest.TestCase):
             self.assertEqual(datasets["train"][0]["sampleId"], "sample-1")
             self.assertEqual(datasets["train"][0]["featureVersion"], "raw-state-v1")
 
+    def test_rejects_split_wrapper_name_mismatch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            splits = {"train": [make_sample(1)], "validation": [make_sample(2)], "test": [make_sample(3)]}
+            write_export(root, splits)
+            wrapper = json.loads((root / "validation.json").read_text(encoding="utf-8"))
+            wrapper["split"] = "train"
+            (root / "validation.json").write_text(json.dumps(wrapper), encoding="utf-8")
+            with self.assertRaisesRegex(DatasetFormatError, "split wrapper name mismatch"):
+                load_dataset_export(root)
+
     def test_rejects_unknown_feature_version(self):
         sample = make_sample(1)
         sample["featureVersion"] = "future-feature-v2"
@@ -109,7 +121,10 @@ class DatasetLoaderTests(unittest.TestCase):
     def test_rejects_duplicate_json_object_keys(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / "train.json").write_text('[{"schemaVersion":1,"schemaVersion":1}]', encoding="utf-8")
+            (root / "train.json").write_text(
+                '{"schemaVersion":1,"split":"train","samples":[{"schemaVersion":1,"schemaVersion":1}]}',
+                encoding="utf-8",
+            )
             with self.assertRaisesRegex(DatasetFormatError, "duplicate JSON object key"):
                 load_dataset_export(root)
 
@@ -119,7 +134,10 @@ class DatasetLoaderTests(unittest.TestCase):
             splits = {"train": [make_sample(1)], "validation": [make_sample(2)], "test": [make_sample(3)]}
             write_export(root, splits)
             splits["train"][0]["sampleId"] = "tampered"
-            (root / "train.json").write_text(json.dumps(splits["train"]), encoding="utf-8")
+            (root / "train.json").write_text(
+                json.dumps({"schemaVersion": 1, "split": "train", "samples": splits["train"]}),
+                encoding="utf-8",
+            )
             with self.assertRaisesRegex(DatasetFormatError, "SHA-256 mismatch"):
                 load_dataset_export(root)
 

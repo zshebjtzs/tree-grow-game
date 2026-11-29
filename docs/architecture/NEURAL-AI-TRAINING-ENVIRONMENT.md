@@ -24,10 +24,22 @@ N2-A establishes a reproducible interpreter/package baseline. N2-B adds a strict
 
 Use `treegrow_ai.dataset.load_dataset_export(directory)` to load a complete N1-D export. The directory must contain `train.json`, `validation.json`, `test.json`, and `manifest.json`.
 
+Each split file uses the N1-D wrapper shape:
+
+```json
+{
+  "schemaVersion": 1,
+  "split": "train",
+  "samples": []
+}
+```
+
+The `split` field must match the filename. Manifest split hashes are calculated over the `samples` array, not the wrapper object.
+
 The loader:
 
 1. Rejects duplicate JSON object keys and non-standard numeric constants.
-2. Checks Schema v1 identity, source, ruleset, rules version and raw feature version.
+2. Checks the split wrapper schema/name and Schema v1 sample identity, source, ruleset, rules version and raw feature version.
 3. Checks map dimensions, centers, adjacency references/symmetry, state envelope, legal-action shape and label envelope.
 4. Verifies each split SHA-256 using canonical JSON compatible with the JavaScript splitter, including JavaScript's integer-like object-key ordering.
 5. Verifies sample/group counts, unique sample IDs, transitive split isolation and the complete sample-set hash.
@@ -47,7 +59,7 @@ The command verifies the complete export and prints a machine-readable summary. 
 
 ## 5. Tests and CI
 
-Unit tests cover valid three-way exports, JavaScript-compatible canonical numeric serialization and object-key ordering, unknown feature rejection, duplicate JSON keys, modified split hashes and cross-split leakage.
+Unit tests cover valid three-way wrapped exports, JavaScript-compatible canonical numeric serialization and object-key ordering, unknown feature rejection, duplicate JSON keys, modified split hashes, split-wrapper mismatch and cross-split leakage.
 
 The Python workflow also generates a fresh export with the existing JavaScript Position Suite CLI, then loads it through the Python Dataset Loader. This is the cross-language compatibility gate between N1 and N2.
 
