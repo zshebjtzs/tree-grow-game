@@ -111,17 +111,9 @@ export class CanvasDrawer {
         const ctx = this.mapCtx;
         ctx.clearRect(0, 0, this.mapCanvas.width, this.mapCanvas.height);
 
-        // Canvas does not inherit CSS variables. Theme is injected explicitly
-        // by the application so replay and live boards use the same palette.
-        const isLightTheme = this.theme === 'light';
-        const palette = isLightTheme
-            ? { background: '#f8f9fa', grid: 'rgba(45, 72, 62, 0.10)', area: '#f8f9fa', border: '#52645d', label: '#33463e', hover: '#087f70' }
-            : { background: '#1b2935', grid: 'rgba(211, 229, 226, 0.10)', area: '#243543', border: '#718894', label: '#d5e2e2', hover: '#8bd3b7' };
-        ctx.fillStyle = palette.background;
-        ctx.fillRect(0, 0, this.mapCanvas.width, this.mapCanvas.height);
-
-        // 画背景网格
-        ctx.strokeStyle = palette.grid;
+        // Keep the original board palette independent from the application UI theme.
+        // The board remains white in both light and dark interface modes.
+        ctx.strokeStyle = '#eee';
         ctx.lineWidth = 1;
         for (let i = 0; i < this.canvas.width; i += 50) {
             ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, this.canvas.height); ctx.stroke();
@@ -140,7 +132,7 @@ export class CanvasDrawer {
 
             if (area.id === redBaseId) ctx.fillStyle = 'rgba(255, 0, 0, 0.25)';
             else if (area.id === blueBaseId) ctx.fillStyle = 'rgba(0, 0, 255, 0.25)';
-            else ctx.fillStyle = palette.area;
+            else ctx.fillStyle = '#f8f9fa';
             ctx.fill();
 
             // Legal destinations receive a translucent teal overlay. Because it is
@@ -156,7 +148,7 @@ export class CanvasDrawer {
 
             ctx.strokeStyle = area.id === highlightAreaId
                 ? '#d18a16'
-                : area.id === hoverAreaId ? palette.hover : palette.border;
+                : area.id === hoverAreaId ? '#087f70' : '#333';
             ctx.lineWidth = area.id === highlightAreaId ? 6 : area.id === hoverAreaId ? 5 : 2;
             ctx.stroke();
         });
@@ -183,7 +175,7 @@ export class CanvasDrawer {
                 if (dist > maxDist) maxDist = dist;
             }
             const fontSize = Math.min(16, Math.max(10, maxDist * 0.6));
-            ctx.fillStyle = palette.label;
+            ctx.fillStyle = '#333';
             ctx.font = `${fontSize}px Arial`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
