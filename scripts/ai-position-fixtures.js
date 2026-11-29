@@ -297,7 +297,9 @@ function createCuratedFixture({
     blueEdges = [],
     sideToMove = 'blue',
     expectedFacts = {},
-    tacticalLabels = []
+    tacticalLabels = [],
+    mapSeed = null,
+    mapSource = mapGeneratorVersion
 }) {
     const game = new GameState();
     const rules = new RuleEngine({ adjacency });
@@ -350,10 +352,10 @@ function createCuratedFixture({
         source: {
             kind: 'synthetic',
             sourceId: `position-suite/${id}`,
-            mapSource: mapGeneratorVersion
+            mapSource
         },
         splitGroupId,
-        mapSeed: null,
+        mapSeed,
         areaCount: areaCenters.length,
         snapshot: {
             ...game.toJSON(),
@@ -410,7 +412,7 @@ function createCuratedSyntheticFixtures() {
             ...sparseOptions,
             id: 'synthetic-midgame-balanced-v1',
             categories: ['midgame', 'balanced-development', 'multi-frontier'],
-            redEdges: [[1, 2], [2, 3], [3, 4], [4, 5], [3, 15], [15, 16]],
+            redEdges: [[1, 2], [2, 3], [3, 4], [4, 5], [2, 15], [15, 16]],
             blueEdges: [[26, 27], [27, 28], [28, 29], [29, 30], [27, 40], [40, 41]],
             sideToMove: 'red'
         }),
