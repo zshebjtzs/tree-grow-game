@@ -71,3 +71,6 @@ jobs:
 
       - name: Load and verify JavaScript export with Python
         run: python -m treegrow_ai.dataset_cli --input-dir "$RUNNER_TEMP/treegrow-dataset-export"
+
+      - name: Encode and batch all exported positions
+        run: python -m treegrow_ai.feature_encoder_cli --input-dir "$RUNNER_TEMP/treegrow-dataset-export"

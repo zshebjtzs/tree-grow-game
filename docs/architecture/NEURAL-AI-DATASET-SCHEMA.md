@@ -31,7 +31,7 @@ Schema v1 的必需身份字段：
 
 schemaVersion、rulesVersion、mapGeneratorVersion 和 featureVersion 不可互相替代。不能从应用版本号推断规则版本，也不能把存档 schemaVersion 当作规则版本。
 
-当前 Position Suite 使用 `featureVersion: "raw-state-v1"`，表示样本保留规范化地图与 GameState 原始状态，尚未执行模型特征编码。它是 N1-B 的原始输入契约版本，不代表 GNN 张量编码器已经实现。N1-C/N2 实现 Feature Encoder 后，必须为实际 Area/Growth 节点特征、关系类型、归一化和缺失值语义分配新的 featureVersion。不得复用 raw-state-v1 标记已编码张量。
+当前 N1 Position Suite 和 N1-D 导出样本使用 `featureVersion: "raw-state-v1"`，表示样本保存规范化地图与 GameState 原始状态，不包含模型张量。N2-C Feature Encoder 已实现：它将 raw-state-v1 派生为独立输出版本 `treegrow-hetero-graph-v1`，其版本覆盖 Area/Growth 节点特征顺序、关系类型、归一化、节点排序和边方向。派生张量不回写原始样本，Schema v1 的 `featureVersion` 仍记录输入数据格式；编码结果自身携带输出 featureVersion。不得将两种版本混用。
 
 ## 3. Schema v1 样本结构
 
@@ -44,7 +44,7 @@ schemaVersion、rulesVersion、mapGeneratorVersion 和 featureVersion 不可互�
   "rulesetId": "classic",
   "rulesVersion": "classic-v1",
   "mapGeneratorVersion": "explicit-generator-version",
-  "featureVersion": "treegrow-hetero-graph-v1",
+  "featureVersion": "raw-state-v1",
   "source": {
     "kind": "synthetic",
     "sourceId": "position-suite/quiet-001",

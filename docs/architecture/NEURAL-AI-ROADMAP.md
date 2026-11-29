@@ -1,6 +1,6 @@
 # TreeGrow Neural AI：架构与研究路线
 
-状态：N0、N1 已完成；N2-A Python/PyTorch 环境已通过 CI；N2-B Schema v1 Dataset Loader 已完成并通过跨语言集成 CI。本文是持续维护的研究基线，不是一次性实现清单。
+状态：N0、N1、N2-A、N2-B 已完成；N2-C Area/Growth 异构图 Feature Encoder 已实现并纳入 CI 验收。本文是持续维护的研究基线，不是一次性实现清单。
 
 ## 当前进度
 
@@ -11,12 +11,12 @@
 - [x] N1-D — Leakage-safe Split & Export。
 - [x] N2-A — Python 3.12 / PyTorch 2.15.0 独立 CPU 环境；专用 CI 已通过。
 - [x] N2-B — Schema v1 Dataset Loader；完成 Schema v1 结构校验、N1-D Manifest/SHA-256 复验、分组泄漏检查，并通过真实 JavaScript Position Suite → Python Loader 跨语言 CI。
-- [ ] N2-C — Area/Growth 异构图 Feature Encoder。
+- [x] N2-C — Area/Growth 异构图 Feature Encoder；确定性节点/关系张量、合法行动端点映射、可变尺寸图批处理和真实 Position Suite 全量编码 CI。
 - [ ] N2-D — MLP Baseline。
 - [ ] N2-E — Heterogeneous GNN。
 - [ ] N2-F — 实验报告与可复现对照。
 
-N2-B 的 Python Loader 只负责严格读取 N1-D 导出、结构校验、Manifest 哈希验证和 split 泄漏复验。正式规则和合法行动仍由 JavaScript N1-C Collector 验证；Python 不复制规则引擎。当前只接受 `raw-state-v1`，N2-C 实现张量编码时必须引入新的 featureVersion。
+N2-B 的 Python Loader 只负责严格读取 N1-D 导出、结构校验、Manifest 哈希验证和 split 泄漏复验。正式规则和合法行动仍由 JavaScript N1-C Collector 验证；Python 不复制规则引擎。原始样本继续使用 `raw-state-v1`；N2-C 派生张量使用独立的 `treegrow-hetero-graph-v1`，不得回写或覆盖原始样本。
 
 ## 1. 目标与设计原则
 

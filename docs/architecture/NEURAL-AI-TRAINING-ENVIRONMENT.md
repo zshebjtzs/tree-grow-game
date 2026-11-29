@@ -1,6 +1,6 @@
 # TreeGrow Neural AI Training Environment
 
-状态：N2-A 与 N2-B 均已通过 CI；N2-B 完成真实 JavaScript Position Suite → Python Loader 跨语言集成验证。
+状态：N2-A、N2-B 已通过 CI；N2-C 异构图特征编码与真实 Position Suite 全量编码/批处理验证已纳入专用 CI。
 
 ## 1. Boundary
 
