@@ -48,8 +48,8 @@ function createQuietFixture() {
     const adjacency = {};
     for (let area = 1; area <= AREA_COUNT; area++) adjacency[area] = [];
     const connect = (left, right) => {
-        adjacency[left].push(right);
-        adjacency[right].push(left);
+        if (!adjacency[left].includes(right)) adjacency[left].push(right);
+        if (!adjacency[right].includes(left)) adjacency[right].push(left);
     };
 
     for (let area = 1; area < AREA_COUNT; area++) connect(area, area + 1);
