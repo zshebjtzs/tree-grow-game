@@ -35,6 +35,8 @@ const THEME_STORAGE_KEY = 'treeGrow:theme';
 function applyTheme(theme, persist = true) {
     const normalizedTheme = theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = normalizedTheme;
+    const browserThemeColor = document.getElementById('browser-theme-color');
+    if (browserThemeColor) browserThemeColor.content = normalizedTheme === 'light' ? '#f2f5f3' : '#101722';
     if (themeToggle) {
         const isLight = normalizedTheme === 'light';
         themeToggle.setAttribute('aria-pressed', String(isLight));
