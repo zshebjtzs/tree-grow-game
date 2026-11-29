@@ -60,3 +60,12 @@ The splitter independently revalidates every sample and checks grouping leakage.
 - It does not alter the source save.
 - The authoritative ReplaySaveValidator, TreeGrowAIAdapter and N1-C Collector remain the validation authorities.
 - The resulting samples are not considered training-ready until the N1-D manifest export is successfully produced and reviewed.
+
+
+## CI acceptance
+
+- Project CI [#46286943464](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286943464): success; the complete JavaScript test/build/Pages workflow passed.
+- Neural AI Python CI [#46286943483](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286943483): success; the existing 25-position cross-language loader/encoder/MLP smoke test passed.
+- New JavaScript tests cover teacher-label generation from a validated history, preservation of the original history, rejection of incomplete history and mismatched map-generator versions, no fabricated Outcome on unfinished games, and acceptance of Outcome only when terminal result and finished tracker agree.
+- AI-vs-AI tournament and result-upload steps were skipped.
+- CI validates the adapter using a deterministic test fixture. No real user save has been imported and no MLP training has been performed.
