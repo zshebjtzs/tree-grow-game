@@ -76,7 +76,10 @@ test('neural AI benchmark fixtures have stable unique identities and coverage la
     for (const fixture of fixtures) {
         assert.match(fixture.id, /^[a-z0-9-]+-v1$/);
         assert.ok(Array.isArray(fixture.categories) && fixture.categories.length > 0);
-        assert.ok(['synthetic-benchmark', 'map-manager-seeded'].includes(fixture.source));
+        assert.equal(fixture.source.kind, 'synthetic');
+        assert.equal(fixture.rulesetId, RULESET_ID);
+        assert.equal(fixture.rulesVersion, RULES_VERSION);
+        assert.equal(typeof fixture.mapGeneratorVersion, 'string');
         assert.equal(fixture.snapshot.currentTurn, 'blue');
     }
 });
@@ -189,8 +192,9 @@ test('generated Voronoi fixture records reproducible map-generator provenance', 
         item.id === 'generated-voronoi-opening-seed-20261129-v1'
     );
     assert.ok(fixture);
-    assert.equal(fixture.source, 'map-manager-seeded');
-    assert.equal(fixture.mapGeneratorVersion, MAP_GENERATOR_VERSION);
+    assert.equal(fixture.source.kind, 'synthetic');
+    assert.equal(fixture.source.mapSource, 'map-manager-seeded');
+    assert.equal(fixture.mapGeneratorVersion, String(MAP_GENERATOR_VERSION));
     assert.equal(fixture.mapSeed, 20261129);
     assert.equal(fixture.areaCount, 50);
     assert.equal(fixture.seeds.length, fixture.areaCount);
@@ -205,6 +209,6 @@ test('generated Voronoi fixture records reproducible map-generator provenance', 
 });
 
 test('TreeGrow ruleset exposes an explicit version for dataset provenance', () => {
-    assert.equal(RULESET_ID, 'tree-grow');
+    assert.equal(RULESET_ID, 'classic');
     assert.equal(RULES_VERSION, 1);
 });
