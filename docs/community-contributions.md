@@ -39,3 +39,10 @@ This branch is the integration workspace for evaluating, adapting, implementing,
 - The same seed, area count, map dimensions, generator implementation, and selected base areas reproduce the same map and initial root coordinates.
 - Gameplay/AI decision randomness remains separate from map and opening generation randomness.
 - Preserve compatibility with existing saves that contain the original 50 map sites and no generation-seed metadata.
+
+### Global light and dark themes
+
+- Keep dark mode as the default and add a complete light palette for the menu, setup, match, tutorial, result, and replay interfaces.
+- Add a fixed global theme toggle that remains available across screen navigation.
+- Persist the selected theme in local storage and restore it before the stylesheet is rendered to avoid a theme flash.
+- Theme switching changes presentation only; it does not reload the page or modify match, save, replay, or AI state.
