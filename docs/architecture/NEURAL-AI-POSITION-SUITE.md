@@ -1,100 +1,149 @@
-# TreeGrow Neural AI — Position Suite
+# TreeGrow Neural AI — Position Suite v1
 
-状态：N1-B 进行中。本轮将固定局面集扩展为 9 条回归局面：4 条既有性能 benchmark、1 条战术反例和 4 张生产 Voronoi 地图。代码与测试已更新，最终验收以对应 CI 结果为准。Position Suite fixture 不是自动等同于已验收的训练样本。
+状态：N1-B 固定局面集建设完成，进入验收。当前套件包含 25 条确定性局面，覆盖合成拓扑与生产 Voronoi 地图；所有局面均由正式规则语义构造，并纳入快照重放、合法行动、地图拓扑和 Schema v1 样本结构测试。
+
+本文件定义 N1-B 的固定回归资产。它不是 N1-C 通用采集器，也不意味着这些样本已经拥有教师策略、教师估值或完整对局结果标签。
 
 ## 1. 目标与边界
 
-Position Suite 是一组版本化、可恢复、可审计的固定局面，用于：
+Position Suite 用于：
 
-- 神经网络特征编码器的确定性回归；
-- Value / Policy 输出的离线对照；
-- 战术识别与合法行动集合的回归；
-- 后续采集器、校验器和数据导出的输入。
+- 固定局面上的规则与战术回归；
+- 后续 Feature Encoder 的输入一致性测试；
+- Value / Policy 离线对照时提供稳定、可复现的状态集合；
+- 验证正式规则引擎生成的合法行动集合；
+- 为 N1-C Collector & Validator 提供 Schema v1 样本形状基线。
 
-本阶段只构建固定局面资产，不生成教师标签，不训练模型，不运行 AI-vs-AI、自我对弈或锦标赛。规则引擎是合法行动集合的唯一权威来源。
+本阶段不生成教师搜索标签，不训练模型，不运行 AI-vs-AI、自我对弈或锦标赛。合法行动的权威来源仍是 TreeGrow Adapter 与正式 RuleEngine。
 
-## 2. 已发现的可复用局面
+## 2. 固定局面目录
 
-当前四种确定性 benchmark 局面已提取到 `scripts/ai-position-fixtures.js`，`scripts/benchmark-ai.js` 与测试共用同一构造来源：
+固定局面由 \`createNeuralAIPositionFixtures()\` 返回；\`createBenchmarkPositionFixtures()\` 仍只返回原有四条性能 benchmark，不改变既有性能基线。
 
-| Fixture ID（暂定） | 现有名称 | 覆盖意图 | 当前用途 | 尚未满足的 Position Suite 要求 |
-|---|---|---|---|---|
-| `benchmark-sparse-v1` | sparse | 稀疏基础结构 | 搜索性能基准、规则回归 | 已登记分类和合成来源；尚缺完整 Schema 元数据、splitGroupId 和战术事实标签 |
-| `benchmark-quiet-v1` | quiet | 双方相对安静的分支扩张 | 搜索性能基准、规则回归 | 已验证当前快照可按规则重放；尚缺完整 Schema 元数据、splitGroupId 和战术事实标签 |
-| `benchmark-branching-v1` | branching | 多分支结构与行动选择 | 搜索性能基准、规则回归 | 已验证当前快照可按规则重放；尚缺复杂拓扑、完整 Schema 元数据和战术事实标签 |
-| `benchmark-combat-v1` | combat | 双方结构接近的战斗局面 | 搜索性能基准、规则回归、根节点级联正例 | 已验证蓝方存在攻击区域 15 的合法行动，模拟后红方根树被完整摧毁；仍缺反例与更丰富战术类别 |
-| `generated-voronoi-opening-seed-20261129-v1` | generated-opening | 生产 Voronoi 地图上的开局扩张 | 地图生成器可复现性、规则回归 | 已记录 map seed、MAP_GENERATOR_VERSION、原始 seeds、区域中心和邻接；仍缺完整 Schema 样本字段与更多真实地图种子 |
+### 2.1 性能 benchmark 与战斗回归（5 条）
 
-上述 ID 已成为当前测试资产的稳定标识。四条性能 benchmark 与一条战术反例使用合成图拓扑；另外四条局面分别由生产 `MapManager` 使用不同 seed 生成，并通过保存的原始 seeds 逐条重建验证。当前 fixture 已提供地图邻接、区域中心、GameState 快照、分类和来源；Schema v1 还要求完整样本身份、合法行动记录和 splitGroupId。
-
-## 3. 目标覆盖矩阵
-
-正式套件至少覆盖以下类别。一个局面可以属于多个类别，但每个类别必须有独立可验证的断言。
-
-| 类别 | 核心问题 | 必需验证 |
+| Fixture ID | 覆盖 | 关键验证 |
 |---|---|---|
-| Opening / Early Growth | 初期根节点与分支如何扩张 | 双方根节点存在；行动方与状态一致；合法行动完整 |
-| Quiet Expansion | 无直接接触时的结构扩张 | 父子关系一致；候选行动不重复 |
-| Branching | 多个父节点均可继续生长 | 行动覆盖不同父节点；目标区域合法 |
-| Spatial Contest | 关键区域与路线竞争 | 邻接关系有效；空间阻断事实可复现 |
-| Root Threat | 根节点受到直接或间接威胁 | 根节点身份与风险断言由规则模拟验证 |
-| Cascade | 摧毁导致后代连锁移除 | 删除集合与树结构一致；无悬空父子引用 |
-| Defense | 必须防守与进攻取舍 | 对手威胁及应对结果由有限规则模拟验证 |
-| Endgame | 低行动数或终局附近 | 终局标记、合法行动为空等状态语义正确 |
-| Complex Topology | 不规则邻接与多根/多分支组合 | 区域 ID 映射、连通性和邻接约束正确 |
+| \`benchmark-sparse-v1\` | 稀疏扩张 | 合法稀疏拓扑与长程根枝 |
+| \`benchmark-quiet-v1\` | 安静扩张 | 双方多分支结构 |
+| \`benchmark-branching-v1\` | 分支结构 | 多路线扩张 |
+| \`benchmark-combat-v1\` | 战斗正例 | 合法攻击触发整棵防守根树级联摧毁 |
+| \`benchmark-combat-safe-v1\` | 战斗反例 | 攻击分叉祖先的一个子枝，只删除该子树，保留祖先、兄弟子枝与根节点 |
 
-首批建议目标为 20–30 个高质量局面，而不是先追求数量。每个类别至少有一个最小回归样本；高风险战术类别应有正例和反例，避免测试只覆盖单一方向。
+其中前四条仍是性能 microbenchmark 的唯一输入；第五条只加入 Position Suite，不改变性能基线。
 
-## 4. 单个 Position Suite 条目
+### 2.2 人工设计的战术与拓扑局面（8 条）
 
-每个正式条目应映射到 Dataset Schema v1，至少包含：
+| Fixture ID | 类别 | 预期事实 |
+|---|---|---|
+| \`synthetic-midgame-balanced-v1\` | 平衡中盘 | 双方均有多条可扩展分支 |
+| \`synthetic-midgame-branching-v1\` | 中盘分支 | 双方均存在多分支与多路线选择 |
+| \`synthetic-frontier-contest-v1\` | 前线竞争 | 双方沿相对路线推进，形成空间竞争 |
+| \`synthetic-multi-branch-pressure-v1\` | 多分支压力 | 双方多分支结构并存 |
+| \`synthetic-mandatory-defense-v1\` | 必须防守 | 蓝方下一手可直接攻击红方基地；红方可攻击入侵链节点并级联移除蓝方根树 |
+| \`synthetic-full-board-endgame-v1\` | 满盘残局 | 红方恰有一个合法行动，且该行动直接获胜 |
+| \`synthetic-grid-complex-topology-v1\` | 复杂拓扑 | 5×10 正交网格上的多分支状态 |
+| \`synthetic-low-mobility-endgame-v1\` | 低行动数残局 | 红方恰有一个合法延伸行动，目标区域为 49 |
 
-- 稳定的 `sampleId`、`gameId`、`positionIndex`；
-- `rulesetId`、`rulesVersion`、`mapGeneratorVersion`、`featureVersion`；当前规则来源已显式提供 `RULESET_ID = classic`、`RULES_VERSION = 1`，地图来源已显式提供 `MAP_GENERATOR_VERSION = 1`；fixture 序列化时将地图生成器版本转换为 Schema v1 要求的字符串类型。
-- 完整地图区域中心和邻接表；
-- 完整 GameState 快照、`sideToMove`、双方基地 ID；
-- 正式规则引擎生成的完整 `legalActions`；
-- 分类标签、构造来源、可复现说明；
-- 可验证的预期事实（例如立即胜利存在/不存在、某行动是否触发根节点损失）及其验证器；
-- 稳定的 `splitGroupId`。
+这些局面均使用显式边列表构造。构造器在创建每个生长节点前调用 RuleEngine；若某条边不合法，fixture 创建立即失败，不会把非法状态写入测试集。
 
-测试条目可以暂时不含 Teacher Policy、Teacher Value 和 Outcome。缺少标签不影响它作为规则/编码器回归样本，但不得伪装成可直接监督训练的完整样本。
+### 2.3 生产 Voronoi 地图（12 条）
 
-## 5. 构造与验收原则
+**开局局面（4 条）**
 
-1. 优先复用现有 benchmark fixture 与正式 `GameState`、`RuleEngine`、AI Adapter；避免再造一套规则。
-2. 每个 fixture 必须从完整状态恢复，并通过状态结构校验。
-3. 合法行动必须由正式规则引擎生成；不能根据邻接表手写一份看似合理的行动列表。
-4. 对战术事实必须保存验证方法。未搜索或未证明的事实标记为 unknown，不得写成 false。
-5. 地图生成器版本、规则版本等元数据必须来自源码或明确版本常量；来源未核实时保持阻塞，不填猜测值。
-6. 同一地图/对局派生的局面共享 `splitGroupId`，避免数据泄漏。
-7. 每次修改 fixture 时更新稳定 ID 对应的预期结果，并执行局面集回归。
+- \`generated-voronoi-opening-seed-20261129-v1\`
+- \`generated-voronoi-opening-seed-20261130-v1\`
+- \`generated-voronoi-opening-seed-20261131-v1\`
+- \`generated-voronoi-opening-seed-20261132-v1\`
 
-## 6. N1-B 完成条件
+**中盘局面（8 条）**
 
-- [ ] 固定局面目录达到首批覆盖目标，且每条有稳定 ID。
-- [x] 当前 9 条候选局面的地图和 GameState 均纳入确定性恢复与规则重放测试。
-- [x] 当前 9 条局面的合法行动集合由 AI Adapter / 正式规则引擎生成，并验证非空、确定性和规则合法性。
-- [x] 根树级联摧毁具备正例和反例：分别验证整棵根树被移除，以及普通分支被移除但根节点保留。
-- [ ] 每条记录来源、版本字段和 splitGroupId。
-- [ ] 提供自动化回归测试，检测快照、合法行动及预期事实变化。
-- [ ] 文档中的 fixture 状态与实际测试资产一致。
+- \`generated-voronoi-midgame-seed-20261133-v1\`
+- \`generated-voronoi-midgame-seed-20261134-v1\`
+- \`generated-voronoi-midgame-seed-20261135-v1\`
+- \`generated-voronoi-midgame-seed-20261136-v1\`
+- \`generated-voronoi-midgame-seed-20261137-v1\`
+- \`generated-voronoi-midgame-seed-20261138-v1\`
+- \`generated-voronoi-midgame-seed-20261139-v1\`
+- \`generated-voronoi-midgame-seed-20261140-v1\`
 
-## 7. 已完成的 N1-B 子工作
+开局样本从生产 MapManager 生成地图后，双方各建立第一条根枝。中盘样本在每张地图的图直径路径两端放置双方基地，并沿路径各自扩张三步。地图种子、生成器版本、原始 seeds、区域中心和邻接表均被保存；测试逐张重建地图并比较完整拓扑。
 
-- 将四个 benchmark 局面提取到 `scripts/ai-position-fixtures.js`，benchmark 与回归测试共用同一数据源；生产 Voronoi 局面只进入完整 Position Suite，不加入搜索微基准，避免改变现有性能基线的运行成本。
-- 新增四个基于生产 `MapManager` 的确定性 Voronoi 开局局面，使用 seeds `20261129`、`20261130`、`20261131`、`20261132`；分别记录原始 seeds、地图尺寸、区域中心、邻接和地图生成器版本，并逐条验证通过原始 seeds 可重建相同拓扑。它们只纳入完整回归集，不纳入 `createBenchmarkPositionFixtures()` 的搜索性能微基准。
-- 在 `RuleEngine.js` 显式导出 `RULESET_ID` 与 `RULES_VERSION`，为后续数据样本提供规则版本来源。
-- 为全部 9 个局面登记稳定 ID、覆盖分类和结构化来源标识；新增的 `combat-safe` 战术反例只进入 Position Suite，不改变既有四条性能 benchmark 的样本集合。
-- 新增并扩展 `tests/ai-position-suite.test.js`：验证地图邻接对称性、区域中心、GameState 快照往返、按正式生长规则逐节点重放、合法行动集合确定性和合法性；同时验证根树级联摧毁正例与分支损失但根节点存活的反例。
-- 修正 sparse fixture：原蓝方分支从区域 27 指向区域 37，但两区域在该合成拓扑中并不相邻；现改为区域 40，并同步坐标。该修正避免将非法状态继续作为基准输入。
+同一地图种子派生的局面共享 \`splitGroupId\`。当前每个生产地图只对应一个固定局面；未来若从同一地图生成更多局面，必须沿用该 seed 的分组 ID。
 
-## 8. 当前阻塞与下一步
+## 3. 覆盖矩阵
 
-- 当前 9 个局面中 5 个仍是合成图拓扑，4 个来自生产 Voronoi 地图；后续仍需增加更丰富的生产地图状态，而不只是开局。
-- 需要核实规则版本和地图生成器版本的真实来源；不得根据 package 版本或存档版本推断。
-- 当前局面为 9 条；Cascade / Root Threat 已有正例与反例：反例通过分叉祖先保护未受攻击的兄弟子枝，但尚未覆盖经过验证的 Defense、Endgame 和复杂拓扑局面。
-- 还没有 Schema v1 完整记录、splitGroupId 和经过验证的战术事实标签。
-- 下一步先确认本轮 CI 对新增测试的实际执行结果，再补充真实地图上的中盘/残局状态、Defense 与复杂拓扑用例。
+| 类别 | 覆盖情况 | 验证方式 |
+|---|---|---|
+| Opening / Early Growth | 已覆盖 | 多 seed 生产地图开局、双方根枝 |
+| Quiet Expansion | 已覆盖 | quiet benchmark 与中盘扩张 |
+| Branching | 已覆盖 | 合成多分支与生产中盘 |
+| Spatial Contest | 已覆盖 | 前线竞争、生产地图直径路径 |
+| Root Threat | 已覆盖 | 基地可被下一手直接攻击的防守局面 |
+| Cascade | 已覆盖正反例 | 根树级联摧毁、分叉祖先保护 |
+| Defense | 已覆盖 | 威胁行动与合法反击均由规则模拟验证 |
+| Endgame | 已覆盖 | 满盘唯一胜着、低行动数唯一延伸 |
+| Complex Topology | 已覆盖 | 5×10 网格与生产 Voronoi 邻接 |
+| Map Generalization | 已覆盖基础样本 | 12 个独立生产地图 seed；尚不等于统计意义上的泛化评估 |
 
-N1-B 未完成前，不开始 N1-C 的通用数据采集器，也不开始模型训练。
+总量：**25 条固定局面**（4 条性能 benchmark + 1 条战斗反例 + 8 条人工设计局面 + 12 条生产 Voronoi 局面）。
+
+## 4. Schema v1 样本映射
+
+\`createNeuralAIPositionSamples()\` 将 25 条 fixture 映射为 Schema v1 样本结构，包含：
+
+- 身份：\`schemaVersion\`、\`sampleId\`、\`gameId\`、\`positionIndex\`；
+- 规则与地图版本：\`rulesetId\`、\`rulesVersion\`、\`mapGeneratorVersion\`、\`featureVersion\`；
+- 来源：结构化 \`source\`、稳定 \`sourceId\`、\`collectorVersion\`；
+- 地图：seed（合成图为 null）、areaCount、areaCenters、完整 adjacency；
+- 状态：sideToMove、双方基地 ID、完整 GameState 快照；
+- 行动：由正式 AI Adapter / RuleEngine 生成的完整 \`legalActions\`；
+- 标签：teacherPolicy、teacherValue、outcome 显式为 null；已验证战术事实单独写入 tactical；
+- 数据隔离：稳定 \`splitGroupId\`。
+
+当前 \`featureVersion\` 固定为 \`raw-state-v1\`，表示样本只包含规范化原始状态，尚未生成任何模型张量。未来实现 Feature Encoder 时必须使用新的、明确的版本号，不能把原始状态版本伪装成已实现的异构图编码器。
+
+N1-B 的样本映射是固定 fixture 的确定性序列化视图，不是通用 Collector 或完整 Schema Validator；后两者属于 N1-C。
+
+## 5. 验证与拒绝原则
+
+自动化测试覆盖：
+
+1. 25 条 fixture 的 ID 唯一、分类非空、版本字段有效；
+2. 地图邻接对称、无重复边、区域中心有效；
+3. 所有状态可从 GameState 快照恢复，并按正式生长规则逐节点重放；
+4. 合法行动集合非空、确定、无重复，并逐项通过正式规则验证；
+5. 根树级联摧毁正例、分叉保护反例；
+6. 必须防守局面的对手即时基地威胁与防守反击；
+7. 满盘残局的唯一立即胜着、低行动数残局的唯一合法延伸；
+8. 生产 Voronoi 地图可由原始 seeds 重建，拓扑和区域中心完全一致；
+9. Schema v1 样本身份、来源、版本、状态、合法行动、标签占位和 splitGroupId 字段齐全；
+10. 数据样本中的 legalActions 与 Adapter 实时生成结果完全一致。
+
+任何非法父子边、无法重放的状态、无法重建的地图或不一致的合法行动都应使测试失败；不得静默修补权威状态。
+
+## 6. N1-B 验收状态
+
+- [x] 固定局面达到 20–30 条目标；当前为 25 条。
+- [x] 每条局面有稳定 ID、分类和可追溯来源。
+- [x] 规则集、规则版本、地图生成器版本均显式记录。
+- [x] 每条局面具备完整地图与 GameState 快照。
+- [x] 每条局面具备正式规则生成的合法行动集合。
+- [x] 所有状态通过规则重放与快照恢复。
+- [x] 战斗级联正反例均有独立验证。
+- [x] 防守、残局、低行动数和复杂拓扑均有独立验证。
+- [x] 生产 Voronoi 开局与中盘局面覆盖 12 个独立 seed，并可重建。
+- [x] Schema v1 样本必需字段齐全，splitGroupId 有明确分组策略。
+- [x] 自动化回归覆盖上述验收点。
+
+N1-B 完成后，下一阶段为 N1-C Collector & Validator。N1-C 应实现通用数据采集与拒绝报告，不应把本文件中的固定 fixture 构造逻辑扩展成训练数据生成器。
+
+## 7. 明确未包含的工作
+
+- 教师搜索 Policy 分布、Teacher Value 和真实 Outcome 标签；
+- 通用 Collector、Schema Validator；
+- 数据集 train/validation/test 导出流水线；
+- Feature Encoder 的实际张量定义与实现；
+- 任何模型训练、推理或 AI-vs-AI 实验。
+
+以上分别属于 N1-C、N1-D 和后续 N2+ 阶段。
