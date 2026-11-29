@@ -60,6 +60,8 @@ function mountThemeToggle() {
 
 themeToggle?.addEventListener('click', () => {
     applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+    if (document.body.dataset.screen === 'replay') redrawReplayForTheme();
+    else if (document.body.dataset.screen === 'game') renderGame();
 });
 
 const themeHostObserver = new MutationObserver(mountThemeToggle);
@@ -1107,6 +1109,12 @@ function showAppScreen(screen) {
 function fitReplayCanvas() {
     if (!replaySession || replayScreen.hidden) return;
     replayDrawer.fitToContainer(document.getElementById('replay-canvas-container'));
+    renderReplayPosition(replaySession.getCurrentSnapshot(), replaySession.currentStep);
+}
+
+function redrawReplayForTheme() {
+    if (!replaySession || !replayMapManager || !replayMetadata || replayScreen.hidden) return;
+    replayDrawer.renderMap(replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId);
     renderReplayPosition(replaySession.getCurrentSnapshot(), replaySession.currentStep);
 }
 
