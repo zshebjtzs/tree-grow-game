@@ -135,12 +135,13 @@ separate train/validation/test experiment is completed.
 ## 7. CI acceptance
 
 - Dedicated workflow: [Neural AI Python #46282666358](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46282666358) — success.
-- Python unit tests: 31 passed before the Schema v1 chosen-action contract correction.
+- Python unit tests: 33 passed after the Schema v1 chosen-action contract correction.
 - Existing JavaScript Position Suite was regenerated, verified by the Python Schema v1 loader, and encoded with N2-C before model inference.
 - Forward pass: Train 20/20 positions, Validation 3/3, Test 2/2.
 - Policy logits align with the authoritative legal-action list: Train 193, Validation 10, Test 9.
 - Label coverage: zero Value and Policy labels in all three splits.
 - `trainingPerformed: false`; no optimizer step, checkpoint or claimed model metric was produced.
-- Project CI: [#46282666333](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46282666333) — success. Tournament steps were skipped.
+- Project CI: [#46282666333](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46282666333) — previous success. Latest project CI [#46283708183](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46283708183) — success; tournament steps were skipped.
+- Latest Python CI [#46283708220](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46283708220) — success; 33 tests passed, including Schema v1 chosen-action mapping and malformed-label rejection.
 
 The first successful forward pass validates architecture and interface compatibility only. It does not establish a trained baseline, playing strength, or generalization.
