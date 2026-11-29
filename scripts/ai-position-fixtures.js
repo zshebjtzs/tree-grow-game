@@ -46,6 +46,7 @@ function createSparseFixture() {
         rulesVersion: RULES_VERSION,
         mapGeneratorVersion: 'synthetic-graph-v1',
         source: { kind: 'synthetic', sourceId: 'position-suite/benchmark-sparse-v1' },
+        splitGroupId: 'split-synthetic-chord-graph-v1',
         snapshot: { ...game.toJSON(), redBaseId: 1, blueBaseId: 26 },
         adjacency,
         areaCenters
@@ -98,6 +99,7 @@ function createQuietFixture() {
         rulesVersion: RULES_VERSION,
         mapGeneratorVersion: 'synthetic-graph-v1',
         source: { kind: 'synthetic', sourceId: 'position-suite/benchmark-quiet-v1' },
+        splitGroupId: 'split-synthetic-quiet-graph-v1',
         snapshot: { ...game.toJSON(), redBaseId: 1, blueBaseId: 50 },
         adjacency,
         areaCenters: Array.from({ length: AREA_COUNT }, (_, index) => [index * 10, 0])
