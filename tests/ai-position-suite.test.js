@@ -8,7 +8,8 @@ import { RuleEngine, RULESET_ID, RULES_VERSION } from '../js/game/RuleEngine.js'
 import { TreeGrowAIAdapter } from '../js/ai/TreeGrowAIAdapter.js';
 import {
     createBenchmarkPositionFixtures,
-    createNeuralAIPositionFixtures
+    createNeuralAIPositionFixtures,
+    createNeuralAIPositionSamples
 } from '../scripts/ai-position-fixtures.js';
 
 function getBases(snapshot) {
@@ -67,7 +68,7 @@ function replayFixture(fixture) {
 
 test('neural AI benchmark fixtures have stable unique identities and coverage labels', () => {
     const fixtures = createNeuralAIPositionFixtures();
-    assert.equal(fixtures.length, 9);
+    assert.equal(fixtures.length, 25);
     assert.equal(createBenchmarkPositionFixtures().length, 4);
 
     const ids = fixtures.map(fixture => fixture.id);
@@ -80,7 +81,7 @@ test('neural AI benchmark fixtures have stable unique identities and coverage la
         assert.equal(fixture.rulesetId, RULESET_ID);
         assert.equal(fixture.rulesVersion, RULES_VERSION);
         assert.equal(typeof fixture.mapGeneratorVersion, 'string');
-        assert.equal(fixture.snapshot.currentTurn, 'blue');
+        assert.ok(['red', 'blue'].includes(fixture.snapshot.currentTurn));
     }
 });
 
@@ -187,6 +188,76 @@ test('combat fixture proves a legal attack that removes the defending root tree'
     assert.equal(next.getNode(fixture.snapshot.redBaseId), undefined);
 });
 
+test('mandatory-defense fixture contains a verified immediate base threat and counterattack', () => {
+    const fixture = createNeuralAIPositionFixtures().find(item =>
+        item.id === 'synthetic-mandatory-defense-v1'
+    );
+    assert.ok(fixture);
+    const adapter = new TreeGrowAIAdapter({
+        adjacency: fixture.adjacency,
+        areaCenters: fixture.areaCenters
+    });
+    const state = adapter.createState(fixture.snapshot);
+    const bases = getBases(fixture.snapshot);
+
+    const redDefense = adapter.generateMoves(state, 'red', bases).find(move =>
+        move.targetAreaId === fixture.expectedFacts.attackTargetAreaId
+    );
+    assert.ok(redDefense, 'red must be able to attack the invading chain at area 2');
+    assert.equal(redDefense.attacks, true);
+    const afterDefense = adapter.simulateMove(state, redDefense, 'red', bases, {
+        alreadyValidated: true
+    });
+    assert.ok(afterDefense);
+    assert.equal(afterDefense.getPlayerRootNodes('blue').length, 0);
+    assert.equal(afterDefense.getPlayerRootNodes('red').length, 1);
+
+    const blueThreatState = state.clone();
+    blueThreatState.currentTurn = 'blue';
+    const blueWinningMove = adapter.generateMoves(blueThreatState, 'blue', bases).find(move =>
+        move.targetAreaId === fixture.snapshot.redBaseId
+    );
+    assert.ok(blueWinningMove, 'blue must have an immediate legal attack on the red base');
+    assert.equal(blueWinningMove.attacks, true);
+});
+
+test('full-board endgame has exactly one legal immediate winning action', () => {
+    const fixture = createNeuralAIPositionFixtures().find(item =>
+        item.id === 'synthetic-full-board-endgame-v1'
+    );
+    assert.ok(fixture);
+    const adapter = new TreeGrowAIAdapter({
+        adjacency: fixture.adjacency,
+        areaCenters: fixture.areaCenters
+    });
+    const state = adapter.createState(fixture.snapshot);
+    const bases = getBases(fixture.snapshot);
+    const moves = adapter.generateMoves(state, 'red', bases);
+
+    assert.equal(moves.length, 1);
+    assert.equal(moves[0].targetAreaId, fixture.expectedFacts.winningTargetAreaId);
+    const next = adapter.simulateMove(state, moves[0], 'red', bases, {
+        alreadyValidated: true
+    });
+    assert.ok(next?.isGameOver);
+});
+
+test('low-mobility endgame has exactly one legal forced extension', () => {
+    const fixture = createNeuralAIPositionFixtures().find(item =>
+        item.id === 'synthetic-low-mobility-endgame-v1'
+    );
+    assert.ok(fixture);
+    const adapter = new TreeGrowAIAdapter({
+        adjacency: fixture.adjacency,
+        areaCenters: fixture.areaCenters
+    });
+    const state = adapter.createState(fixture.snapshot);
+    const moves = adapter.generateMoves(state, 'red', getBases(fixture.snapshot));
+
+    assert.equal(moves.length, 1);
+    assert.equal(moves[0].targetAreaId, fixture.expectedFacts.onlyLegalTargetAreaId);
+});
+
 test('combat-safe fixture distinguishes branch loss from root-tree loss', () => {
     const fixture = createNeuralAIPositionFixtures().find(item =>
         item.id === 'benchmark-combat-safe-v1'
@@ -225,11 +296,17 @@ test('combat-safe fixture distinguishes branch loss from root-tree loss', () => 
 
 test('all generated Voronoi fixtures record reproducible map-generator provenance', () => {
     const fixtures = createNeuralAIPositionFixtures().filter(item =>
-        item.id.startsWith('generated-voronoi-opening-seed-')
+        item.id.startsWith('generated-voronoi-')
     );
-    assert.deepEqual(fixtures.map(fixture => fixture.mapSeed), [
-        20261129, 20261130, 20261131, 20261132
-    ]);
+    assert.equal(fixtures.length, 12);
+    assert.deepEqual(
+        fixtures.filter(item => item.id.includes('-opening-')).map(item => item.mapSeed),
+        [20261129, 20261130, 20261131, 20261132]
+    );
+    assert.deepEqual(
+        fixtures.filter(item => item.id.includes('-midgame-')).map(item => item.mapSeed),
+        [20261133, 20261134, 20261135, 20261136, 20261137, 20261138, 20261139, 20261140]
+    );
 
     for (const fixture of fixtures) {
         assert.equal(fixture.source.kind, 'synthetic');
@@ -237,6 +314,7 @@ test('all generated Voronoi fixtures record reproducible map-generator provenanc
         assert.equal(fixture.mapGeneratorVersion, String(MAP_GENERATOR_VERSION));
         assert.equal(fixture.areaCount, 50);
         assert.equal(fixture.seeds.length, fixture.areaCount);
+        assert.equal(fixture.splitGroupId, `split-map-seed-${fixture.mapSeed}`);
 
         const manager = new MapManager(fixture.mapWidth, fixture.mapHeight);
         manager.loadMapFromSeeds(fixture.seeds);
@@ -247,6 +325,89 @@ test('all generated Voronoi fixtures record reproducible map-generator provenanc
             fixture.id
         );
     }
+});
+
+test('all Position Suite entries materialize complete Dataset Schema v1 sample fields', () => {
+    const fixtures = createNeuralAIPositionFixtures();
+    const samples = createNeuralAIPositionSamples();
+    assert.equal(samples.length, fixtures.length);
+
+    const sampleIds = new Set();
+    const gameIds = new Set();
+    for (const sample of samples) {
+        assert.equal(sample.schemaVersion, 1);
+        assert.ok(sample.sampleId && !sampleIds.has(sample.sampleId));
+        sampleIds.add(sample.sampleId);
+        assert.ok(sample.gameId && !gameIds.has(sample.gameId));
+        gameIds.add(sample.gameId);
+        assert.equal(sample.positionIndex, 0);
+        assert.equal(sample.rulesetId, RULESET_ID);
+        assert.equal(sample.rulesVersion, RULES_VERSION);
+        assert.equal(typeof sample.mapGeneratorVersion, 'string');
+        assert.equal(sample.featureVersion, 'raw-state-v1');
+        assert.equal(sample.source.kind, 'synthetic');
+        assert.ok(sample.source.sourceId);
+        assert.equal(sample.source.collectorVersion, 'position-suite-v1');
+        assert.equal(sample.map.areaCount, 50);
+        assert.equal(sample.map.areaCenters.length, 50);
+        assert.equal(Object.keys(sample.map.adjacency).length, 50);
+        assert.equal(sample.position.sideToMove, sample.position.gameState.currentTurn);
+        assert.ok(['red', 'blue'].includes(sample.position.sideToMove));
+        assert.notEqual(sample.position.redBaseId, sample.position.blueBaseId);
+        assert.ok(Array.isArray(sample.legalActions));
+        assert.equal(sample.labels.teacherPolicy, null);
+        assert.equal(sample.labels.teacherValue, null);
+        assert.equal(sample.labels.outcome, null);
+        assert.ok(Array.isArray(sample.labels.tactical));
+        assert.ok(sample.splitGroupId);
+    }
+});
+
+test('dataset sample legal actions exactly match deterministic official AI-adapter actions', () => {
+    const fixtures = createNeuralAIPositionFixtures();
+    const samples = createNeuralAIPositionSamples();
+    for (let index = 0; index < fixtures.length; index++) {
+        const fixture = fixtures[index];
+        const sample = samples[index];
+        const adapter = new TreeGrowAIAdapter({
+            adjacency: fixture.adjacency,
+            areaCenters: fixture.areaCenters
+        });
+        const state = adapter.createState(fixture.snapshot);
+        const moves = adapter.generateMoves(
+            state,
+            fixture.snapshot.currentTurn,
+            getBases(fixture.snapshot)
+        );
+        const expected = moves.map(move => ({
+            parentNodeId: move.parentNodeId,
+            targetAreaId: move.targetAreaId
+        }));
+        assert.deepEqual(sample.legalActions, expected, fixture.id);
+        assert.equal(
+            new Set(sample.legalActions.map(action =>
+                `${action.parentNodeId}:${action.targetAreaId}`
+            )).size,
+            sample.legalActions.length,
+            `${fixture.id}: legal actions must be unique`
+        );
+    }
+});
+
+test('Position Suite split groups isolate production map seeds and synthetic topologies', () => {
+    const fixtures = createNeuralAIPositionFixtures();
+    const bySeed = fixtures.filter(fixture => fixture.mapSeed !== undefined);
+    for (const fixture of bySeed) {
+        assert.equal(fixture.splitGroupId, `split-map-seed-${fixture.mapSeed}`);
+    }
+    assert.equal(
+        fixtures.find(fixture => fixture.id === 'synthetic-grid-complex-topology-v1').splitGroupId,
+        'split-synthetic-grid-5x10-v1'
+    );
+    assert.equal(
+        fixtures.find(fixture => fixture.id === 'synthetic-full-board-endgame-v1').splitGroupId,
+        'split-synthetic-cycle-v1'
+    );
 });
 
 test('TreeGrow ruleset exposes an explicit version for dataset provenance', () => {
