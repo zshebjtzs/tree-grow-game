@@ -602,7 +602,7 @@ function performTurnSwitch() {
     updateUI();
     renderGame();
 
-    if (isAIMode && game.currentTurn === getAISide('pve', activeMatchConfig?.playerSide || 'red') && !game.isGameOver && !isAIThinking) {
+    if (isAIPlayer(game.currentTurn) && !game.isGameOver && !isAIThinking) {
         triggerAITurn();
     }
 }
