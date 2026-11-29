@@ -349,8 +349,8 @@ function describeMatchEvent(event, result) {
 }
 function renderMatchResult(result) {
     const winnerLabel = resultSideLabel(result.winner, result);
-    resultTitle.textContent = getAISides(activeMatchConfig || { mode: result.mode || 'pvp', playerSide: 'red', difficulty: 'medium' }).length > 0 &&
-        getAISides(activeMatchConfig).length < 2
+    const aiPlayerCount = activeMatchConfig ? getAISides(activeMatchConfig).length : 0;
+    resultTitle.textContent = aiPlayerCount === 1
         ? (isAIPlayer(result.winner) ? 'AI 获胜' : '胜利')
         : winnerLabel + '获胜';
     resultSubtitle.textContent = result.winReason === 'enemy_base_reached' ? '胜利条件：成功突入敌方基地' : '胜利条件：摧毁对方全部根节点';
