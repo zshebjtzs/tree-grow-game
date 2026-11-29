@@ -67,7 +67,7 @@ function replayFixture(fixture) {
 
 test('neural AI benchmark fixtures have stable unique identities and coverage labels', () => {
     const fixtures = createNeuralAIPositionFixtures();
-    assert.equal(fixtures.length, 5);
+    assert.equal(fixtures.length, 9);
     assert.equal(createBenchmarkPositionFixtures().length, 4);
 
     const ids = fixtures.map(fixture => fixture.id);
@@ -187,25 +187,65 @@ test('combat fixture proves a legal attack that removes the defending root tree'
     assert.equal(next.getNode(fixture.snapshot.redBaseId), undefined);
 });
 
-test('generated Voronoi fixture records reproducible map-generator provenance', () => {
+test('combat-safe fixture distinguishes branch loss from root-tree loss', () => {
     const fixture = createNeuralAIPositionFixtures().find(item =>
-        item.id === 'generated-voronoi-opening-seed-20261129-v1'
+        item.id === 'benchmark-combat-safe-v1'
     );
     assert.ok(fixture);
-    assert.equal(fixture.source.kind, 'synthetic');
-    assert.equal(fixture.source.mapSource, 'map-manager-seeded');
-    assert.equal(fixture.mapGeneratorVersion, String(MAP_GENERATOR_VERSION));
-    assert.equal(fixture.mapSeed, 20261129);
-    assert.equal(fixture.areaCount, 50);
-    assert.equal(fixture.seeds.length, fixture.areaCount);
+    assert.deepEqual(fixture.expectedFacts, {
+        legalAttackExists: true,
+        attackerSide: 'blue',
+        attackTargetAreaId: 14,
+        removesDefendingRoot: false
+    });
 
-    const manager = new MapManager(fixture.mapWidth, fixture.mapHeight);
-    manager.loadMapFromSeeds(fixture.seeds);
-    assert.deepEqual(manager.adjacency, fixture.adjacency);
-    assert.deepEqual(
-        manager.areas.map(area => area.center),
-        fixture.areaCenters
+    const adapter = new TreeGrowAIAdapter({
+        adjacency: fixture.adjacency,
+        areaCenters: fixture.areaCenters
+    });
+    const state = adapter.createState(fixture.snapshot);
+    const bases = getBases(fixture.snapshot);
+    const attack = adapter.generateMoves(state, 'blue', bases).find(move =>
+        move.targetAreaId === fixture.expectedFacts.attackTargetAreaId
     );
+
+    assert.ok(attack, 'expected the blue side to have a legal attack on area 14');
+    assert.equal(attack.attacks, true);
+
+    const next = adapter.simulateMove(state, attack, 'blue', bases, {
+        alreadyValidated: true
+    });
+    assert.ok(next);
+    assert.equal(next.getPlayerRootNodes('red').length, 1);
+    assert.ok(next.getNode(fixture.snapshot.redBaseId));
+    assert.equal(next.getNode(2), undefined);
+    assert.equal(next.getNode(3), undefined);
+});
+
+test('all generated Voronoi fixtures record reproducible map-generator provenance', () => {
+    const fixtures = createNeuralAIPositionFixtures().filter(item =>
+        item.id.startsWith('generated-voronoi-opening-seed-')
+    );
+    assert.deepEqual(fixtures.map(fixture => fixture.mapSeed), [
+        20261129, 20261130, 20261131, 20261132
+    ]);
+
+    for (const fixture of fixtures) {
+        assert.equal(fixture.source.kind, 'synthetic');
+        assert.equal(fixture.source.mapSource, 'map-manager-seeded');
+        assert.equal(fixture.mapGeneratorVersion, String(MAP_GENERATOR_VERSION));
+        assert.equal(fixture.areaCount, 50);
+        assert.equal(fixture.seeds.length, fixture.areaCount);
+
+        const manager = new MapManager(fixture.mapWidth, fixture.mapHeight);
+        manager.loadMapFromSeeds(fixture.seeds);
+        assert.deepEqual(manager.adjacency, fixture.adjacency, fixture.id);
+        assert.deepEqual(
+            manager.areas.map(area => area.center),
+            fixture.areaCenters,
+            fixture.id
+        );
+    }
 });
 
 test('TreeGrow ruleset exposes an explicit version for dataset provenance', () => {
