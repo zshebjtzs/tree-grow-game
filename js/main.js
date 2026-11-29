@@ -2,6 +2,7 @@
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
 import { MapManager } from './core/MapManager.js';
+import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
 import { RuleEngine } from './game/RuleEngine.js';
 import { executeGrowthAction } from './game/GrowthActionService.js';
@@ -38,6 +39,9 @@ const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
 let game = new GameState();
 const mapManager = new MapManager(1800, 1200);
 let mapAreas = [];
+let mapAreaCount = 50;
+let generationSeed = null;
+let openingRandom = Math.random;
 const drawer = new CanvasDrawer('gameCanvas');
 const replayDrawer = new CanvasDrawer('replayCanvas');
 let replaySession = null;
@@ -108,6 +112,8 @@ const redDifficultySelect = document.getElementById('red-difficulty-select');
 const blueDifficultySelect = document.getElementById('blue-difficulty-select');
 const redDifficultyGroup = document.getElementById('red-difficulty-group');
 const blueDifficultyGroup = document.getElementById('blue-difficulty-group');
+const areaCountInput = document.getElementById('area-count-input');
+const generationSeedInput = document.getElementById('generation-seed-input');
 function isAIPlayer(side) {
     return Boolean(activeMatchConfig && isAIControlled(activeMatchConfig, side));
 }
@@ -132,6 +138,19 @@ function applySetupConfig(config) {
         if (player.control === 'ai') (side === 'red' ? redDifficultySelect : blueDifficultySelect).value = player.difficulty;
     }
     syncPlayerSetupFields();
+}
+function readMapSetupConfig() {
+    const areaCount = Number(areaCountInput.value);
+    if (!Number.isInteger(areaCount) || areaCount < 20 || areaCount > 100) {
+        throw new TypeError('区域数量必须是 20–100 之间的整数。');
+    }
+    const rawSeed = generationSeedInput.value.trim();
+    const seed = rawSeed === '' ? null : normalizeSeed(Number(rawSeed));
+    return { areaCount, seed };
+}
+function applyMapSetupConfig(config) {
+    areaCountInput.value = String(config.areaCount);
+    generationSeedInput.value = config.seed == null ? '' : String(config.seed);
 }
 const startGameBtn = document.getElementById('start-game-btn');
 const menuScreen = document.getElementById('menu-screen');
@@ -753,8 +772,8 @@ function generateRootNodesInArea(areaId, owner, count = 3) {
     let attempts = 0;
     while (nodes.length < count && attempts < 1000) {
         attempts++;
-        const dx = (Math.random() - 0.5) * 80;
-        const dy = (Math.random() - 0.5) * 80;
+        const dx = (openingRandom() - 0.5) * 80;
+        const dy = (openingRandom() - 0.5) * 80;
         const px = center[0] + dx;
         const py = center[1] + dy;
         if (mapManager.getAreaAtPoint(px, py) === areaId) {
@@ -802,6 +821,8 @@ async function getGameBlob() {
         schemaVersion: 2,
         gameState: game.toJSON(),
         mapSeeds: mapManager.seeds,
+        areaCount: mapAreaCount,
+        generationSeed,
         redBaseId: redBaseId,
         blueBaseId: blueBaseId,
         gamePhase: gamePhase,
@@ -895,7 +916,9 @@ async function loadGame() {
 function applyLoadedGameData(data, sourceName = '存档') {
         lastMatchResult = null;
         // 先在临时对象中完整验证存档，失败时不触碰当前游戏。
-        if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length !== 50 ||
+        if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length < 20 || data.mapSeeds.length > 100 ||
+            (data.areaCount != null && data.areaCount !== data.mapSeeds.length) ||
+            (data.generationSeed != null && (!Number.isInteger(data.generationSeed) || data.generationSeed < 0 || data.generationSeed > MAX_SEED)) ||
             !data.mapSeeds.every(seed => Array.isArray(seed) && seed.length === 2 &&
                 Number.isFinite(seed[0]) && Number.isFinite(seed[1])) ||
             !['selectBlue', 'playing'].includes(data.gamePhase) ||
@@ -967,6 +990,10 @@ function applyLoadedGameData(data, sourceName = '存档') {
         mapManager.portals = restoredMapManager.portals;
         mapManager.shortEdges = restoredMapManager.shortEdges;
         mapAreas = restoredMapAreas;
+        mapAreaCount = restoredMapAreas.length;
+        generationSeed = data.generationSeed ?? null;
+        openingRandom = generationSeed == null ? Math.random : createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
+        applyMapSetupConfig({ areaCount: mapAreaCount, seed: generationSeed });
         game = restoredGame;
 
         // Restore the match mode and difficulty saved with the game.
@@ -1525,6 +1552,7 @@ function persistLastMatch() {
     try {
         localStorage.setItem(LAST_MATCH_KEY, JSON.stringify({
             schemaVersion: 2, gameState: game.toJSON(), mapSeeds: mapManager.seeds,
+            areaCount: mapAreaCount, generationSeed,
             redBaseId, blueBaseId, gamePhase, isAIMode,
             playersConfig: activeMatchConfig?.players || null,
             playerSide: 'red',
@@ -1537,9 +1565,14 @@ function persistLastMatch() {
     } catch (error) { console.warn('最近对局自动保存失败：', error); }
 }
 
-function beginNewMatch(configOverride = null) {
+function beginNewMatch(configOverride = null, mapConfigOverride = null) {
     lastMatchResult = null;
     const config = createRematchConfig(configOverride || readSetupConfig());
+    const selectedMapConfig = mapConfigOverride || readMapSetupConfig();
+    mapAreaCount = selectedMapConfig.areaCount;
+    generationSeed = selectedMapConfig.seed == null ? createRandomSeed() : normalizeSeed(selectedMapConfig.seed);
+    applyMapSetupConfig({ areaCount: mapAreaCount, seed: selectedMapConfig.seed });
+    openingRandom = createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
     applySetupConfig(config);
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理上一局自动恢复记录失败：', error); }
     if (feedbackTimeoutId !== null) { clearTimeout(feedbackTimeoutId); feedbackTimeoutId = null; }
@@ -1561,7 +1594,7 @@ function beginNewMatch(configOverride = null) {
     matchTracker = null;
     matchHistory = null;
     undoManager = null;
-    mapAreas = mapManager.generateMap(50);
+    mapAreas = mapManager.generateMap(mapAreaCount, 6, createRandom(generationSeed));
     ruleEngine = new RuleEngine(mapManager);
     
     gamePhase = 'selectRed';
@@ -1598,6 +1631,8 @@ newGameBtn.addEventListener('click', () => {
     redDifficultySelect.value = 'medium';
     blueDifficultySelect.value = 'medium';
     syncPlayerSetupFields();
+    areaCountInput.value = '50';
+    generationSeedInput.value = '';
     appState.openSetup();
     showAppScreen('setup');
 });
@@ -1631,7 +1666,7 @@ document.getElementById('tutorial-menu-btn').addEventListener('click', () => {
 resultMenuBtn.addEventListener('click', () => { isPaused = false; showAppScreen('menu'); });
 resultRematchBtn.addEventListener('click', () => {
     if (!activeMatchConfig) return;
-    beginNewMatch(activeMatchConfig);
+    beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed });
 });
 
 // ==========================================
