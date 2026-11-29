@@ -69,21 +69,21 @@ export class MapManager {
         this.shortEdges = [];
     }
 
-    generateMap(areaCount = 50, iterations = 6) {
+    generateMap(areaCount = 50, iterations = 6, random = Math.random) {
         let seeds = [];
         const minDistance = Math.min(120, Math.min(this.width, this.height) / Math.sqrt(areaCount) * 0.8);
         let attempts = 0;
         while (seeds.length < areaCount && attempts < areaCount * 100) {
             attempts++;
-            const x = 30 + Math.random() * Math.max(1, this.width - 60);
-            const y = 30 + Math.random() * Math.max(1, this.height - 60);
+            const x = 30 + random() * Math.max(1, this.width - 60);
+            const y = 30 + random() * Math.max(1, this.height - 60);
             if (seeds.every(s => Math.hypot(s[0] - x, s[1] - y) >= minDistance)) seeds.push([x, y]);
         }
         // A pathological canvas/seed spacing must not produce fewer than requested cells.
         while (seeds.length < areaCount) {
             seeds.push([
-                30 + Math.random() * Math.max(1, this.width - 60),
-                30 + Math.random() * Math.max(1, this.height - 60)
+                30 + random() * Math.max(1, this.width - 60),
+                30 + random() * Math.max(1, this.height - 60)
             ]);
         }
 
