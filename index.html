@@ -65,6 +65,14 @@
 <div class="setup-field ai-difficulty-field" id="blue-difficulty-group" hidden><label for="blue-difficulty-select">AI 难度</label><select id="blue-difficulty-select"><option value="beginner">入门</option><option value="easy">简单</option><option value="medium" selected>普通</option><option value="advanced">进阶</option><option value="hard">困难</option><option value="expert">专家</option></select></div>
 </section>
 </div>
+<section class="map-setup-panel" aria-labelledby="map-setup-title">
+<div class="map-setup-heading"><span class="map-setup-kicker">MAP GENERATION</span><h2 id="map-setup-title">地图设置</h2></div>
+<div class="map-setup-fields">
+<div class="setup-field"><label for="area-count-input">区域数量</label><input id="area-count-input" type="number" min="20" max="100" step="1" value="50" required></div>
+<div class="setup-field"><label for="generation-seed-input">种子</label><input id="generation-seed-input" type="number" min="0" max="4294967295" step="1" placeholder="留空则随机生成"></div>
+</div>
+<p class="map-setup-hint">相同区域数量和种子将生成相同地图与初始根节点；种子留空时自动生成。</p>
+</section>
 <div class="setup-note"><span class="status-dot"></span> 双方基地仍由玩家依次部署；AI 仅在正式对局开始后行动。</div>
 <button id="start-game-btn" class="button button-primary setup-start">创建对局 <span>→</span></button>
 </div></section>
