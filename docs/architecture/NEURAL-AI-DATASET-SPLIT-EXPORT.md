@@ -54,6 +54,18 @@ npm run split:ai-dataset -- --input dataset.json --output-dir ./dataset-export -
 - `test.json`
 - `manifest.json`
 
+每个 split 文件使用显式封装，避免仅凭文件名推断其内容：
+
+```json
+{
+  "schemaVersion": 1,
+  "split": "train",
+  "samples": []
+}
+```
+
+其中 `split` 必须与文件名对应；Manifest 中的 split SHA-256 对 `samples` 数组计算，不包含外层封装。Python N2-B Loader 会同时验证封装版本、split 名称、样本数组和 Manifest。
+
 CLI 写盘后重新读取三个 split，并使用 Manifest 复验数量、哈希、样本身份与泄漏约束。复验失败则以退出码 1 结束。
 
 默认比例为 80/10/10。当前 CLI 暴露固定 seed 参数；比例可通过 API 显式配置。数据量较小或组大小差异大时，实际比例可能偏离目标，应以 Manifest 为准。

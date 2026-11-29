@@ -1,6 +1,6 @@
 # TreeGrow Neural AI：架构与研究路线
 
-状态：N0、N1 已完成；N2-A Python/PyTorch 环境已通过 CI；N2-B Schema v1 Dataset Loader 已实现，等待跨语言导出集成验证。本文是持续维护的研究基线，不是一次性实现清单。
+状态：N0、N1 已完成；N2-A Python/PyTorch 环境已通过 CI；N2-B Schema v1 Dataset Loader 已完成并通过跨语言集成 CI。本文是持续维护的研究基线，不是一次性实现清单。
 
 ## 当前进度
 
@@ -10,7 +10,7 @@
 - [x] N1-C — Collector & Validator。
 - [x] N1-D — Leakage-safe Split & Export。
 - [x] N2-A — Python 3.12 / PyTorch 2.15.0 独立 CPU 环境；专用 CI 已通过。
-- [ ] N2-B — Schema v1 Dataset Loader；实现已提交，等待跨语言导出集成验证。
+- [x] N2-B — Schema v1 Dataset Loader；完成 Schema v1 结构校验、N1-D Manifest/SHA-256 复验、分组泄漏检查，并通过真实 JavaScript Position Suite → Python Loader 跨语言 CI。
 - [ ] N2-C — Area/Growth 异构图 Feature Encoder。
 - [ ] N2-D — MLP Baseline。
 - [ ] N2-E — Heterogeneous GNN。

@@ -1,6 +1,6 @@
 # TreeGrow Neural AI Training Environment
 
-状态：N2-A 已通过 CI；N2-B Schema v1 Dataset Loader 已实现，等待跨语言导出集成验证。
+状态：N2-A 与 N2-B 均已通过 CI；N2-B 完成真实 JavaScript Position Suite → Python Loader 跨语言集成验证。
 
 ## 1. Boundary
 
