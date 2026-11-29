@@ -30,6 +30,29 @@ import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 
 // 1. 初始化各模块
 const appState = new AppState();
+const themeToggle = document.getElementById('theme-toggle');
+const THEME_STORAGE_KEY = 'treeGrow:theme';
+function applyTheme(theme, persist = true) {
+    const normalizedTheme = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = normalizedTheme;
+    if (themeToggle) {
+        const isLight = normalizedTheme === 'light';
+        themeToggle.setAttribute('aria-pressed', String(isLight));
+        themeToggle.setAttribute('aria-label', isLight ? '切换到深色主题' : '切换到浅色主题');
+        themeToggle.title = isLight ? '切换到深色主题' : '切换到浅色主题';
+        themeToggle.querySelector('.theme-toggle-icon').textContent = isLight ? '☾' : '☀';
+        themeToggle.querySelector('.theme-toggle-label').textContent = isLight ? '深色' : '浅色';
+    }
+    if (persist) {
+        try { localStorage.setItem(THEME_STORAGE_KEY, normalizedTheme); }
+        catch (error) { console.warn('保存主题偏好失败：', error); }
+    }
+}
+applyTheme(document.documentElement.dataset.theme, false);
+themeToggle?.addEventListener('click', () => {
+    applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+});
+
 let activeMatchConfig = null;
 let matchTracker = null;
 let matchHistory = null;
