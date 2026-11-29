@@ -1,7 +1,7 @@
 import { GameState } from '../game/GameState.js';
 import { MatchHistory } from '../game/MatchHistory.js';
 import { MatchTracker } from '../game/MatchTracker.js';
-import { MapManager } from '../core/MapManager.js';
+import { MapManager, MAP_GENERATOR_VERSION } from '../core/MapManager.js';
 import { DIFFICULTY_LEVELS } from '../ai/DifficultyProfiles.js';
 import { normalizeMatchConfig, getMatchMode } from '../app/MatchSides.js';
 
@@ -67,6 +67,7 @@ export class ReplaySaveValidator {
         if (!Array.isArray(rawData.mapSeeds) || rawData.mapSeeds.length < 20 || rawData.mapSeeds.length > 100 ||
             (rawData.areaCount != null && rawData.areaCount !== rawData.mapSeeds.length) ||
             (rawData.generationSeed != null && (!Number.isInteger(rawData.generationSeed) || rawData.generationSeed < 0 || rawData.generationSeed > 0xffffffff)) ||
+            (rawData.mapGeneratorVersion != null && rawData.mapGeneratorVersion !== MAP_GENERATOR_VERSION) ||
             !rawData.mapSeeds.every(seed => Array.isArray(seed) && seed.length === 2 &&
                 Number.isFinite(seed[0]) && Number.isFinite(seed[1]) &&
                 seed[0] >= 0 && seed[0] <= 1800 && seed[1] >= 0 && seed[1] <= 1200)) {
@@ -230,7 +231,8 @@ export class ReplaySaveValidator {
                 redBaseId: rawData.redBaseId,
                 blueBaseId: rawData.blueBaseId,
                 areaCount: rawData.areaCount ?? rawData.mapSeeds.length,
-                generationSeed: rawData.generationSeed ?? null
+                generationSeed: rawData.generationSeed ?? null,
+                mapGeneratorVersion: rawData.mapGeneratorVersion ?? null
             }
         };
     }
