@@ -1,21 +1,23 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { splitNeuralAIDataset, verifyNeuralAIDatasetExport } from './ai-dataset-splitter.js';
+import { createNeuralAIPositionSamples } from './ai-position-fixtures.js';
 
 function parseArgs(argv) {
-    const options = { input: null, outputDir: null, seed: 'treegrow-dataset-split-v1' };
+    const options = { input: null, outputDir: null, seed: 'treegrow-dataset-split-v1', positionSuite: false };
     for (let index = 0; index < argv.length; index++) {
         const arg = argv[index];
         if (arg === '--input') options.input = argv[++index] || null;
         else if (arg === '--output-dir') options.outputDir = argv[++index] || null;
         else if (arg === '--seed') options.seed = argv[++index] || null;
+        else if (arg === '--position-suite') options.positionSuite = true;
         else if (arg === '--help' || arg === '-h') {
-            console.log('Usage: npm run split:ai-dataset -- --input dataset.json --output-dir ./dataset-export [--seed split-v1]');
+            console.log('Usage: npm run split:ai-dataset -- (--input dataset.json | --position-suite) --output-dir ./dataset-export [--seed split-v1]');
             process.exit(0);
         } else throw new Error(`Unknown argument: ${arg}`);
     }
-    if (!options.input || !options.outputDir || !options.seed) {
-        throw new Error('Both --input and --output-dir, plus a non-empty --seed, are required.');
+    if ((!options.input && !options.positionSuite) || (options.input && options.positionSuite) || !options.outputDir || !options.seed) {
+        throw new Error('Provide exactly one of --input or --position-suite, plus --output-dir and a non-empty --seed.');
     }
     return options;
 }
@@ -26,13 +28,21 @@ function writeJson(path, value) {
 
 function main() {
     const options = parseArgs(process.argv.slice(2));
-    const inputPath = resolve(options.input);
+    const inputPath = options.input ? resolve(options.input) : null;
     const outputDir = resolve(options.outputDir);
-    const parsed = JSON.parse(readFileSync(inputPath, 'utf8'));
-    const samples = Array.isArray(parsed) ? parsed : parsed?.samples;
-    if (!Array.isArray(samples)) throw new TypeError('Input JSON must be an array or contain a samples array.');
+    let samples;
+    if (options.positionSuite) {
+        samples = createNeuralAIPositionSamples();
+    } else {
+        const parsed = JSON.parse(readFileSync(inputPath, 'utf8'));
+        samples = Array.isArray(parsed) ? parsed : parsed?.samples;
+        if (!Array.isArray(samples)) throw new TypeError('Input JSON must be an array or contain a samples array.');
+    }
 
-    const result = splitNeuralAIDataset(samples, { seed: options.seed, batchId: inputPath });
+    const result = splitNeuralAIDataset(samples, {
+        seed: options.seed,
+        batchId: options.positionSuite ? 'position-suite-v1' : inputPath
+    });
     mkdirSync(outputDir, { recursive: true });
     for (const name of ['train', 'validation', 'test']) {
         writeJson(resolve(outputDir, `${name}.json`), {
