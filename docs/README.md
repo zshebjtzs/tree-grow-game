@@ -6,7 +6,8 @@ This directory separates current implementation guidance from historical enginee
 
 - [Multi-mode Architecture](./architecture/MULTI-MODE-ARCHITECTURE.md): TreeGrow 2.0 target architecture, mode/ruleset boundaries, shared infrastructure, compatibility strategy, and staged migration roadmap.
 - [AI Architecture](./architecture/AI-ARCHITECTURE.md): current AI decision pipeline, adapter contract, search-engine boundary, and six difficulty budgets.
-- [Neural AI Roadmap](./architecture/NEURAL-AI-ROADMAP.md): neural-network research, heterogeneous graph representation, dataset contract, hybrid search, model lifecycle, and staged validation.
+- [Neural AI Roadmap](./architecture/NEURAL-AI-ROADMAP.md): neural-network research, heterogeneous graph representation, hybrid search, model lifecycle, and staged validation.
+- [Neural AI Dataset Schema](./architecture/NEURAL-AI-DATASET-SCHEMA.md): versioned training-sample contract, state/topology representation, legal actions, label provenance, and dataset split rules.
 - [Interactive Tutorial](./systems/INTERACTIVE-TUTORIAL.md): current tutorial flow, isolated runtime, and implementation constraints.
 
 ## Architecture tracking
