@@ -6,7 +6,7 @@ import { MatchHistory } from '../js/game/MatchHistory.js';
 import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
 import { buildSaveHistorySamples } from '../scripts/collect-ai-save-history.js';
 
-function createFixture({ includeHistory = true, mapGeneratorVersion = 1 } = {}) {
+function createFixture({ includeHistory = true, mapGeneratorVersion = 1, completed = false } = {}) {
     const seeds = Array.from({ length: 50 }, (_, i) => [
         90 + (i % 10) * 170,
         100 + Math.floor(i / 10) * 200
@@ -20,8 +20,20 @@ function createFixture({ includeHistory = true, mapGeneratorVersion = 1 } = {}) 
     const afterGame = initial.clone();
     const child = afterGame.addNode(1, seeds[2][0], seeds[2][1], 3, 'red');
     afterGame.currentTurn = 'blue';
+    if (completed) afterGame.isGameOver = true;
+    const tracker = completed ? {
+        schemaVersion: 1, startedAt: 1, endedAt: 20, mode: 'pvp', difficulty: 'medium',
+        playersConfig: null, historyIncomplete: false, totalTurns: 1,
+        players: {
+            red: { growthCount: 1, attackCount: 0, successfulAttackCount: 0, destroyedNodes: 0, freezeCount: 0, rootDestroyedCount: 0, maxTreeSize: 2, maxBranching: 1, maxDepth: 1, uniqueAreas: [1, 3] },
+            blue: { growthCount: 0, attackCount: 0, successfulAttackCount: 0, destroyedNodes: 0, freezeCount: 0, rootDestroyedCount: 0, maxTreeSize: 1, maxBranching: 0, maxDepth: 0, uniqueAreas: [2] }
+        },
+        events: [{ id: 1, type: 'VICTORY', side: 'red', turn: 1, at: 20, reason: 'enemy_base_reached' }],
+        maxDestructionPerAttack: { red: 0, blue: 0 }, rootCounts: { red: 1, blue: 1 }, finished: true
+    } : null;
+    const result = completed ? { schemaVersion: 1, winner: 'red' } : null;
     const after = MatchHistory.capture({
-        gameState: afterGame.toJSON(), matchTracker: null, lastMatchResult: null
+        gameState: afterGame.toJSON(), matchTracker: tracker, lastMatchResult: result
     });
     const history = MatchHistory.start(before);
     history.recordAction({
@@ -46,8 +58,8 @@ function createFixture({ includeHistory = true, mapGeneratorVersion = 1 } = {}) 
         isAIMode: false,
         playerSide: 'red',
         difficulty: 'medium',
-        matchTracker: null,
-        lastMatchResult: null,
+        matchTracker: tracker,
+        lastMatchResult: result,
         ...(includeHistory ? { matchHistory: history.toJSON() } : {})
     };
     return data;
@@ -104,4 +116,19 @@ test('does not invent a confirmed outcome for an unfinished history', () => {
     const result = buildSaveHistorySamples(data, validated);
     assert.equal(result.outcomeAttached, false);
     assert.equal(result.samples[0].labels.outcome, null);
+});
+
+test('attaches outcome only when terminal result and finished tracker agree', () => {
+    const data = createFixture({ completed: true });
+    const validated = ReplaySaveValidator.validate(data);
+    const result = buildSaveHistorySamples(data, validated, { difficulty: 'beginner' });
+    assert.equal(result.outcomeAttached, true);
+    assert.deepEqual(result.samples[0].labels.outcome, {
+        winner: 'red',
+        result: 'win',
+        perspective: 'red',
+        value: 1,
+        termination: 'enemy_base_reached',
+        gameComplete: true
+    });
 });
