@@ -325,4 +325,4 @@ L = lambda_policy * L_policy
 - CLI：`npm run collect:ai-save-history -- --input ./match.sav --output ./dataset/save-history.json --difficulty hard`；支持重复 `--input`。
 - 采集和 N1-D 切分分开执行；单局数据不能直接生成 train/validation/test。
 - 当前仍未导入用户真实存档，未运行模型训练；Teacher Value 保持 null。
-- 项目 CI [#46286661857](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286661857) success；Neural AI Python CI [#46286661820](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286661820) success。AI-vs-AI Tournament steps skipped。
+- 项目 CI [#46286943464](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286943464) success；Neural AI Python CI [#46286943483](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286943483) success。新增终局 Outcome 正向测试，AI-vs-AI Tournament steps skipped。
