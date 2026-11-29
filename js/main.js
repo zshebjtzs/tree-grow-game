@@ -14,7 +14,7 @@ import { MatchTracker } from './game/MatchTracker.js';
 import { MatchHistory } from './game/MatchHistory.js';
 import { UndoManager } from './game/UndoManager.js';
 import { createRematchConfig } from './app/RematchConfig.js';
-import { getAISide } from './app/MatchSides.js';
+import { normalizeMatchConfig, isAIControlled, getAIConfig, getAISides, getMatchMode } from './app/MatchSides.js';
 import { getDifficultyLabel, DIFFICULTY_LEVELS } from './ai/DifficultyProfiles.js';
 import { TutorialController } from './tutorial/TutorialController.js';
 import { ReplaySession } from './replay/ReplaySession.js';
@@ -102,11 +102,37 @@ const fitMapBtn = document.getElementById('fit-map-btn');
 const zoomLevel = document.getElementById('zoom-level');
 const viewportModeBtn = document.getElementById('viewport-mode-btn');
 const resetViewportBtn = document.getElementById('reset-viewport-btn');
-const modeSelect = document.getElementById('mode-select');
-const difficultySelect = document.getElementById('difficulty-select');
-const difficultyGroup = document.getElementById('difficulty-group');
-const playerSideSelect = document.getElementById('player-side-select');
-const playerSideGroup = document.getElementById('player-side-group');
+const redControlSelect = document.getElementById('red-control-select');
+const blueControlSelect = document.getElementById('blue-control-select');
+const redDifficultySelect = document.getElementById('red-difficulty-select');
+const blueDifficultySelect = document.getElementById('blue-difficulty-select');
+const redDifficultyGroup = document.getElementById('red-difficulty-group');
+const blueDifficultyGroup = document.getElementById('blue-difficulty-group');
+function isAIPlayer(side) {
+    return Boolean(activeMatchConfig && isAIControlled(activeMatchConfig, side));
+}
+function getSideDifficulty(side) {
+    return getAIConfig(activeMatchConfig, side)?.difficulty || 'medium';
+}
+function syncPlayerSetupFields() {
+    redDifficultyGroup.hidden = redControlSelect.value !== 'ai';
+    blueDifficultyGroup.hidden = blueControlSelect.value !== 'ai';
+}
+function readSetupConfig() {
+    return normalizeMatchConfig({ players: {
+        red: { control: redControlSelect.value, difficulty: redControlSelect.value === 'ai' ? redDifficultySelect.value : null },
+        blue: { control: blueControlSelect.value, difficulty: blueControlSelect.value === 'ai' ? blueDifficultySelect.value : null }
+    }});
+}
+function applySetupConfig(config) {
+    const normalized = normalizeMatchConfig(config);
+    for (const side of ['red', 'blue']) {
+        const player = normalized.players[side];
+        (side === 'red' ? redControlSelect : blueControlSelect).value = player.control;
+        if (player.control === 'ai') (side === 'red' ? redDifficultySelect : blueDifficultySelect).value = player.difficulty;
+    }
+    syncPlayerSetupFields();
+}
 const startGameBtn = document.getElementById('start-game-btn');
 const menuScreen = document.getElementById('menu-screen');
 const setupScreen = document.getElementById('setup-screen');
@@ -283,7 +309,7 @@ function undoMatchAction(side) {
     if (game.isGameOver || appState.screen === 'result') showAppScreen('game');
     updateUI(); renderGame();
     if (isAIMode && gamePhase === 'playing' && !game.isGameOver &&
-        game.currentTurn === getAISide('pve', activeMatchConfig?.playerSide || 'red')) triggerAITurn();
+        isAIPlayer(game.currentTurn)) triggerAITurn();
     return true;
 }
 
@@ -301,10 +327,8 @@ function formatMatchDuration(milliseconds) {
 }
 function formatRate(value) { return value === null || !Number.isFinite(value) ? '—' : (value * 100).toFixed(1) + '%'; }
 function resultSideLabel(side, result) {
-    if (result.mode === 'pve') return side === (activeMatchConfig?.playerSide || 'red')
-        ? (side === 'red' ? '红方 · 玩家' : '蓝方 · 玩家')
-        : (side === 'red' ? '红方 · AI' : '蓝方 · AI');
-    return side === 'red' ? '红方' : '蓝方';
+    const faction = side === 'red' ? '红方' : '蓝方';
+    return activeMatchConfig ? `${faction} · ${isAIPlayer(side) ? 'AI' : '玩家'}` : faction;
 }
 function appendResultText(parent, tag, className, value) { const el = document.createElement(tag); if (className) el.className = className; el.textContent = String(value); parent.appendChild(el); return el; }
 function renderResultComparison(container, result, rows) {
@@ -325,11 +349,15 @@ function describeMatchEvent(event, result) {
 }
 function renderMatchResult(result) {
     const winnerLabel = resultSideLabel(result.winner, result);
-    resultTitle.textContent = result.mode === 'pve'
-        ? (result.winner === (activeMatchConfig?.playerSide || 'red') ? '胜利' : '本局失败')
+    resultTitle.textContent = getAISides(activeMatchConfig || { mode: result.mode || 'pvp', playerSide: 'red', difficulty: 'medium' }).length > 0 &&
+        getAISides(activeMatchConfig).length < 2
+        ? (isAIPlayer(result.winner) ? 'AI 获胜' : '胜利')
         : winnerLabel + '获胜';
     resultSubtitle.textContent = result.winReason === 'enemy_base_reached' ? '胜利条件：成功突入敌方基地' : '胜利条件：摧毁对方全部根节点';
-    resultMeta.replaceChildren(); const meta = [result.mode === 'pve' ? '人机对战 · AI ' + getDifficultyLabel(result.difficulty) : '双人对战', '获胜方：' + winnerLabel];
+    resultMeta.replaceChildren(); const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
+    const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
+        `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
+    const meta = [modeLabel, ...aiSummary, '获胜方：' + winnerLabel];
     if (result.historyIncomplete) meta.push('部分历史数据不可用'); meta.forEach(value => appendResultText(resultMeta, 'span', '', value));
     const overview = [['对局时长', formatMatchDuration(result.durationMs)], ['总回合数', result.totalTurns], ['红方最终存活', result.players.red.survivingNodes + ' 节点 / ' + result.players.red.survivingRoots + ' 根'], ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 / ' + result.players.blue.survivingRoots + ' 根']];
     resultOverview.replaceChildren(); for (const [label, value] of overview) { const card = document.createElement('div'); card.className = 'result-overview-card'; appendResultText(card, 'small', '', label); appendResultText(card, 'strong', '', value); resultOverview.appendChild(card); }
@@ -419,9 +447,9 @@ if (aiWorker) {
             mapAreas,
             parentNodeId,
             targetAreaId,
-            owner: getAISide('pve', activeMatchConfig?.playerSide || 'red'),
-            ownBaseId: getAISide('pve', activeMatchConfig?.playerSide || 'red') === 'red' ? redBaseId : blueBaseId,
-            enemyBaseId: getAISide('pve', activeMatchConfig?.playerSide || 'red') === 'red' ? blueBaseId : redBaseId
+            owner: game.currentTurn,
+            ownBaseId: game.currentTurn === 'red' ? redBaseId : blueBaseId,
+            enemyBaseId: game.currentTurn === 'red' ? blueBaseId : redBaseId
         });
         if (!growthResult.ok) {
             failAITurn(`AI 行动未通过统一规则验证：${growthResult.reason}`);
@@ -434,16 +462,15 @@ if (aiWorker) {
         aiTargetAreaId = targetAreaId;
         selectedNodeId = null;
         renderGame();
-        processSuccessfulGrowth(newNode, getAISide('pve', activeMatchConfig?.playerSide || 'red'), beforeActionSnapshot, growthResult.action);
+        processSuccessfulGrowth(newNode, game.currentTurn, beforeActionSnapshot, growthResult.action);
     };
 } else {
     console.warn('浏览器不支持 Web Worker，AI 模式无法运行。');
 }
 
-const pveOption = modeSelect.querySelector('option[value="pve"]');
-if (!aiWorker && pveOption) {
-    pveOption.disabled = true;
-    difficultyGroup.style.display = 'none';
+if (!aiWorker) {
+    redControlSelect.querySelector('option[value="ai"]').disabled = true;
+    blueControlSelect.querySelector('option[value="ai"]').disabled = true;
 }
 
 // --- 【核心提取】通用成长后处理函数（人类和 AI 共用） ---
@@ -459,7 +486,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
 
     const finishGrowth = () => {
         isAnimating = false;
-        if (isAIMode && owner === getAISide('pve', activeMatchConfig?.playerSide || 'red')) {
+        if (isAIPlayer(owner)) {
             aiTargetAreaId = null;
             renderGame();
         }
@@ -609,8 +636,8 @@ function invalidateAIRequest() {
 // --- 触发 AI 运算 ---
 function triggerAITurn() {
     console.log('【AI 追踪 1】检测到 AI 回合，准备发送消息给 Worker');
-    const aiSide = getAISide('pve', activeMatchConfig?.playerSide || 'red');
-    if (isPaused || !isAIMode || game.currentTurn !== aiSide || isAIThinking || game.isGameOver) return;
+    const aiSide = game.currentTurn;
+    if (isPaused || !isAIPlayer(aiSide) || isAIThinking || game.isGameOver) return;
     if (!aiWorker) {
         failAITurn('当前环境不支持 AI Worker');
         return;
@@ -633,7 +660,7 @@ function triggerAITurn() {
             gameStateData: gameStateData,
             adjacency: adjacency,
             areaCenters: areaCenters,
-            difficulty: difficultySelect.value,
+            difficulty: getSideDifficulty(aiSide),
             playerSide: aiSide,
             redBaseId: redBaseId,
             blueBaseId: blueBaseId
@@ -646,19 +673,19 @@ function triggerAITurn() {
 // 界面更新函数
 function updateUndoControls() {
     const controls = [
-        { button: undoRedBtn, side: 'red', visible: !isAIMode },
-        { button: undoBlueBtn, side: 'blue', visible: !isAIMode },
-        { button: undoPlayerBtn, side: activeMatchConfig?.playerSide || 'red', visible: isAIMode },
-        { button: resultUndoRedBtn, side: 'red', visible: !isAIMode && game.isGameOver },
-        { button: resultUndoBlueBtn, side: 'blue', visible: !isAIMode && game.isGameOver },
-        { button: resultUndoPlayerBtn, side: activeMatchConfig?.playerSide || 'red', visible: isAIMode && game.isGameOver }
+        { button: undoRedBtn, side: 'red', visible: !isAIPlayer('red') },
+        { button: undoBlueBtn, side: 'blue', visible: !isAIPlayer('blue') },
+        { button: undoPlayerBtn, side: 'red', visible: false },
+        { button: resultUndoRedBtn, side: 'red', visible: !isAIPlayer('red') && game.isGameOver },
+        { button: resultUndoBlueBtn, side: 'blue', visible: !isAIPlayer('blue') && game.isGameOver },
+        { button: resultUndoPlayerBtn, side: 'red', visible: false }
     ];
     for (const { button, side, visible } of controls) {
         if (!button) continue;
         button.hidden = !visible;
         if (!visible || !undoManager) { button.disabled = true; continue; }
         const state = undoManager.getState(side);
-        button.textContent = (isAIMode ? '悔棋' : `${side === 'red' ? '红方' : '蓝方'}悔棋`) + ` · 剩余 ${state.remaining}`;
+        button.textContent = `${side === 'red' ? '红方' : '蓝方'}悔棋 · 剩余 ${state.remaining}`;
         button.disabled = !undoManager.canUndo(side, { history: matchHistory, gamePhase, isAnimating, isAIThinking, isPaused });
         button.title = state.coolingDown ? '完成一次新的有效生长后才能再次悔棋' :
             state.remaining === 0 ? '本方悔棋次数已用完' : '撤销本方最近一次行动及其后的所有行动';
@@ -671,7 +698,10 @@ function updateUI() {
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
     if (redNodeCount) redNodeCount.textContent = String(game.getAliveNodesByOwner('red').length);
     if (blueNodeCount) blueNodeCount.textContent = String(game.getAliveNodesByOwner('blue').length);
-    if (modeIndicator) modeIndicator.textContent = isAIMode ? `人机 · ${getDifficultyLabel(difficultySelect.value)}` : '双人对战';
+    if (modeIndicator) {
+        const mode = getMatchMode(activeMatchConfig || { players: { red: { control: 'human' }, blue: { control: 'human' } } });
+        modeIndicator.textContent = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
+    }
     if (isPaused) { turnIndicator.textContent = '对局已暂停'; endTurnBtn.disabled = true; }
     else if (gamePhase === 'selectRed') {
         turnIndicator.innerHTML = '🔴 <strong>请为红方选择基地</strong>，点击地图上的区域。';
@@ -683,13 +713,10 @@ function updateUI() {
         turnIndicator.innerHTML = `🤖 <strong>AI 对手</strong> 正在思考…<small class="ai-progress-detail">${formatAIProgress(aiProgress)}</small>`;
         endTurnBtn.disabled = true;
     } else {
-        const aiSide = isAIMode ? getAISide('pve', activeMatchConfig?.playerSide || 'red') : null;
         const currentLabel = game.currentTurn === 'red' ? '🔴 红方' : '🔵 蓝方';
-        const playerLabel = isAIMode
-            ? (game.currentTurn === aiSide
-                ? `🤖 AI ${game.currentTurn === 'red' ? '红方' : '蓝方'}`
-                : `玩家 ${currentLabel}`)
-            : currentLabel;
+        const playerLabel = isAIPlayer(game.currentTurn)
+            ? `AI ${game.currentTurn === 'red' ? '红方' : '蓝方'}`
+            : `玩家 ${currentLabel}`;
         turnIndicator.innerHTML = `当前回合：${playerLabel}`;
         endTurnBtn.textContent = '⏭️ 跳过回合';
         endTurnBtn.disabled = game.isGameOver;
@@ -779,8 +806,9 @@ async function getGameBlob() {
         blueBaseId: blueBaseId,
         gamePhase: gamePhase,
         isAIMode: isAIMode,
-        playerSide: activeMatchConfig?.playerSide || 'red',
-        difficulty: activeMatchConfig?.difficulty || difficultySelect.value,
+        playersConfig: activeMatchConfig?.players || null,
+        playerSide: 'red',
+        difficulty: activeMatchConfig?.players?.red?.difficulty || activeMatchConfig?.players?.blue?.difficulty || 'medium',
         matchTracker: matchTracker?.toJSON() || null,
         matchHistory: matchHistory?.toJSON() || null,
         undoManager: undoManager?.toJSON() || null,
@@ -891,14 +919,12 @@ function applyLoadedGameData(data, sourceName = '存档') {
 
         // Validate all persisted match metadata against the detached game before
         // mutating the currently active match.
-        const restoredIsAIMode = typeof data.isAIMode === 'boolean' ? data.isAIMode : isAIMode;
-        const restoredPlayerSideForConfig = data.playerSide === 'blue' ? 'blue' : 'red';
-        const restoredDifficulty = DIFFICULTY_LEVELS.includes(data.difficulty) ? data.difficulty : difficultySelect.value;
-        const restoredConfig = Object.freeze({
-            mode: restoredIsAIMode ? 'pve' : 'pvp',
-            difficulty: restoredDifficulty,
-            playerSide: restoredIsAIMode ? restoredPlayerSideForConfig : 'red'
+        const restoredConfig = normalizeMatchConfig(data.playersConfig || {
+            mode: data.isAIMode ? 'pve' : 'pvp',
+            playerSide: data.playerSide === 'blue' ? 'blue' : 'red',
+            difficulty: DIFFICULTY_LEVELS.includes(data.difficulty) ? data.difficulty : 'medium'
         });
+        const restoredIsAIMode = getAISides(restoredConfig).length > 0;
         const restoredTracker = MatchTracker.fromJSON(data.matchTracker) ||
             MatchTracker.start(restoredGame, restoredConfig, { historyIncomplete: true });
         const restoredResult = data.lastMatchResult || null;
@@ -918,8 +944,8 @@ function applyLoadedGameData(data, sourceName = '存档') {
         }
         const restoredUndo = data.undoManager
             ? UndoManager.fromJSON(data.undoManager)
-            : new UndoManager({ mode: restoredConfig.mode, playerSide: restoredConfig.playerSide });
-        if (restoredUndo.mode !== restoredConfig.mode || restoredUndo.playerSide !== restoredConfig.playerSide) {
+            : new UndoManager({ players: restoredConfig.players });
+        if (JSON.stringify(restoredUndo.playersConfig) !== JSON.stringify(restoredConfig.players)) {
             throw new TypeError('存档悔棋配置与对局模式不一致');
         }
 
@@ -945,17 +971,8 @@ function applyLoadedGameData(data, sourceName = '存档') {
 
         // Restore the match mode and difficulty saved with the game.
         // Older saves do not contain these fields; retain the current UI choice for compatibility.
-        if (typeof data.isAIMode === 'boolean') {
-            isAIMode = data.isAIMode;
-            modeSelect.value = isAIMode ? 'pve' : 'pvp';
-        }
-        const restoredPlayerSide = data.playerSide === 'blue' ? 'blue' : 'red';
-        playerSideSelect.value = restoredPlayerSide;
-        if (DIFFICULTY_LEVELS.includes(data.difficulty)) {
-            difficultySelect.value = data.difficulty;
-        }
-        difficultyGroup.hidden = !isAIMode;
-        playerSideGroup.hidden = !isAIMode;
+        isAIMode = restoredIsAIMode;
+        applySetupConfig(restoredConfig);
 
         // 恢复变量
         redBaseId = data.redBaseId;
@@ -981,7 +998,7 @@ function applyLoadedGameData(data, sourceName = '存档') {
         } else {
             showAppScreen('game');
         }
-        if (isAIMode && gamePhase === 'playing' && game.currentTurn === getAISide('pve', activeMatchConfig.playerSide) && !game.isGameOver) {
+        if (isAIPlayer(game.currentTurn) && gamePhase === 'playing' && !game.isGameOver) {
             triggerAITurn();
         }
         console.log('【读档成功】已恢复之前进度！');
@@ -991,12 +1008,8 @@ function applyLoadedGameData(data, sourceName = '存档') {
 saveBtn.addEventListener('click', saveGame);
 resultSaveBtn?.addEventListener('click', saveGame);
 loadBtn.addEventListener('click', loadGame);
-function syncPveSetupFields() {
-    const isPve = modeSelect.value === 'pve';
-    difficultyGroup.hidden = !isPve;
-    playerSideGroup.hidden = !isPve;
-}
-modeSelect.addEventListener('change', syncPveSetupFields);
+redControlSelect.addEventListener('change', syncPlayerSetupFields);
+blueControlSelect.addEventListener('change', syncPlayerSetupFields);
 
 function showAppScreen(screen) {
     if (screen !== 'replay') {
@@ -1507,8 +1520,9 @@ function persistLastMatch() {
         localStorage.setItem(LAST_MATCH_KEY, JSON.stringify({
             schemaVersion: 2, gameState: game.toJSON(), mapSeeds: mapManager.seeds,
             redBaseId, blueBaseId, gamePhase, isAIMode,
-            playerSide: activeMatchConfig?.playerSide || 'red',
-            difficulty: activeMatchConfig?.difficulty || difficultySelect.value,
+            playersConfig: activeMatchConfig?.players || null,
+            playerSide: 'red',
+            difficulty: activeMatchConfig?.players?.red?.difficulty || activeMatchConfig?.players?.blue?.difficulty || 'medium',
             matchTracker: matchTracker?.toJSON() || null,
             matchHistory: matchHistory?.toJSON() || null,
             undoManager: undoManager?.toJSON() || null,
@@ -1519,22 +1533,15 @@ function persistLastMatch() {
 
 function beginNewMatch(configOverride = null) {
     lastMatchResult = null;
-    const config = createRematchConfig(configOverride || {
-        mode: modeSelect.value === 'pve' ? 'pve' : 'pvp',
-        difficulty: difficultySelect.value,
-        playerSide: modeSelect.value === 'pve' ? playerSideSelect.value : 'red'
-    });
-    modeSelect.value = config.mode;
-    difficultySelect.value = config.difficulty;
-    playerSideSelect.value = config.playerSide;
-    syncPveSetupFields();
+    const config = createRematchConfig(configOverride || readSetupConfig());
+    applySetupConfig(config);
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理上一局自动恢复记录失败：', error); }
     if (feedbackTimeoutId !== null) { clearTimeout(feedbackTimeoutId); feedbackTimeoutId = null; }
     if (actionFeedback) actionFeedback.hidden = true;
     audio.stopAll();
     activeMatchConfig = config;
     appState.startMatch(config);
-    isAIMode = config.mode === 'pve';
+    isAIMode = getAISides(config).length > 0;
     invalidateAIRequest();
     presentation.cancel();
     clearCombatExplanation();
@@ -1580,11 +1587,11 @@ function beginNewMatch(configOverride = null) {
 
 newGameBtn.addEventListener('click', () => {
     rulesPanel.hidden = true;
-    modeSelect.value = 'pvp';
-    difficultySelect.value = 'medium';
-    difficultyGroup.hidden = true;
-    playerSideGroup.hidden = true;
-    playerSideSelect.value = 'red';
+    redControlSelect.value = 'human';
+    blueControlSelect.value = 'human';
+    redDifficultySelect.value = 'medium';
+    blueDifficultySelect.value = 'medium';
+    syncPlayerSetupFields();
     appState.openSetup();
     showAppScreen('setup');
 });
@@ -1653,15 +1660,15 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         gamePhase = 'playing';
         generateRootNodesInArea(redBaseId, 'red', 3);
         generateRootNodesInArea(blueBaseId, 'blue', 3);
-        matchTracker = MatchTracker.start(game, activeMatchConfig || { mode: isAIMode ? 'pve' : 'pvp', difficulty: difficultySelect.value });
+        matchTracker = MatchTracker.start(game, activeMatchConfig || readSetupConfig());
         matchHistory = MatchHistory.start(captureHistorySnapshot());
-        undoManager = new UndoManager({ mode: isAIMode ? 'pve' : 'pvp', playerSide: activeMatchConfig?.playerSide || 'red' });
+        undoManager = new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
         selectedNodeId = null;
         drawer.renderMap(mapAreas, redBaseId, blueBaseId);
         drawer.renderNodes(game.getAliveNodes(), selectedNodeId);
         updateUI();
         persistLastMatch();
-        if (isAIMode && game.currentTurn === getAISide('pve', activeMatchConfig?.playerSide || 'red')) {
+        if (isAIPlayer(game.currentTurn)) {
             triggerAITurn();
         }
         return;
@@ -1783,7 +1790,7 @@ replayAudioVolume?.addEventListener('input', updateAudioVolume);
 
 for (const [button, side] of [[undoRedBtn, 'red'], [undoBlueBtn, 'blue'], [undoPlayerBtn, null], [resultUndoRedBtn, 'red'], [resultUndoBlueBtn, 'blue'], [resultUndoPlayerBtn, null]]) {
     button?.addEventListener('click', () => {
-        if (!undoMatchAction(side || activeMatchConfig?.playerSide || 'red')) {
+        if (!undoMatchAction(side || 'red')) {
             showFeedback('当前无法悔棋：请检查行动记录、冷却状态或对局状态。', 'warning');
         }
     });
@@ -1802,7 +1809,7 @@ function refreshLegalAreaHighlights() {
     // The preview is for the human player's current action only. In PVE,
     // never expose the AI's legal destinations while it is thinking or acting.
     if (gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking ||
-        (isAIMode && game.currentTurn === getAISide('pve', activeMatchConfig?.playerSide || 'red')) || selectedNodeId === null) {
+        (isAIPlayer(game.currentTurn)) || selectedNodeId === null) {
         return;
     }
 
