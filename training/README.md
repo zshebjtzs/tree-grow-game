@@ -98,3 +98,36 @@ validation rather than reimplementing the rules engine.
 - Unit tests use the standard library unittest framework.
 
 For CUDA builds, use the official [PyTorch installation selector](https://pytorch.org/get-started/locally/) to select the matching Windows/Linux, package, and CUDA combination. Keep the PyTorch version at 2.15.0 for this baseline and validate that configuration separately; do not silently mix CPU and CUDA environments.
+
+
+## MLP baseline (N2-D)
+
+The first model is deliberately a non-message-passing control baseline. It pools
+Area and Growth feature statistics (mean/max) into a position vector, then uses
+a shared scorer for each authoritative legal action. The model has a side-to-move
+Value head and a legal-action Policy head. It does not consume graph edges.
+
+Run a deterministic forward-pass and label-coverage check over a verified export:
+
+```bash
+python -m treegrow_ai.mlp_baseline_cli --input-dir ./dataset-export --dry-run
+```
+
+Train only when the export contains explicit, supported labels:
+
+```bash
+python -m treegrow_ai.mlp_baseline_cli --input-dir ./dataset-export --train --epochs 20 --seed 20261130 --output ./artifacts/mlp-baseline.pt
+```
+
+The trainer accepts confirmed complete-game outcomes and normalized teacher
+values whose scale is explicitly `normalized[-1,1]` or `[-1,1]`. It accepts
+teacher root distributions and explicit chosen-action labels, always aligned
+to the existing legal-action order. It rejects unknown scales, unconfirmed
+outcomes, illegal policy actions, and missing labels. It never fabricates
+targets or treats teacher estimates as win probabilities.
+
+The current 25-position suite has label placeholders only. Therefore its
+expected result is a successful forward-pass/coverage report with zero training
+labels; supervised optimization must refuse to run until a provenance-bearing
+teacher-label or confirmed-outcome dataset exists. A successful forward pass
+is not a trained model and is not evidence of playing strength.

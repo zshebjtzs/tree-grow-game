@@ -74,3 +74,6 @@ jobs:
 
       - name: Encode and batch all exported positions
         run: python -m treegrow_ai.feature_encoder_cli --input-dir "$RUNNER_TEMP/treegrow-dataset-export"
+
+      - name: Run MLP forward-pass and label-coverage baseline
+        run: python -m treegrow_ai.mlp_baseline_cli --input-dir "$RUNNER_TEMP/treegrow-dataset-export" --dry-run

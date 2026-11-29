@@ -8,8 +8,9 @@ from .feature_encoder import (
     encode_sample,
     encode_samples,
 )
+from .mlp_model import MLPConfig, MODEL_VERSION, TreeGrowMLP
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "FEATURE_VERSION",
@@ -18,4 +19,7 @@ __all__ = [
     "collate_hetero_graphs",
     "encode_sample",
     "encode_samples",
+    "MLPConfig",
+    "MODEL_VERSION",
+    "TreeGrowMLP",
 ]
