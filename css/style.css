@@ -378,6 +378,7 @@
 .game-theme-host{align-self:center}
 .result-theme-host{width:100%;margin:0 0 4px}
 .tutorial-header-actions .theme-toggle-host,.replay-header-actions .theme-toggle-host{margin-left:2px}
+.replay-header-actions{flex-wrap:wrap}
 @media(max-width:900px){.game-theme-host{align-self:flex-end}}
 @media(max-width:560px){.replay-header-actions{flex-wrap:wrap}.replay-header-actions .theme-toggle-host{margin-left:auto}}
 @media(max-width:520px){.theme-toggle{min-height:32px;padding:0 9px;font-size:10px}.setup-topbar{gap:8px}.menu-theme-host{margin-bottom:6px}}
