@@ -94,7 +94,7 @@ class FeatureEncoderTests(unittest.TestCase):
         self.assertEqual(graph.area_features.shape, (6, len(AREA_FEATURE_NAMES)))
         self.assertEqual(graph.growth_features.shape, (5, len(GROWTH_FEATURE_NAMES)))
         self.assertEqual(graph.area_ids.tolist(), [1, 2, 3, 4, 5, 6])
-        self.assertEqual(graph.growth_node_ids.tolist(), [10, 11, 12, 13])
+        self.assertEqual(graph.growth_node_ids.tolist(), [10, 11, 12, 13, 20])
         self.assertEqual(graph.area_spatial_edge_index.shape, (2, 10))
         self.assertEqual(graph.growth_occupies_area_edge_index.shape, (2, 5))
         self.assertEqual(graph.growth_parent_to_child_edge_index.tolist(), [[0, 0, 2], [1, 2, 3]])
@@ -117,6 +117,7 @@ class FeatureEncoderTests(unittest.TestCase):
         red_view = encode_sample(sample)
         sample["position"]["sideToMove"] = "blue"
         sample["position"]["gameState"]["currentTurn"] = "blue"
+        sample["legalActions"] = [{"parentNodeId": 20, "targetAreaId": 5}]
         blue_view = encode_sample(sample)
         self.assertEqual(red_view.growth_features[0, :2].tolist(), [1, 0])
         self.assertEqual(blue_view.growth_features[0, :2].tolist(), [0, 1])
@@ -127,7 +128,7 @@ class FeatureEncoderTests(unittest.TestCase):
         sample = make_sample()
         sample["position"]["gameState"]["nodes"][2]["areaId"] = 2
         graph = encode_sample(sample)
-        self.assertEqual(graph.growth_occupies_area_edge_index.shape, (2, 4))
+        self.assertEqual(graph.growth_occupies_area_edge_index.shape, (2, 5))
         self.assertAlmostEqual(graph.area_features[1, 5].item(), 0.4)
 
     def test_excludes_destroyed_nodes_and_their_edges(self):
