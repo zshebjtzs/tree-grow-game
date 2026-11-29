@@ -1,6 +1,8 @@
 // js/core/MapManager.js
 import * as d3 from 'd3-delaunay';
 
+export const MAP_GENERATOR_VERSION = 1;
+
 const EPSILON = 1e-6;
 
 function samePoint(a, b, epsilon = 1e-5) {
