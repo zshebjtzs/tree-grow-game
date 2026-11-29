@@ -35,6 +35,7 @@ This branch is the integration workspace for evaluating, adapting, implementing,
 - Add a configurable map area count (20–100, default 50) and an optional unsigned 32-bit seed.
 - An empty seed generates a fresh seed automatically; the resolved seed is shown during the match and stored in saves and replay metadata.
 - Use an explicit seeded PRNG for Voronoi site generation and an independently derived deterministic stream for initial root placement.
+- Record the procedural map generator version alongside the resolved seed for future reproducibility checks.
 - The same seed, area count, map dimensions, generator implementation, and selected base areas reproduce the same map and initial root coordinates.
 - Gameplay/AI decision randomness remains separate from map and opening generation randomness.
 - Preserve compatibility with existing saves that contain the original 50 map sites and no generation-seed metadata.
