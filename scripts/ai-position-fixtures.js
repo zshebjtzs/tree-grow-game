@@ -236,6 +236,7 @@ function createGeneratedOpeningFixture(mapSeed) {
             mapSource: 'map-manager-seeded'
         },
         mapSeed,
+        splitGroupId: `split-map-seed-${mapSeed}`,
         mapWidth,
         mapHeight,
         areaCount: AREA_COUNT,
@@ -557,7 +558,7 @@ function createGeneratedMidgameFixture(mapSeed) {
         [path[last - 2], path[last - 3]]
     ];
 
-    return createCuratedFixture({
+    const fixture = createCuratedFixture({
         id: `generated-voronoi-midgame-seed-${mapSeed}-v1`,
         categories: ['midgame', 'production-voronoi-map', 'frontier-development'],
         adjacency,
@@ -572,6 +573,12 @@ function createGeneratedMidgameFixture(mapSeed) {
         mapSeed,
         mapSource: 'map-manager-seeded'
     });
+    return {
+        ...fixture,
+        mapWidth,
+        mapHeight,
+        seeds: manager.seeds.map(seed => [...seed])
+    };
 }
 
 /**
