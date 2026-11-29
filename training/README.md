@@ -40,24 +40,33 @@ python -m treegrow_ai.env_check
 python -m unittest discover -s training/tests -v
 ```
 
+## Schema v1 dataset loading
+
+N2-B loads the complete N1-D export directory and verifies the three split files
+against the manifest before exposing records to PyTorch:
+
+```bash
+python -m treegrow_ai.dataset_cli --input-dir ./dataset-export
+```
+
+The loader returns three `SchemaV1Dataset` instances. Each item preserves the
+original JSON sample, including IDs, source, rules/map/feature versions, raw
+GameState, legal actions, labels and split group. It does not create tensors or
+infer labels; feature encoding belongs to N2-C.
+
+The loader rejects unknown schema/feature versions, malformed records,
+duplicate IDs/JSON keys, modified split hashes and cross-split group leakage.
+The JavaScript N1-C Collector remains authoritative for game-rule and legal
+action verification; Python performs strict structural and export-integrity
+validation rather than reimplementing the rules engine.
+
 ## Environment contract
 
 - `pyproject.toml` defines package metadata, the supported Python range, and the pinned PyTorch version.
 - `requirements-cpu.txt` selects the official PyTorch CPU wheel index and pins the same PyTorch version.
 - `.python-version` records the repository's default interpreter line.
 - `treegrow_ai.env_check` verifies the exact PyTorch version and executes a small CPU tensor operation.
-- The unit tests validate the environment contract without requiring pytest.
+- `treegrow_ai.dataset` validates and loads complete Schema v1 exports.
+- Unit tests use the standard library unittest framework.
 
 For CUDA builds, use the official [PyTorch installation selector](https://pytorch.org/get-started/locally/) to select the matching Windows/Linux, package, and CUDA combination. Keep the PyTorch version at 2.15.0 for this baseline and validate that configuration separately; do not silently mix CPU and CUDA environments.
-
-## Scope
-
-N2-A only establishes the training runtime. It does not yet implement:
-
-- Schema v1 dataset loading;
-- Area/Growth graph feature encoding;
-- MLP or GNN models;
-- training loops, labels, or experiments;
-- game-runtime inference or JavaScript dependencies.
-
-Dataset parsing and feature encoding belong to subsequent N2 sub-stages.

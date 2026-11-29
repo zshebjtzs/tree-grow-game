@@ -7,12 +7,26 @@ on:
     paths:
       - "training/**"
       - ".github/workflows/neural-ai-python.yml"
+      - "package.json"
+      - "scripts/ai-dataset-*.js"
+      - "scripts/ai-position-fixtures.js"
+      - "scripts/split-ai-dataset.js"
+      - "js/game/**"
+      - "js/ai/TreeGrowAIAdapter.js"
+      - "js/core/MapManager.js"
   pull_request:
     branches:
       - develop-2.0
     paths:
       - "training/**"
       - ".github/workflows/neural-ai-python.yml"
+      - "package.json"
+      - "scripts/ai-dataset-*.js"
+      - "scripts/ai-position-fixtures.js"
+      - "scripts/split-ai-dataset.js"
+      - "js/game/**"
+      - "js/ai/TreeGrowAIAdapter.js"
+      - "js/core/MapManager.js"
   workflow_dispatch:
 
 permissions:
@@ -43,3 +57,17 @@ jobs:
 
       - name: Run training environment tests
         run: python -m unittest discover -s training/tests -v
+
+      - name: Set up Node.js for cross-language dataset validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dataset fixture runtime dependency
+        run: npm install --no-save --no-package-lock --ignore-scripts d3-delaunay@6.0.4
+
+      - name: Export the authoritative JavaScript Position Suite
+        run: node scripts/split-ai-dataset.js --position-suite --output-dir "$RUNNER_TEMP/treegrow-dataset-export" --seed n2-b-cross-language-ci
+
+      - name: Load and verify JavaScript export with Python
+        run: python -m treegrow_ai.dataset_cli --input-dir "$RUNNER_TEMP/treegrow-dataset-export"

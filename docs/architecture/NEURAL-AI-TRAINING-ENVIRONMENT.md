@@ -1,12 +1,12 @@
 # TreeGrow Neural AI Training Environment
 
-状态：N2-A 环境基线已建立，等待 CI 验证。
+状态：N2-A 已通过 CI；N2-B Schema v1 Dataset Loader 已实现，等待跨语言导出集成验证。
 
 ## 1. Boundary
 
 The Python project under `training/` is an offline research and training toolchain. It is not imported by the browser game, Vite build, AI Worker, or desktop runtime. The JavaScript game remains the authority for game rules and legal actions.
 
-N2-A establishes only a reproducible interpreter/package baseline and a smoke-test entry point. It does not implement dataset loading, feature encoding, models, or training.
+N2-A establishes a reproducible interpreter/package baseline. N2-B adds a strict reader for the N1-D JSON export and exposes validated raw records through PyTorch Dataset objects. Neither stage implements feature tensors, models, or training.
 
 ## 2. Version baseline
 
@@ -17,40 +17,40 @@ N2-A establishes only a reproducible interpreter/package baseline and a smoke-te
 | PyTorch | 2.15.0 |
 | Initial compute target | CPU |
 | Python package | `treegrow-ai` 0.1.0 |
+| Supported dataset schema | Schema v1 |
+| Supported raw feature version | `raw-state-v1` |
 
-Python 3.12 is the project default. The supported range is constrained by the selected PyTorch release and must be rechecked when the framework version changes.
+## 3. Dataset contract
 
-## 3. Dependency strategy
+Use `treegrow_ai.dataset.load_dataset_export(directory)` to load a complete N1-D export. The directory must contain `train.json`, `validation.json`, `test.json`, and `manifest.json`.
 
-- `pyproject.toml` is the package metadata and dependency contract.
-- `requirements-cpu.txt` pins PyTorch and selects the official CPU wheel index.
-- The local package is installed with `--no-deps` after the environment requirements are installed, avoiding a second resolver path.
-- No graph-learning framework is introduced before the MLP/GNN comparison establishes a need.
-- GPU builds are a separate environment variant, not an implicit requirement for N2-A.
+The loader:
 
-## 4. Smoke-test contract
+1. Rejects duplicate JSON object keys and non-standard numeric constants.
+2. Checks Schema v1 identity, source, ruleset, rules version and raw feature version.
+3. Checks map dimensions, centers, adjacency references/symmetry, state envelope, legal-action shape and label envelope.
+4. Verifies each split SHA-256 using canonical JSON compatible with the JavaScript splitter, including JavaScript's integer-like object-key ordering.
+5. Verifies sample/group counts, unique sample IDs, transitive split isolation and the complete sample-set hash.
+6. Returns three `SchemaV1Dataset` instances without changing the source records.
 
-Run:
+The JavaScript N1-C Collector remains authoritative for GameState reconstruction and exact legal-action generation. Python does not reimplement or replace TreeGrow rules. It validates the serialized structure and N1-D integrity contract.
+
+Unknown schema or feature versions are rejected. At this stage only `raw-state-v1` is accepted; a future encoded feature contract must be introduced explicitly in N2-C.
+
+## 4. CLI
 
 ```bash
-python -m treegrow_ai.env_check
-python -m unittest discover -s training/tests -v
+python -m treegrow_ai.dataset_cli --input-dir ./dataset-export
 ```
 
-The environment check must:
-1. reject a PyTorch version other than 2.15.0;
-2. execute a deterministic CPU tensor operation;
-3. reject non-finite output;
-4. emit machine-readable runtime metadata, including CUDA build/availability as informational fields.
+The command verifies the complete export and prints a machine-readable summary. It does not train, augment, shuffle or relabel samples.
 
-The test suite verifies the pinned version, CPU operation, and report shape.
+## 5. Tests and CI
 
-## 5. CI
+Unit tests cover valid three-way exports, JavaScript-compatible canonical numeric serialization and object-key ordering, unknown feature rejection, duplicate JSON keys, modified split hashes and cross-split leakage.
 
-The dedicated `.github/workflows/neural-ai-python.yml` workflow runs on changes to the training project and on its integration PR. It installs the pinned CPU build, installs the local package, runs the environment check, and executes the standard-library unit tests.
-
-The existing JavaScript CI remains independent. Python setup must not become a prerequisite for the browser build or normal game development.
+The Python workflow also generates a fresh export with the existing JavaScript Position Suite CLI, then loads it through the Python Dataset Loader. This is the cross-language compatibility gate between N1 and N2.
 
 ## 6. Next boundary
 
-N2-B may begin only after this environment passes CI. It will implement a strict Schema v1 Dataset Loader; it must preserve raw sample provenance and reject unknown schema/feature versions rather than guessing defaults.
+N2-C will derive Area/Growth graph tensors from the validated raw records and introduce a new featureVersion. It must preserve the original sample identity and source metadata; it must not overwrite or relabel `raw-state-v1`.

@@ -11,7 +11,7 @@ This directory separates current implementation guidance from historical enginee
 - [Neural AI Dataset Collector](./architecture/NEURAL-AI-DATASET-COLLECTOR.md): Schema v1 collection API, authoritative validation, quarantine reports, and JSON CLI.
 - [Neural AI Dataset Split & Export](./architecture/NEURAL-AI-DATASET-SPLIT-EXPORT.md): leakage-safe group splitting, deterministic manifests, SHA-256 integrity checks, and reproducible JSON exports.
 - [Neural AI Position Suite](./architecture/NEURAL-AI-POSITION-SUITE.md): fixed-position coverage, existing benchmark fixtures, validation requirements, and N1-B acceptance criteria.
-- [Neural AI Training Environment](./architecture/NEURAL-AI-TRAINING-ENVIRONMENT.md): isolated Python/PyTorch baseline, CPU smoke test, dependency contract, and CI boundary.
+- [Neural AI Training Environment](./architecture/NEURAL-AI-TRAINING-ENVIRONMENT.md): isolated Python/PyTorch baseline, Schema v1 Dataset Loader, manifest verification, and cross-language CI.
 - [Interactive Tutorial](./systems/INTERACTIVE-TUTORIAL.md): current tutorial flow, isolated runtime, and implementation constraints.
 
 ## Architecture tracking
