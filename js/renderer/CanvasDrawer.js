@@ -106,7 +106,8 @@ export class CanvasDrawer {
         const ctx = this.mapCtx;
         ctx.clearRect(0, 0, this.mapCanvas.width, this.mapCanvas.height);
 
-        // 画背景网格
+        // Keep the original board palette independent from the application UI theme.
+        // The board remains white in both light and dark interface modes.
         ctx.strokeStyle = '#eee';
         ctx.lineWidth = 1;
         for (let i = 0; i < this.canvas.width; i += 50) {

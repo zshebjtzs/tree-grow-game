@@ -240,6 +240,7 @@ tree-grow-game/
 ├── LICENSE-DOCUMENTATION    # 文档许可证：CC BY-NC-SA 4.0
 ├── THIRD_PARTY_NOTICES.md   # 第三方组件许可证声明
 ├── CONTRIBUTING.md          # 贡献指南
+├── CONTRIBUTORS.md          # 贡献者名单与社区设计采纳记录
 ├── README-OFFLINE.txt       # 浏览器离线发行包使用说明
 ├── README.md                # 简体中文项目说明
 ├── README.en.md             # English README
@@ -260,6 +261,8 @@ tree-grow-game/
 
 文档许可仅覆盖项目贡献者有权许可的原创表达，不代表项目取得或转授其他作者的作品权利，也不对抽象玩法、规则思想或游戏机制本身作版权许可。
 
-## 致谢
+## 贡献者与致谢
+
+项目贡献者及社区设计来源的采纳记录见 **[贡献者名单](./CONTRIBUTORS.md)**。
 
 感谢 B 站 UP 主 **“浩辰-_-”** 的原创纸上游戏《生长树》提供核心玩法灵感；地图生成使用了开源项目 [d3-delaunay](https://github.com/d3/d3-delaunay)。

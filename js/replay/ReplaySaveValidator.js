@@ -3,6 +3,7 @@ import { MatchHistory } from '../game/MatchHistory.js';
 import { MatchTracker } from '../game/MatchTracker.js';
 import { MapManager } from '../core/MapManager.js';
 import { DIFFICULTY_LEVELS } from '../ai/DifficultyProfiles.js';
+import { normalizeMatchConfig, getMatchMode } from '../app/MatchSides.js';
 
 // Compare JSON-shaped values without constructing two additional full-size
 // serialized strings. Object key order is not semantically significant.
@@ -63,7 +64,10 @@ export class ReplaySaveValidator {
         if (rawData.schemaVersion != null && ![1, 2].includes(rawData.schemaVersion)) {
             throw new TypeError('暂不支持该版本的存档');
         }
-        if (!Array.isArray(rawData.mapSeeds) || rawData.mapSeeds.length !== 50 ||
+        if (!Array.isArray(rawData.mapSeeds) || rawData.mapSeeds.length < 20 || rawData.mapSeeds.length > 100 ||
+            (rawData.areaCount != null && rawData.areaCount !== rawData.mapSeeds.length) ||
+            (rawData.generationSeed != null && (!Number.isInteger(rawData.generationSeed) || rawData.generationSeed < 0 || rawData.generationSeed > 0xffffffff)) ||
+            (rawData.mapGeneratorVersion != null && (!Number.isInteger(rawData.mapGeneratorVersion) || rawData.mapGeneratorVersion < 1)) ||
             !rawData.mapSeeds.every(seed => Array.isArray(seed) && seed.length === 2 &&
                 Number.isFinite(seed[0]) && Number.isFinite(seed[1]) &&
                 seed[0] >= 0 && seed[0] <= 1800 && seed[1] >= 0 && seed[1] <= 1200)) {
@@ -84,6 +88,16 @@ export class ReplaySaveValidator {
         }
         if (rawData.difficulty != null && !DIFFICULTY_LEVELS.includes(rawData.difficulty)) {
             throw new TypeError('存档 AI 难度字段无效');
+        }
+        let playersConfig = null;
+        if (rawData.playersConfig != null) {
+            playersConfig = normalizeMatchConfig({ players: rawData.playersConfig }).players;
+        } else {
+            playersConfig = normalizeMatchConfig({
+                mode: rawData.isAIMode ? 'pve' : 'pvp',
+                playerSide: rawData.playerSide === 'blue' ? 'blue' : 'red',
+                difficulty: rawData.difficulty || 'medium'
+            }).players;
         }
 
         const mapManager = new MapManager(1800, 1200);
@@ -210,11 +224,15 @@ export class ReplaySaveValidator {
             currentGame,
             warnings,
             metadata: {
-                mode: rawData.isAIMode ? 'pve' : 'pvp',
+                mode: getMatchMode({ players: playersConfig }),
+                playersConfig,
                 playerSide: rawData.playerSide === 'blue' ? 'blue' : 'red',
                 difficulty: rawData.difficulty || 'medium',
                 redBaseId: rawData.redBaseId,
-                blueBaseId: rawData.blueBaseId
+                blueBaseId: rawData.blueBaseId,
+                areaCount: rawData.areaCount ?? rawData.mapSeeds.length,
+                generationSeed: rawData.generationSeed ?? null,
+                mapGeneratorVersion: rawData.mapGeneratorVersion ?? null
             }
         };
     }

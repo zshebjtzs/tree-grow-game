@@ -24,3 +24,20 @@ test('MatchTracker still rejects unsupported difficulty identifiers', () => {
         TypeError
     );
 });
+
+
+test('MatchTracker records AI-versus-AI match metadata', () => {
+    const tracker = new MatchTracker({
+        mode: 'ai-vs-ai',
+        difficulty: 'expert',
+        players: {
+            red: { control: 'ai', difficulty: 'hard' },
+            blue: { control: 'ai', difficulty: 'expert' }
+        }
+    });
+    const restored = MatchTracker.fromJSON(tracker.toJSON());
+    assert.ok(restored);
+    assert.equal(restored.mode, 'ai-vs-ai');
+    assert.equal(restored.playersConfig.red.difficulty, 'hard');
+    assert.equal(restored.playersConfig.blue.difficulty, 'expert');
+});
