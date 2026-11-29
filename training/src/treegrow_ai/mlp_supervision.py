@@ -101,9 +101,19 @@ def build_supervised_targets(
                 raise ValueError(f"{graph.sample_id}: policy probabilities must sum to one")
             policy_source = f"search-root-distribution:{teacher_policy.get('teacherId', 'unknown')}"
         elif kind == "chosen-action":
-            action = teacher_policy.get("action")
+            # Schema v1 represents every policy as an actions array, including
+            # one-hot chosen-action supervision. Do not accept a private
+            # singular-action shape that the JavaScript Collector rejects.
+            actions = teacher_policy.get("actions")
+            if not isinstance(actions, list) or len(actions) != 1:
+                raise ValueError(f"{graph.sample_id}: chosen-action must contain exactly one action")
+            item = actions[0]
+            action = item.get("action") if isinstance(item, dict) else None
+            probability = item.get("probability") if isinstance(item, dict) else None
             if not isinstance(action, dict):
                 raise ValueError(f"{graph.sample_id}: chosen-action must include action")
+            if isinstance(probability, bool) or not isinstance(probability, (int, float)) or float(probability) != 1.0:
+                raise ValueError(f"{graph.sample_id}: chosen-action probability must equal one")
             key = (action.get("parentNodeId"), action.get("targetAreaId"))
             if key not in legal:
                 raise ValueError(f"{graph.sample_id}: chosen action is not legal")
