@@ -31,6 +31,8 @@ Schema v1 的必需身份字段：
 
 schemaVersion、rulesVersion、mapGeneratorVersion 和 featureVersion 不可互相替代。不能从应用版本号推断规则版本，也不能把存档 schemaVersion 当作规则版本。
 
+当前 Position Suite 使用 `featureVersion: "raw-state-v1"`，表示样本保留规范化地图与 GameState 原始状态，尚未执行模型特征编码。它是 N1-B 的原始输入契约版本，不代表 GNN 张量编码器已经实现。N1-C/N2 实现 Feature Encoder 后，必须为实际 Area/Growth 节点特征、关系类型、归一化和缺失值语义分配新的 featureVersion。不得复用 raw-state-v1 标记已编码张量。
+
 ## 3. Schema v1 样本结构
 
 ~~~json
@@ -87,7 +89,7 @@ schemaVersion、rulesVersion、mapGeneratorVersion 和 featureVersion 不可互�
 
 map.areaCenters 对应当前运行时传给 AI Worker 的区域中心数组；map.adjacency 对应规则引擎使用的区域邻接关系。区域 ID 按当前游戏约定从 1 开始，数组索引与区域 ID 的映射必须在编码器中显式处理。
 
-第一版应存储完整的中心坐标和邻接表，不能只保存 seed。Seed 只有在生成器版本、参数和随机数实现均可复现时才足够；保存完整拓扑可避免未来生成器变化导致历史样本无法重建。
+第一版应存储完整的中心坐标和邻接表，不能只保存 seed。Seed 只有在生成器版本、参数和随机数实现均可复现时才足够；保存完整拓扑可避免未来生成器变化导致历史样本无法重建。若样本来自人工合成图且没有随机 seed，`map.seed` 可为 null，但必须保存完整地图拓扑、明确的 mapGeneratorVersion 和可追溯 sourceId。
 
 当前 AI Worker 输入不包含完整 Voronoi 多边形几何，因此 Schema v1 不要求多边形顶点、边界长度或面积等字段。未来若增加这些特征，必须提升 featureVersion，并明确来源和计算方法。
 
