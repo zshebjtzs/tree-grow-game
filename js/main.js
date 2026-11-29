@@ -1096,6 +1096,7 @@ function renderReplayMetadata(fileName, warnings) {
     }
     appendReplayMeta('地图区域', replayMetadata.areaCount + ' 个');
     appendReplayMeta('地图种子', replayMetadata.generationSeed == null ? '旧版存档未记录' : String(replayMetadata.generationSeed));
+    appendReplayMeta('地图生成器版本', replayMetadata.mapGeneratorVersion == null ? '旧版存档未记录' : String(replayMetadata.mapGeneratorVersion));
     appendReplayMeta('红方基地', '区域 ' + replayMetadata.redBaseId);
     appendReplayMeta('蓝方基地', '区域 ' + replayMetadata.blueBaseId);
     appendReplayMeta('历史记录', replaySession.historyIncomplete ? '不完整' : '完整');
