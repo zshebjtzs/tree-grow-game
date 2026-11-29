@@ -1088,6 +1088,8 @@ function renderReplayMetadata(fileName, warnings) {
             if (player.control === 'ai') appendReplayMeta(sideName + ' AI 难度', getDifficultyLabel(player.difficulty));
         }
     }
+    appendReplayMeta('地图区域', replayMetadata.areaCount + ' 个');
+    appendReplayMeta('地图种子', replayMetadata.generationSeed == null ? '旧版存档未记录' : String(replayMetadata.generationSeed));
     appendReplayMeta('红方基地', '区域 ' + replayMetadata.redBaseId);
     appendReplayMeta('蓝方基地', '区域 ' + replayMetadata.blueBaseId);
     appendReplayMeta('历史记录', replaySession.historyIncomplete ? '不完整' : '完整');
