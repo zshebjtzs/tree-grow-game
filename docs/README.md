@@ -6,11 +6,13 @@ This directory separates current implementation guidance from historical enginee
 
 - [Multi-mode Architecture](./architecture/MULTI-MODE-ARCHITECTURE.md): TreeGrow 2.0 target architecture, mode/ruleset boundaries, shared infrastructure, compatibility strategy, and staged migration roadmap.
 - [AI Architecture](./architecture/AI-ARCHITECTURE.md): current AI decision pipeline, adapter contract, search-engine boundary, and six difficulty budgets.
+- [Neural AI Roadmap](./architecture/NEURAL-AI-ROADMAP.md): neural-network research, heterogeneous graph representation, dataset contract, hybrid search, model lifecycle, and staged validation.
 - [Interactive Tutorial](./systems/INTERACTIVE-TUTORIAL.md): current tutorial flow, isolated runtime, and implementation constraints.
 
 ## Architecture tracking
 
 - [Issue #30 — Multi-mode architecture and integration](https://github.com/zshebjtzs/tree-grow-game/issues/30): implementation phases, decisions, and acceptance tracking.
+- [Issue #44 — Neural AI and hybrid search](https://github.com/zshebjtzs/tree-grow-game/issues/44): neural-network research, training data, evaluation, and hybrid-search implementation.
 - [Issue #25 — Classic, Campaign, and Quick modes](https://github.com/zshebjtzs/tree-grow-game/issues/25): product and gameplay design for each mode.
 
 ## Historical archive
