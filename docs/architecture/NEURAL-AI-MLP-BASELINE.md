@@ -26,7 +26,6 @@ Concatenate:
 
 The state vector has 35 dimensions and is passed through a two-layer MLP
 (default hidden dimension 64) to produce a 64-dimensional position embedding.
-Empty node types use zero mean/max vectors.
 
 The encoder does not read Area spatial edges, Growth parent/child edges, or
 occupancy edges. This is intentional: it is the baseline control condition.
@@ -63,9 +62,9 @@ labels. Targets are transformed into side-to-move perspective.
 - Confirmed outcome: accepted only when `gameComplete == true` and the result
   is a consistent win/loss/draw. Draw maps to 0; win/loss maps to +1/-1.
 - Teacher value: accepted only when its scale is explicitly
-  `normalized[-1,1]` or `[-1,1]`, its perspective is explicit, and its value is
-  finite and within the range. Other raw evaluator scales are rejected rather
-  than guessed or mixed.
+  `normalized[-1,1]` or `[-1,1]`, its perspective is explicit, and its value
+  is finite and within the range. Other raw evaluator scales are rejected
+  rather than guessed or mixed.
 - A sample cannot supply both outcome and teacherValue in this first baseline.
 
 ### Policy
@@ -73,9 +72,13 @@ labels. Targets are transformed into side-to-move perspective.
 - `search-root-distribution`: action probabilities are aligned by
   (parentNodeId, targetAreaId) to the N2-C legal-action order. Non-legal actions,
   negative probabilities and non-normalized distributions are rejected.
-- `chosen-action`: an explicit selected action becomes a one-hot target. It is
+- `chosen-action`: Schema v1 encodes this as an `actions` array containing
+  exactly one action with probability 1.0. It becomes a one-hot target and is
   never mislabeled as a root visit distribution.
 - Policy perspective must equal the sample sideToMove.
+
+The Python adapter consumes the same Schema v1 representation enforced by the
+JavaScript Collector; it does not accept a private singular-action variant.
 
 ### Loss
 
@@ -129,11 +132,10 @@ separate train/validation/test experiment is completed.
 - MLP ignores graph edges by design; N2-E will use the same feature contract
   and dataset splits for a controlled architecture comparison.
 
-
 ## 7. CI acceptance
 
 - Dedicated workflow: [Neural AI Python #46282666358](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46282666358) — success.
-- Python unit tests: 31 passed.
+- Python unit tests: 31 passed before the Schema v1 chosen-action contract correction.
 - Existing JavaScript Position Suite was regenerated, verified by the Python Schema v1 loader, and encoded with N2-C before model inference.
 - Forward pass: Train 20/20 positions, Validation 3/3, Test 2/2.
 - Policy logits align with the authoritative legal-action list: Train 193, Validation 10, Test 9.
