@@ -331,3 +331,18 @@
 
 /* Replay audio controls share the global AudioController settings. */
 .replay-audio-controls{padding:0 4px}
+
+
+/* Community integration: independent red/blue player setup */
+.side-setup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:26px 0 18px}
+.side-setup-card{min-width:0;padding:17px;border:1px solid rgba(174,199,204,.17);border-radius:11px;background:rgba(255,255,255,.025)}
+.side-setup-heading{display:flex;align-items:center;gap:10px;margin-bottom:15px}
+.side-setup-heading h2{margin:0;color:#e8f0ef;font-size:17px;letter-spacing:.04em}
+.side-setup-kicker{margin:0 0 3px;color:#8199a4;font-size:8px;font-weight:750;letter-spacing:.2em}
+.side-setup-marker{width:9px;height:28px;border-radius:5px;background:#e17b70;box-shadow:0 0 15px rgba(225,123,112,.18)}
+.blue-side-setup .side-setup-marker{background:#7199e8;box-shadow:0 0 15px rgba(113,153,232,.18)}
+.side-setup-card .setup-field{margin:12px 0 0;gap:8px}
+.side-setup-card .setup-field select{height:43px}
+.side-setup-card .ai-difficulty-field{padding-top:11px;border-top:1px solid rgba(174,199,204,.1)}
+.setup-card .setup-description{margin-bottom:22px}
+@media(max-width:520px){.side-setup-grid{grid-template-columns:1fr;gap:10px}.side-setup-card{padding:15px}.setup-card{padding:24px}}
