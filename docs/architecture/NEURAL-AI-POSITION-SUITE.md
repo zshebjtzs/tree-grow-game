@@ -22,7 +22,7 @@ Position Suite 是一组版本化、可恢复、可审计的固定局面，用�
 | `benchmark-sparse-v1` | sparse | 稀疏基础结构 | 搜索性能基准、规则回归 | 已登记分类和合成来源；尚缺完整 Schema 元数据、splitGroupId 和战术事实标签 |
 | `benchmark-quiet-v1` | quiet | 双方相对安静的分支扩张 | 搜索性能基准、规则回归 | 已验证当前快照可按规则重放；尚缺完整 Schema 元数据、splitGroupId 和战术事实标签 |
 | `benchmark-branching-v1` | branching | 多分支结构与行动选择 | 搜索性能基准、规则回归 | 已验证当前快照可按规则重放；尚缺复杂拓扑、完整 Schema 元数据和战术事实标签 |
-| `benchmark-combat-v1` | combat | 双方结构接近的战斗局面 | 搜索性能基准、规则回归 | 已验证当前快照可按规则重放；尚未标注战斗结果、根节点风险和级联事实 |
+| `benchmark-combat-v1` | combat | 双方结构接近的战斗局面 | 搜索性能基准、规则回归、根节点级联正例 | 已验证蓝方存在攻击区域 15 的合法行动，模拟后红方根树被完整摧毁；仍缺反例与更丰富战术类别 |
 
 上述 ID 已成为当前测试资产的稳定标识。四个局面均为合成图拓扑，不是生产 Voronoi 地图生成器导出的地图，也不代表 fixture 已完成 Schema v1 校验。每条 fixture 当前提供地图邻接、区域中心、GameState 快照、分类和来源；Schema v1 还要求完整版本元数据、合法行动记录和 splitGroupId。
 
@@ -83,14 +83,14 @@ Position Suite 是一组版本化、可恢复、可审计的固定局面，用�
 
 - 将四个 benchmark 局面提取到 `scripts/ai-position-fixtures.js`，benchmark 与回归测试共用同一数据源。
 - 为四个局面登记稳定 ID、覆盖分类和 `synthetic-benchmark` 来源标识。
-- 新增 `tests/ai-position-suite.test.js`：验证地图邻接对称性、区域中心、GameState 快照往返、按正式生长规则逐节点重放、合法行动集合确定性和合法性。
+- 新增 `tests/ai-position-suite.test.js`：验证地图邻接对称性、区域中心、GameState 快照往返、按正式生长规则逐节点重放、合法行动集合确定性和合法性；并验证 combat 局面存在合法攻击，可通过正式模拟摧毁防守方根树。
 - 修正 sparse fixture：原蓝方分支从区域 27 指向区域 37，但两区域在该合成拓扑中并不相邻；现改为区域 40，并同步坐标。该修正避免将非法状态继续作为基准输入。
 
 ## 8. 当前阻塞与下一步
 
 - 当前四个局面仍是合成图拓扑，不能代表生产 Voronoi 地图分布；需要补充真实生成地图来源的 fixture。
 - 需要核实规则版本和地图生成器版本的真实来源；不得根据 package 版本或存档版本推断。
-- 当前局面只有四条，尚未覆盖 Root Threat、Cascade、Defense、Endgame 和复杂拓扑的成对正反例。
+- 当前局面只有四条；combat 已覆盖 Cascade / Root Threat 的一个正例，但尚无对应反例，也未覆盖 Defense、Endgame 和复杂拓扑。
 - 还没有 Schema v1 完整记录、splitGroupId 和经过验证的战术事实标签。
 - 下一步扩充战术局面前，先确认 CI 对新增测试的实际执行结果，再补充真实地图来源与规则边界用例。
 
