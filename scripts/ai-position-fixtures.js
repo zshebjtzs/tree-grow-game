@@ -118,11 +118,11 @@ function createConnectedFixture(kind) {
         const blueBranch = game.addNode(blueRoot.id, 260, 0, 27, 'blue');
         game.addNode(blueBranch.id, 270, 0, 28, 'blue');
         game.addNode(blueBranch.id, 390, 0, 40, 'blue');
-    } else if (kind === 'combat') {
+    } else if (kind === 'combat' || kind === 'combat-safe') {
         game.currentTurn = 'red';
         const redRoot = game.addNode(null, 0, 0, 1, 'red');
         const redBranch = game.addNode(redRoot.id, 130, 0, 14, 'red');
-        game.addNode(redBranch.id, 140, 0, 15, 'red');
+        game.addNode(redBranch.id, 140, 0, kind === 'combat' ? 15 : 13, 'red');
 
         game.currentTurn = 'blue';
         const blueRoot = game.addNode(null, 250, 0, 26, 'blue');
@@ -137,7 +137,9 @@ function createConnectedFixture(kind) {
         name: kind,
         categories: kind === 'branching'
             ? ['branching', 'multi-route-expansion']
-            : ['combat-proximity', 'tactical-contact'],
+            : kind === 'combat'
+                ? ['combat-proximity', 'root-cascade-positive']
+                : ['combat-proximity', 'root-cascade-negative'],
         expectedFacts: kind === 'combat'
             ? {
                 legalAttackExists: true,
@@ -145,7 +147,14 @@ function createConnectedFixture(kind) {
                 attackTargetAreaId: 15,
                 removesDefendingRoot: true
             }
-            : {},
+            : kind === 'combat-safe'
+                ? {
+                    legalAttackExists: true,
+                    attackerSide: 'blue',
+                    attackTargetAreaId: 14,
+                    removesDefendingRoot: false
+                }
+                : {},
         rulesetId: RULESET_ID,
         rulesVersion: RULES_VERSION,
         mapGeneratorVersion: 'synthetic-graph-v1',
@@ -156,8 +165,7 @@ function createConnectedFixture(kind) {
     };
 }
 
-function createGeneratedOpeningFixture() {
-    const mapSeed = 20261129;
+function createGeneratedOpeningFixture(mapSeed) {
     const mapWidth = 1800;
     const mapHeight = 1200;
     const manager = new MapManager(mapWidth, mapHeight);
@@ -209,7 +217,7 @@ function createGeneratedOpeningFixture() {
     );
 
     return {
-        id: 'generated-voronoi-opening-seed-20261129-v1',
+        id: `generated-voronoi-opening-seed-${mapSeed}-v1`,
         name: 'generated-opening',
         categories: ['opening', 'production-voronoi-map'],
         rulesetId: RULESET_ID,
@@ -217,7 +225,7 @@ function createGeneratedOpeningFixture() {
         mapGeneratorVersion: String(MAP_GENERATOR_VERSION),
         source: {
             kind: 'synthetic',
-            sourceId: 'position-suite/generated-voronoi-seed-20261129',
+            sourceId: `position-suite/generated-voronoi-seed-${mapSeed}`,
             mapSource: 'map-manager-seeded'
         },
         mapSeed,
@@ -254,9 +262,12 @@ export function createBenchmarkPositionFixtures() {
  * Return the complete current neural-AI regression suite, including production
  * map samples that are intentionally excluded from the search microbenchmark.
  */
+const GENERATED_MAP_SEEDS = [20261129, 20261130, 20261131, 20261132];
+
 export function createNeuralAIPositionFixtures() {
     return [
         ...createBenchmarkPositionFixtures(),
-        createGeneratedOpeningFixture()
+        createConnectedFixture('combat-safe'),
+        ...GENERATED_MAP_SEEDS.map(createGeneratedOpeningFixture)
     ];
 }
