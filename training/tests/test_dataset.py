@@ -112,6 +112,12 @@ class DatasetLoaderTests(unittest.TestCase):
             with self.assertRaisesRegex(DatasetFormatError, "split wrapper name mismatch"):
                 load_dataset_export(root)
 
+    def test_rejects_boolean_schema_version(self):
+        sample = make_sample(1)
+        sample["schemaVersion"] = True
+        with self.assertRaisesRegex(DatasetFormatError, "unsupported schemaVersion"):
+            SchemaV1Dataset([sample], split_name="train")
+
     def test_rejects_unknown_feature_version(self):
         sample = make_sample(1)
         sample["featureVersion"] = "future-feature-v2"

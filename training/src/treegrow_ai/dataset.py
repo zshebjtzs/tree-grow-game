@@ -148,19 +148,25 @@ def validate_schema_v1_sample(sample: Any, *, index: int | None = None) -> None:
     location = f"sample[{index}]" if index is not None else "sample"
     _require(_is_object(sample), f"{location} must be a JSON object")
 
-    _require(sample.get("schemaVersion") == SCHEMA_VERSION, f"{location}: unsupported schemaVersion")
+    _require(type(sample.get("schemaVersion")) is int and sample["schemaVersion"] == SCHEMA_VERSION,
+             f"{location}: unsupported schemaVersion")
     for field in ("sampleId", "gameId", "rulesetId", "mapGeneratorVersion", "featureVersion", "splitGroupId"):
         _require(isinstance(sample.get(field), str) and sample[field].strip(), f"{location}: {field} must be a non-empty string")
 
     _require(_is_int(sample.get("positionIndex")), f"{location}: positionIndex must be a non-negative integer")
     _require(sample.get("rulesetId") == "classic", f"{location}: unsupported rulesetId")
-    _require(sample.get("rulesVersion") in (1, "classic-v1"), f"{location}: unsupported rulesVersion")
-    _require(sample.get("featureVersion") in SUPPORTED_FEATURE_VERSIONS,
-             f"{location}: unsupported featureVersion {sample.get('featureVersion')!r}")
+    rules_version = sample.get("rulesVersion")
+    _require((type(rules_version) is int and rules_version == 1) or rules_version == "classic-v1",
+             f"{location}: unsupported rulesVersion")
+    feature_version = sample.get("featureVersion")
+    _require(isinstance(feature_version, str) and feature_version in SUPPORTED_FEATURE_VERSIONS,
+             f"{location}: unsupported featureVersion {feature_version!r}")
 
     source = sample.get("source")
     _require(_is_object(source), f"{location}: source must be an object")
-    _require(source.get("kind") in SOURCE_KINDS, f"{location}: unsupported source.kind")
+    source_kind = source.get("kind")
+    _require(isinstance(source_kind, str) and source_kind in SOURCE_KINDS,
+             f"{location}: unsupported source.kind")
     _require(isinstance(source.get("sourceId"), str) and source["sourceId"].strip(),
              f"{location}: source.sourceId must be a non-empty string")
 
@@ -288,8 +294,10 @@ def _derive_group_count(samples: Sequence[dict[str, Any]]) -> int:
 
 def _verify_export(splits: Mapping[str, Sequence[dict[str, Any]]], manifest: Any) -> None:
     _require(_is_object(manifest), "manifest must be an object")
-    _require(manifest.get("manifestVersion") == MANIFEST_VERSION, "unsupported manifestVersion")
-    _require(manifest.get("schemaVersion") == SCHEMA_VERSION, "manifest schemaVersion mismatch")
+    _require(type(manifest.get("manifestVersion")) is int and manifest["manifestVersion"] == MANIFEST_VERSION,
+             "unsupported manifestVersion")
+    _require(type(manifest.get("schemaVersion")) is int and manifest["schemaVersion"] == SCHEMA_VERSION,
+             "manifest schemaVersion mismatch")
     _require(manifest.get("hashAlgorithm") == "sha256", "unsupported manifest hashAlgorithm")
     _require(_is_object(manifest.get("splits")), "manifest.splits must be an object")
 
@@ -301,10 +309,14 @@ def _verify_export(splits: Mapping[str, Sequence[dict[str, Any]]], manifest: Any
         samples = splits[split_name]
         expected = manifest["splits"].get(split_name)
         _require(_is_object(expected), f"manifest missing {split_name} metadata")
-        _require(expected.get("sampleCount") == len(samples), f"{split_name}: sampleCount mismatch")
-        _require(expected.get("sha256") == canonical_sha256(samples), f"{split_name}: SHA-256 mismatch")
+        _require(_is_int(expected.get("sampleCount")) and expected["sampleCount"] == len(samples),
+                 f"{split_name}: sampleCount mismatch")
+        expected_hash = expected.get("sha256")
+        _require(isinstance(expected_hash, str) and expected_hash == canonical_sha256(samples),
+                 f"{split_name}: SHA-256 mismatch")
         group_count = len({sample["splitGroupId"] for sample in samples})
-        _require(expected.get("splitGroupCount") == group_count, f"{split_name}: splitGroupCount mismatch")
+        _require(_is_int(expected.get("splitGroupCount")) and expected["splitGroupCount"] == group_count,
+                 f"{split_name}: splitGroupCount mismatch")
 
         for sample in samples:
             sample_id = sample["sampleId"]
@@ -321,8 +333,10 @@ def _verify_export(splits: Mapping[str, Sequence[dict[str, Any]]], manifest: Any
                 locations[key] = split_name
         all_samples.extend(samples)
 
-    _require(manifest.get("totalSamples") == len(all_samples), "manifest totalSamples mismatch")
-    _require(manifest.get("totalGroups") == _derive_group_count(all_samples), "manifest totalGroups mismatch")
+    _require(_is_int(manifest.get("totalSamples")) and manifest["totalSamples"] == len(all_samples),
+             "manifest totalSamples mismatch")
+    _require(_is_int(manifest.get("totalGroups")) and manifest["totalGroups"] == _derive_group_count(all_samples),
+             "manifest totalGroups mismatch")
     ordered_samples = sorted(all_samples, key=lambda sample: sample["sampleId"])
     _require(manifest.get("sampleSetSha256") == canonical_sha256(ordered_samples),
              "manifest sampleSetSha256 mismatch")
@@ -339,7 +353,7 @@ def load_dataset_export(directory: str | Path) -> dict[str, SchemaV1Dataset]:
         path = root / f"{split_name}.json"
         payload = _load_json(path)
         _require(_is_object(payload), f"{path}: split file must contain a JSON object")
-        _require(payload.get("schemaVersion") == SCHEMA_VERSION,
+        _require(type(payload.get("schemaVersion")) is int and payload["schemaVersion"] == SCHEMA_VERSION,
                  f"{path}: split wrapper schemaVersion mismatch")
         _require(payload.get("split") == split_name,
                  f"{path}: split wrapper name mismatch; expected {split_name}")
