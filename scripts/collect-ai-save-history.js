@@ -8,7 +8,6 @@ import { MapManager, MAP_GENERATOR_VERSION } from '../js/core/MapManager.js';
 import { GameState } from '../js/game/GameState.js';
 import { MatchTracker } from '../js/game/MatchTracker.js';
 import { AIController } from '../js/ai/AIController.js';
-import { TreeGrowAIAdapter } from '../js/ai/TreeGrowAIAdapter.js';
 import { DIFFICULTY_LEVELS } from '../js/ai/DifficultyProfiles.js';
 import { RULESET_ID, RULES_VERSION } from '../js/game/RuleEngine.js';
 import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
@@ -116,12 +115,12 @@ export function buildSaveHistorySamples(rawData, validated, { difficulty = 'hard
     const splitGroupId = mapSeed === null
         ? `map-topology-${mapFingerprint}`
         : `map-v${mapGeneratorVersion}-seed-${mapSeed}`;
-    const areaCenters = mapAreas.map(area => [area.center.x, area.center.y]);
+    const areaCenters = mapAreas.map(area => [...area.center]);
     const adjacency = Object.fromEntries(Object.entries(mapManager.adjacency)
         .map(([id, neighbors]) => [id, [...neighbors]]));
     const bases = { red: rawData.redBaseId, blue: rawData.blueBaseId };
-    const adapter = new TreeGrowAIAdapter({ adjacency, areaCenters });
-    const teacher = new AIController(difficulty, adjacency, areaCenters, adapter);
+    const teacher = new AIController(difficulty, adjacency, areaCenters);
+    const adapter = teacher.adapter;
     const teacherId = `treegrow-search-${difficulty}-classic-v${RULES_VERSION}`;
     const outcome = confirmedOutcome(validated);
     const samples = [];
@@ -178,7 +177,7 @@ export function buildSaveHistorySamples(rawData, validated, { difficulty = 'hard
         };
 
         if (legalActions.length > 0) {
-            const selected = teacher.getBestMove(state.toJSON(), record.side);
+            const selected = teacher.getBestMove({ ...state.toJSON(), ...bases }, record.side);
             const selectedKey = selected
                 ? `${selected.parentNodeId}:${selected.targetAreaId}`
                 : null;
