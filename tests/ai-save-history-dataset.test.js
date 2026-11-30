@@ -87,6 +87,12 @@ test('collects teacher-labeled samples from validated historical positions witho
     assert.equal(sample.labels.teacherPolicy?.actions.length, 1);
     assert.equal(sample.labels.teacherPolicy?.actions[0].probability, 1);
     assert.equal(sample.labels.teacherValue, null);
+    assert.equal(typeof sample.labels.teacherPolicy.searchConfig.tacticalSignals, 'object');
+    assert.equal(
+        Object.values(sample.labels.teacherPolicy.searchConfig.tacticalSignals)
+            .every(value => value === null || typeof value === 'boolean'),
+        true
+    );
     assert.equal(sample.labels.outcome, null);
     assert.equal(sample.legalActions.some(action =>
         action.parentNodeId === sample.labels.teacherPolicy.actions[0].action.parentNodeId &&
