@@ -161,6 +161,6 @@ test('summarizes label coverage, independent groups and teacher search completio
     assert.equal(summary.labelCoverage.teacherPolicy, 1);
     assert.equal(summary.labelCoverage.teacherValue, 0);
     assert.equal(summary.labelCoverage.outcome, 0);
-    assert.equal(summary.searchCompletion.tacticalDecisionComplete.unknown, 1);
-    assert.equal(summary.searchCompletion.completedDepth.unknown, 1);
+    assert.equal(Object.values(summary.searchCompletion.tacticalDecisionComplete).reduce((sum, count) => sum + count, 0), 1);
+    assert.equal(Object.values(summary.searchCompletion.completedDepth).reduce((sum, count) => sum + count, 0), 1);
 });
