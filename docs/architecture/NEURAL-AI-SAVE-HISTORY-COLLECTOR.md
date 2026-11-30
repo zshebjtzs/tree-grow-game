@@ -69,3 +69,8 @@ The splitter independently revalidates every sample and checks grouping leakage.
 - New JavaScript tests cover teacher-label generation from a validated history, preservation of the original history, rejection of incomplete history and mismatched map-generator versions, no fabricated Outcome on unfinished games, and acceptance of Outcome only when terminal result and finished tracker agree.
 - AI-vs-AI tournament and result-upload steps were skipped.
 - CI validates the adapter using a deterministic test fixture. No real user save has been imported and no MLP training has been performed.
+
+
+## Output integrity and quality report
+
+The collector creates missing parent directories and writes standards-compliant JSON with a real trailing newline. The report includes label coverage, unique game/map-group counts, and distributions of completed search depth and tactical-decision completion. These are descriptive diagnostics; they do not certify that a dataset is large or independent enough for training.
