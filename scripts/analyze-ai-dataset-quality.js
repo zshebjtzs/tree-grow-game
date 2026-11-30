@@ -1,0 +1,441 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export const DATASET_QUALITY_REPORT_VERSION = 'neural-ai-data-quality-v1';
+
+const SPLIT_NAMES = ['train', 'validation', 'test'];
+
+function isRecord(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function canonicalize(value) {
+    if (Array.isArray(value)) return value.map(canonicalize);
+    if (!isRecord(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+}
+
+function hash(value) {
+    return createHash('sha256').update(JSON.stringify(canonicalize(value)), 'utf8').digest('hex');
+}
+
+function countBy(values) {
+    const result = {};
+    for (const value of values) {
+        const key = value === null || value === undefined || value === '' ? 'unknown' : String(value);
+        result[key] = (result[key] || 0) + 1;
+    }
+    return Object.fromEntries(Object.entries(result).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+function numericSummary(values) {
+    const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+    if (!sorted.length) return { count: 0, min: null, median: null, p95: null, max: null };
+    const at = fraction => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
+    const median = sorted.length % 2
+        ? sorted[Math.floor(sorted.length / 2)]
+        : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+    return {
+        count: sorted.length,
+        min: sorted[0],
+        median,
+        p95: at(0.95),
+        max: sorted.at(-1)
+    };
+}
+
+function createDisjointSet(size) {
+    const parent = Array.from({ length: size }, (_, index) => index);
+    const rank = Array(size).fill(0);
+    function find(value) {
+        if (parent[value] !== value) parent[value] = find(parent[value]);
+        return parent[value];
+    }
+    function union(a, b) {
+        let aRoot = find(a);
+        let bRoot = find(b);
+        if (aRoot === bRoot) return;
+        if (rank[aRoot] < rank[bRoot]) [aRoot, bRoot] = [bRoot, aRoot];
+        parent[bRoot] = aRoot;
+        if (rank[aRoot] === rank[bRoot]) rank[aRoot]++;
+    }
+    return { find, union };
+}
+
+function deriveIndependentGroups(samples) {
+    const sets = createDisjointSet(samples.length);
+    const firstByKey = new Map();
+    samples.forEach((sample, index) => {
+        const keys = [];
+        if (sample.gameId) keys.push('game:' + sample.gameId);
+        if (sample.splitGroupId) keys.push('split-group:' + sample.splitGroupId);
+        if (sample.map?.seed !== null && sample.map?.seed !== undefined) {
+            keys.push('map:' + sample.mapGeneratorVersion + ':' + sample.map.seed);
+        }
+        for (const key of keys) {
+            if (firstByKey.has(key)) sets.union(index, firstByKey.get(key));
+            else firstByKey.set(key, index);
+        }
+    });
+    const groups = new Map();
+    samples.forEach((sample, index) => {
+        const root = sets.find(index);
+        if (!groups.has(root)) groups.set(root, []);
+        groups.get(root).push(sample);
+    });
+    return [...groups.values()];
+}
+
+function getLiveNodes(sample) {
+    const nodes = sample.position?.gameState?.nodes;
+    return Array.isArray(nodes) ? nodes.filter(node => node && node.isDestroyed !== true) : [];
+}
+
+function getNodeDepths(nodes) {
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    const depths = new Map();
+    function depthOf(node, visiting = new Set()) {
+        if (depths.has(node.id)) return depths.get(node.id);
+        if (visiting.has(node.id)) return null;
+        visiting.add(node.id);
+        const parent = node.parentId === null || node.parentId === undefined ? null : byId.get(node.parentId);
+        const parentDepth = parent ? depthOf(parent, visiting) : 0;
+        visiting.delete(node.id);
+        const depth = parentDepth === null ? null : parentDepth + (parent ? 1 : 0);
+        depths.set(node.id, depth);
+        return depth;
+    }
+    for (const node of nodes) depthOf(node);
+    return depths;
+}
+
+function positionMetrics(sample) {
+    const nodes = getLiveNodes(sample);
+    const roots = nodes.filter(node => node.isRoot === true);
+    const children = nodes.map(node => Array.isArray(node.childrenIds) ? node.childrenIds.length : 0);
+    const depths = getNodeDepths(nodes);
+    const validDepths = [...depths.values()].filter(Number.isFinite);
+    return {
+        liveNodeCount: nodes.length,
+        occupiedAreaCount: new Set(nodes.map(node => node.areaId).filter(value => value !== null && value !== undefined)).size,
+        rootCount: roots.length,
+        redRootCount: roots.filter(node => node.owner === 'red').length,
+        blueRootCount: roots.filter(node => node.owner === 'blue').length,
+        frozenNodeCount: nodes.filter(node => node.isFrozen === true).length,
+        branchingNodeCount: children.filter(count => count > 1).length,
+        maxChildren: children.length ? Math.max(...children) : 0,
+        maxTreeDepth: validDepths.length ? Math.max(...validDepths) : null,
+        legalActionCount: Array.isArray(sample.legalActions) ? sample.legalActions.length : 0
+    };
+}
+
+function actionKey(action) {
+    return action && Number.isInteger(action.parentNodeId) && Number.isInteger(action.targetAreaId)
+        ? action.parentNodeId + ':' + action.targetAreaId
+        : null;
+}
+
+function inspectLabels(samples) {
+    const errors = [];
+    const policyKinds = [];
+    const teacherIds = [];
+    const tacticalNames = [];
+    const search = {
+        completedDepth: [],
+        nodes: [],
+        elapsedMs: [],
+        configuredTargetMs: [],
+        tacticalDecisionComplete: [],
+        preparationComplete: []
+    };
+    const outcomes = [];
+    let policyCount = 0;
+    let teacherValueCount = 0;
+    let outcomeCount = 0;
+    let tacticalSampleCount = 0;
+    let policyActionCount = 0;
+    let legalPolicyActionCount = 0;
+
+    for (const sample of samples) {
+        const labels = isRecord(sample.labels) ? sample.labels : {};
+        const policy = labels.teacherPolicy;
+        if (policy) {
+            policyCount++;
+            policyKinds.push(policy.kind);
+            teacherIds.push(policy.teacherId);
+            const legal = new Set((Array.isArray(sample.legalActions) ? sample.legalActions : []).map(actionKey).filter(Boolean));
+            const actions = Array.isArray(policy.actions) ? policy.actions : [];
+            const probabilitySum = actions.reduce((sum, item) => sum + (Number.isFinite(item?.probability) ? item.probability : 0), 0);
+            policyActionCount += actions.length;
+            for (const item of actions) {
+                const key = actionKey(item?.action);
+                if (key && legal.has(key)) legalPolicyActionCount++;
+                else errors.push({ code: 'POLICY_ACTION_NOT_LEGAL', sampleId: sample.sampleId, action: item?.action ?? null });
+                if (!Number.isFinite(item?.probability) || item.probability < 0) {
+                    errors.push({ code: 'POLICY_PROBABILITY_INVALID', sampleId: sample.sampleId });
+                }
+            }
+            if (actions.length && Math.abs(probabilitySum - 1) > 1e-6) {
+                errors.push({ code: 'POLICY_PROBABILITY_SUM_INVALID', sampleId: sample.sampleId, probabilitySum });
+            }
+            if (policy.perspective !== sample.position?.sideToMove) {
+                errors.push({ code: 'POLICY_PERSPECTIVE_MISMATCH', sampleId: sample.sampleId });
+            }
+            const config = isRecord(policy.searchConfig) ? policy.searchConfig : {};
+            for (const key of Object.keys(search)) {
+                const value = config[key];
+                if (key === 'completedDepth' || key === 'nodes' || key === 'elapsedMs' || key === 'configuredTargetMs') {
+                    if (Number.isFinite(value)) search[key].push(value);
+                } else if (typeof value === 'boolean') {
+                    search[key].push(value);
+                }
+            }
+        }
+        if (labels.teacherValue !== null && labels.teacherValue !== undefined) teacherValueCount++;
+        const outcome = labels.outcome;
+        if (outcome) {
+            outcomeCount++;
+            outcomes.push(outcome.result ?? 'unknown');
+            if (outcome.gameComplete !== true) {
+                errors.push({ code: 'OUTCOME_NOT_COMPLETE', sampleId: sample.sampleId });
+            } else if (outcome.result === 'draw') {
+                if (outcome.winner !== null || outcome.value !== 0) {
+                    errors.push({ code: 'OUTCOME_DRAW_INCONSISTENT', sampleId: sample.sampleId });
+                }
+            } else if (outcome.result === 'win') {
+                const expected = outcome.winner === outcome.perspective ? 1 : -1;
+                if (!['red', 'blue'].includes(outcome.winner) ||
+                    !['red', 'blue'].includes(outcome.perspective) ||
+                    outcome.value !== expected) {
+                    errors.push({ code: 'OUTCOME_WIN_INCONSISTENT', sampleId: sample.sampleId });
+                }
+            } else {
+                errors.push({ code: 'OUTCOME_RESULT_UNKNOWN', sampleId: sample.sampleId });
+            }
+        }
+        if (Array.isArray(labels.tactical) && labels.tactical.length) {
+            tacticalSampleCount++;
+            for (const label of labels.tactical) tacticalNames.push(label?.name ?? 'unknown');
+        }
+    }
+
+    return {
+        errors,
+        coverage: {
+            teacherPolicy: policyCount,
+            teacherValue: teacherValueCount,
+            outcome: outcomeCount,
+            tactical: tacticalSampleCount
+        },
+        policy: {
+            kinds: countBy(policyKinds),
+            teachers: countBy(teacherIds),
+            actionCount: policyActionCount,
+            legalActionCount: legalPolicyActionCount,
+            legalActionRate: policyActionCount ? legalPolicyActionCount / policyActionCount : null
+        },
+        outcomeDistribution: countBy(outcomes),
+        tacticalLabelDistribution: countBy(tacticalNames),
+        teacherSearch: {
+            completedDepth: countBy(search.completedDepth),
+            tacticalDecisionComplete: countBy(search.tacticalDecisionComplete),
+            preparationComplete: countBy(search.preparationComplete),
+            nodes: numericSummary(search.nodes),
+            elapsedMs: numericSummary(search.elapsedMs),
+            configuredTargetMs: numericSummary(search.configuredTargetMs)
+        }
+    };
+}
+
+export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
+    if (!Array.isArray(samples)) throw new TypeError('samples must be an array');
+    const errors = [];
+    const warnings = [];
+    const ids = new Set();
+    const stateFingerprints = new Set();
+    const duplicateStateIds = [];
+    const metrics = samples.map(sample => {
+        if (!isRecord(sample)) {
+            errors.push({ code: 'SAMPLE_NOT_OBJECT' });
+            return null;
+        }
+        if (typeof sample.sampleId !== 'string' || !sample.sampleId) {
+            errors.push({ code: 'SAMPLE_ID_MISSING' });
+        } else if (ids.has(sample.sampleId)) {
+            errors.push({ code: 'DUPLICATE_SAMPLE_ID', sampleId: sample.sampleId });
+        } else ids.add(sample.sampleId);
+
+        const fingerprint = hash({
+            map: sample.map,
+            position: sample.position,
+            legalActions: sample.legalActions
+        });
+        if (stateFingerprints.has(fingerprint)) duplicateStateIds.push(sample.sampleId ?? null);
+        else stateFingerprints.add(fingerprint);
+        return positionMetrics(sample);
+    }).filter(Boolean);
+
+    const groups = deriveIndependentGroups(samples.filter(isRecord));
+    const gameCounts = countBy(samples.filter(isRecord).map(sample => sample.gameId));
+    const mapCounts = countBy(samples.filter(isRecord).map(sample =>
+        sample.map?.seed === null || sample.map?.seed === undefined
+            ? null
+            : sample.mapGeneratorVersion + ':' + sample.map.seed
+    ));
+    const labelReport = inspectLabels(samples.filter(isRecord));
+    errors.push(...labelReport.errors);
+
+    const distributions = {};
+    for (const key of [
+        'liveNodeCount', 'occupiedAreaCount', 'rootCount', 'redRootCount',
+        'blueRootCount', 'frozenNodeCount', 'branchingNodeCount',
+        'maxChildren', 'maxTreeDepth', 'legalActionCount'
+    ]) {
+        distributions[key] = numericSummary(metrics.map(metric => metric[key]));
+    }
+
+    const topGameShare = samples.length
+        ? Math.max(0, ...Object.values(gameCounts)) / samples.length
+        : 0;
+    const topMapShare = samples.length
+        ? Math.max(0, ...Object.values(mapCounts)) / samples.length
+        : 0;
+    const largestGroupShare = samples.length
+        ? Math.max(0, ...groups.map(group => group.length)) / samples.length
+        : 0;
+
+    if (groups.length < 3) warnings.push({
+        code: 'INSUFFICIENT_INDEPENDENT_GROUPS',
+        message: 'At least three independent groups are required by the current dataset splitter.',
+        observed: groups.length,
+        required: 3
+    });
+    if (topGameShare > 0.5) warnings.push({
+        code: 'GAME_CONCENTRATION',
+        message: 'More than half of all samples come from one game.',
+        share: topGameShare
+    });
+    if (topMapShare > 0.5) warnings.push({
+        code: 'MAP_CONCENTRATION',
+        message: 'More than half of all samples come from one map seed.',
+        share: topMapShare
+    });
+    if (largestGroupShare > 0.5) warnings.push({
+        code: 'GROUP_CONCENTRATION',
+        message: 'More than half of all samples belong to one indivisible split group.',
+        share: largestGroupShare
+    });
+    if (labelReport.coverage.tactical === 0) warnings.push({
+        code: 'NO_VERIFIED_TACTICAL_LABELS',
+        message: 'No explicit tactical labels are present; search-completion telemetry is not a substitute for tactical ground truth.'
+    });
+    if (duplicateStateIds.length) warnings.push({
+        code: 'DUPLICATE_POSITION_STATES',
+        message: 'Exact repeated map/state/legal-action snapshots were found.',
+        count: duplicateStateIds.length,
+        sampleIds: duplicateStateIds.slice(0, 20)
+    });
+    if (samples.length && labelReport.coverage.teacherPolicy === 0) warnings.push({
+        code: 'NO_POLICY_SUPERVISION',
+        message: 'No teacher Policy labels are available.'
+    });
+    if (samples.length && labelReport.coverage.teacherValue + labelReport.coverage.outcome === 0) warnings.push({
+        code: 'NO_VALUE_SUPERVISION',
+        message: 'Neither teacher Value nor confirmed Outcome labels are available.'
+    });
+
+    const readiness = {
+        valid: errors.length === 0,
+        independentGroupCount: groups.length,
+        canSplit: errors.length === 0 && groups.length >= SPLIT_NAMES.length,
+        canTrain: errors.length === 0 &&
+            groups.length >= SPLIT_NAMES.length &&
+            labelReport.coverage.teacherPolicy > 0 &&
+            labelReport.coverage.teacherValue + labelReport.coverage.outcome > 0,
+        notes: [
+            'Readiness is a structural gate, not a claim that the teacher is strong or that the dataset is representative.',
+            'No minimum sample count, tactical coverage target, or model-quality threshold is inferred by this analyzer.'
+        ]
+    };
+
+    return {
+        reportVersion: DATASET_QUALITY_REPORT_VERSION,
+        batchId,
+        generatedAt: new Date().toISOString(),
+        summary: {
+            sampleCount: samples.length,
+            uniqueSampleIdCount: ids.size,
+            uniqueGameCount: Object.keys(gameCounts).filter(key => key !== 'unknown').length,
+            uniqueMapCount: Object.keys(mapCounts).filter(key => key !== 'unknown').length,
+            independentGroupCount: groups.length,
+            duplicatePositionStateCount: duplicateStateIds.length,
+            largestGameShare: topGameShare,
+            largestMapShare: topMapShare,
+            largestSplitGroupShare: largestGroupShare
+        },
+        diversity: {
+            gameSampleCounts: gameCounts,
+            mapSampleCounts: mapCounts,
+            positionDistributions: distributions
+        },
+        labels: {
+            coverage: labelReport.coverage,
+            policy: labelReport.policy,
+            outcomeDistribution: labelReport.outcomeDistribution,
+            tacticalLabelDistribution: labelReport.tacticalLabelDistribution,
+            teacherSearch: labelReport.teacherSearch
+        },
+        readiness,
+        errors,
+        warnings
+    };
+}
+
+function parseArgs(argv) {
+    const options = { input: null, output: null, batchId: null };
+    for (let index = 0; index < argv.length; index++) {
+        const arg = argv[index];
+        if (arg === '--input') options.input = argv[++index] || null;
+        else if (arg === '--output') options.output = argv[++index] || null;
+        else if (arg === '--batch-id') options.batchId = argv[++index] || null;
+        else if (arg === '--help' || arg === '-h') {
+            console.log('Usage: npm run analyze:ai-dataset-quality -- --input ./dataset/save-history.json [--output ./dataset/quality-report.json] [--batch-id import-001]');
+            process.exit(0);
+        } else throw new Error('Unknown argument: ' + arg);
+    }
+    if (!options.input) throw new Error('One --input is required.');
+    return options;
+}
+
+export function analyzeNeuralAIDatasetFile(inputPath, { outputPath = null, batchId = null } = {}) {
+    const parsed = JSON.parse(readFileSync(inputPath, 'utf8'));
+    if (!isRecord(parsed) || parsed.schemaVersion !== 1 || !Array.isArray(parsed.samples)) {
+        throw new TypeError('Input must be a Schema v1 dataset object with a samples array.');
+    }
+    const report = analyzeNeuralAIDataset(parsed.samples, { batchId });
+    const target = resolve(outputPath || (resolve(inputPath) + '.quality-report.json'));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, JSON.stringify(report, null, 2) + '\n', 'utf8');
+    return { report, outputPath: target, inputFileName: basename(inputPath) };
+}
+
+async function main() {
+    const options = parseArgs(process.argv.slice(2));
+    const result = analyzeNeuralAIDatasetFile(options.input, options);
+    const { report } = result;
+    console.log('[AI Dataset Quality] samples=' + report.summary.sampleCount +
+        ', groups=' + report.summary.independentGroupCount +
+        ', errors=' + report.errors.length +
+        ', warnings=' + report.warnings.length);
+    console.log('[AI Dataset Quality] report: ' + result.outputPath);
+    if (report.errors.length) process.exitCode = 2;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+    await main().catch(error => {
+        console.error('[AI Dataset Quality] ' + error.message);
+        process.exitCode = 1;
+    });
+}
