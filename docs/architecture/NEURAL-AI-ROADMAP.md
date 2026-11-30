@@ -322,7 +322,7 @@ L = lambda_policy * L_policy
 - 终局 Outcome 仅在末端快照为终局、`lastMatchResult` 与已完成 `MatchTracker` 的胜者和胜利事件一致时附加；未完成局面不生成 Outcome。
 - 生成的样本通过既有 N1-C Collector；非法样本进入隔离报告。输出报告不将本地存档路径、玩家昵称或账号写入训练样本。
 - `mapGeneratorVersion` 必须与当前显式版本一致；没有可复现 seed 时使用地图拓扑哈希建立 splitGroupId。
-- CLI：`npm run collect:ai-save-history -- --input ./match.sav --output ./dataset/save-history.json --difficulty hard`；支持重复 `--input`。
+- CLI：`npm run collect:ai-save-history -- --input ./match.sav --output ./dataset/save-history.json --difficulty hard`；支持重复 `--input`，自动创建输出目录，使用标准 JSON + 实际换行写入，并在报告中汇总标签覆盖、独立分组及教师搜索完成度。
 - 采集和 N1-D 切分分开执行；单局数据不能直接生成 train/validation/test。
 - 当前仍未导入用户真实存档，未运行模型训练；Teacher Value 保持 null。
 - 项目 CI [#46286943464](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286943464) success；Neural AI Python CI [#46286943483](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286943483) success。新增终局 Outcome 正向测试，AI-vs-AI Tournament steps skipped。
