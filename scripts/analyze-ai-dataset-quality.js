@@ -153,6 +153,24 @@ function inspectLabels(samples) {
         preparationComplete: []
     };
     const outcomes = [];
+    const decisionReasons = [];
+    const tacticalSignalNames = [
+        'immediateWinningMove',
+        'structuralDefense',
+        'structuralRiskDetected',
+        'forcedWinInTwoMoves',
+        'forcedMaterialGainInTwoMoves',
+        'forcedTacticalSequenceInThreeMoves',
+        'counterattackSequence',
+        'inducementValidated',
+        'sacrificeValidated'
+    ];
+    const tacticalSignals = Object.fromEntries(tacticalSignalNames.map(name => [name, {
+        detected: 0,
+        notDetectedOnCompleteSearch: 0,
+        unresolved: 0,
+        unknown: 0
+    }]));
     let policyCount = 0;
     let teacherValueCount = 0;
     let outcomeCount = 0;
@@ -195,6 +213,16 @@ function inspectLabels(samples) {
                 errors.push({ code: 'POLICY_PERSPECTIVE_MISMATCH', sampleId: sample.sampleId });
             }
             const config = isRecord(policy.searchConfig) ? policy.searchConfig : {};
+            decisionReasons.push(config.decisionReason);
+            const signalRecord = isRecord(config.tacticalSignals) ? config.tacticalSignals : {};
+            for (const name of tacticalSignalNames) {
+                const value = signalRecord[name];
+                if (value === true) tacticalSignals[name].detected++;
+                else if (value === false && config.tacticalDecisionComplete === true) {
+                    tacticalSignals[name].notDetectedOnCompleteSearch++;
+                } else if (value === false) tacticalSignals[name].unresolved++;
+                else tacticalSignals[name].unknown++;
+            }
             for (const key of Object.keys(search)) {
                 const value = config[key];
                 if (key === 'completedDepth' || key === 'nodes' || key === 'elapsedMs' || key === 'configuredTargetMs') {
@@ -251,6 +279,10 @@ function inspectLabels(samples) {
         },
         outcomeDistribution: countBy(outcomes),
         tacticalLabelDistribution: countBy(tacticalNames),
+        teacherTacticalTelemetry: {
+            decisionReasons: countBy(decisionReasons),
+            signals: tacticalSignals
+        },
         teacherSearch: {
             completedDepth: countBy(search.completedDepth),
             tacticalDecisionComplete: countBy(search.tacticalDecisionComplete),
@@ -268,7 +300,9 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
     const warnings = [];
     const ids = new Set();
     const stateFingerprints = new Set();
+    const contentFingerprints = new Set();
     const duplicateStateIds = [];
+    const duplicateContentIds = [];
     const metrics = samples.map(sample => {
         if (!isRecord(sample)) {
             errors.push({ code: 'SAMPLE_NOT_OBJECT' });
@@ -285,6 +319,12 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
             position: sample.position,
             legalActions: sample.legalActions
         });
+        const { sampleId, gameId, positionIndex, splitGroupId, source, ...content } = sample;
+        const contentFingerprint = hash(content);
+        if (contentFingerprints.has(contentFingerprint)) {
+            duplicateContentIds.push(sample.sampleId ?? null);
+            errors.push({ code: 'DUPLICATE_SAMPLE_CONTENT', sampleId: sample.sampleId ?? null });
+        } else contentFingerprints.add(contentFingerprint);
         if (stateFingerprints.has(fingerprint)) duplicateStateIds.push(sample.sampleId ?? null);
         else stateFingerprints.add(fingerprint);
         return positionMetrics(sample);
@@ -319,8 +359,9 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
     const topGameShare = samples.length
         ? Math.max(0, ...Object.values(gameCounts)) / samples.length
         : 0;
+    const knownMapCounts = Object.entries(mapCounts).filter(([key]) => key !== 'unknown').map(([, count]) => count);
     const topMapShare = samples.length
-        ? Math.max(0, ...Object.values(mapCounts)) / samples.length
+        ? Math.max(0, ...knownMapCounts) / samples.length
         : 0;
     const largestGroupShare = samples.length
         ? Math.max(0, ...groups.map(group => group.length)) / samples.length
@@ -350,6 +391,12 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
     if (labelReport.coverage.tactical === 0) warnings.push({
         code: 'NO_VERIFIED_TACTICAL_LABELS',
         message: 'No explicit tactical labels are present; search-completion telemetry is not a substitute for tactical ground truth.'
+    });
+    if (duplicateContentIds.length) warnings.push({
+        code: 'DUPLICATE_SAMPLE_CONTENT',
+        message: 'Samples with identical training content were found; the N1-D splitter rejects duplicate sample content.',
+        count: duplicateContentIds.length,
+        sampleIds: duplicateContentIds.slice(0, 20)
     });
     if (duplicateStateIds.length) warnings.push({
         code: 'DUPLICATE_POSITION_STATES',
