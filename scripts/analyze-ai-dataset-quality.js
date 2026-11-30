@@ -454,6 +454,7 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
             policy: labelReport.policy,
             outcomeDistribution: labelReport.outcomeDistribution,
             tacticalLabelDistribution: labelReport.tacticalLabelDistribution,
+            teacherTacticalTelemetry: labelReport.teacherTacticalTelemetry,
             teacherSearch: labelReport.teacherSearch
         },
         readiness,
