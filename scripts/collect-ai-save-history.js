@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 
@@ -248,6 +248,38 @@ function parseArgs(argv) {
     return options;
 }
 
+export function summarizeSaveHistorySamples(samples) {
+    const unique = values => new Set(values.filter(value => value !== null && value !== undefined));
+    const policySamples = samples.filter(sample => sample.labels?.teacherPolicy);
+    const depthDistribution = {};
+    const tacticalCompletion = { true: 0, false: 0, unknown: 0 };
+    for (const sample of policySamples) {
+        const config = sample.labels.teacherPolicy.searchConfig || {};
+        const depth = Number.isInteger(config.completedDepth) ? String(config.completedDepth) : 'unknown';
+        depthDistribution[depth] = (depthDistribution[depth] || 0) + 1;
+        const tactical = config.tacticalDecisionComplete;
+        tacticalCompletion[tactical === true ? 'true' : tactical === false ? 'false' : 'unknown']++;
+    }
+    return {
+        uniqueGameCount: unique(samples.map(sample => sample.gameId)).size,
+        uniqueSplitGroupCount: unique(samples.map(sample => sample.splitGroupId)).size,
+        uniqueMapSeedCount: unique(samples.map(sample => sample.map?.seed)).size,
+        labelCoverage: {
+            teacherPolicy: policySamples.length,
+            teacherValue: samples.filter(sample => sample.labels?.teacherValue).length,
+            outcome: samples.filter(sample => sample.labels?.outcome).length,
+            tactical: samples.filter(sample => Array.isArray(sample.labels?.tactical) && sample.labels.tactical.length > 0).length
+        },
+        searchCompletion: { completedDepth: depthDistribution, tacticalDecisionComplete: tacticalCompletion }
+    };
+}
+
+export function writeJsonFile(path, value) {
+    const outputPath = resolve(path);
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, JSON.stringify(value, null, 2) + '\n', 'utf8');
+    return outputPath;
+}
 export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}) {
     const samples = [];
     const files = [];
@@ -285,7 +317,8 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
             acceptedSampleCount: collection.accepted.length,
             quarantined: collection.quarantined,
             failures,
-            files
+            files,
+            dataQuality: summarizeSaveHistorySamples(collection.accepted)
         }
     };
 }
@@ -295,8 +328,8 @@ async function main() {
     const { samples, report } = collectSaveHistoryFiles(options.inputs, { difficulty: options.difficulty });
     const outputPath = resolve(options.output);
     const reportPath = `${outputPath}.report.json`;
-    writeFileSync(outputPath, `${JSON.stringify({ schemaVersion: 1, samples }, null, 2)}\\n`, 'utf8');
-    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\\n`, 'utf8');
+    writeJsonFile(outputPath, { schemaVersion: 1, samples });
+    writeJsonFile(reportPath, report);
     console.log(`[AI Save History] accepted=${samples.length}, importedFiles=${report.importedFileCount}/${report.inputFileCount}`);
     console.log(`[AI Save History] samples: ${outputPath}`);
     console.log(`[AI Save History] report: ${reportPath}`);
