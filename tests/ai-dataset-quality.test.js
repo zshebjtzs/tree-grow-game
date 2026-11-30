@@ -182,3 +182,15 @@ test('reads Schema v1 JSON and writes a quality report to a nested output direct
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+test('rejects empty chosen-action labels and invalid policy probabilities', () => {
+    const empty = createSample(1);
+    empty.labels.teacherPolicy.actions = [];
+    const invalidProbability = createSample(2);
+    invalidProbability.labels.teacherPolicy.actions[0].probability = 0.5;
+
+    const report = analyzeNeuralAIDataset([empty, invalidProbability]);
+    const codes = new Set(report.errors.map(error => error.code));
+    assert.equal(codes.has('CHOSEN_ACTION_COUNT_INVALID'), true);
+    assert.equal(codes.has('POLICY_PROBABILITY_SUM_INVALID'), true);
+});
