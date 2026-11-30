@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { GameState } from '../js/game/GameState.js';
 import { MatchHistory } from '../js/game/MatchHistory.js';
 import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
-import { buildSaveHistorySamples } from '../scripts/collect-ai-save-history.js';
+import { buildSaveHistorySamples, summarizeSaveHistorySamples, writeJsonFile } from '../scripts/collect-ai-save-history.js';
 
 function createFixture({ includeHistory = true, mapGeneratorVersion = 1, completed = false } = {}) {
     const seeds = Array.from({ length: 50 }, (_, i) => [
@@ -131,4 +134,33 @@ test('attaches outcome only when terminal result and finished tracker agree', ()
         termination: 'enemy_base_reached',
         gameComplete: true
     });
+});
+
+test('writes strict JSON with a real trailing newline and creates parent directories', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-save-history-'));
+    try {
+        const output = join(directory, 'nested', 'samples.json');
+        writeJsonFile(output, { schemaVersion: 1, samples: [] });
+        const text = readFileSync(output, 'utf8');
+        assert.equal(text.endsWith('\n'), true);
+        assert.equal(text.endsWith('\\n'), false);
+        assert.deepEqual(JSON.parse(text), { schemaVersion: 1, samples: [] });
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('summarizes label coverage, independent groups and teacher search completion', () => {
+    const data = createFixture();
+    const validated = ReplaySaveValidator.validate(data);
+    const { samples } = buildSaveHistorySamples(data, validated, { difficulty: 'beginner' });
+    const summary = summarizeSaveHistorySamples(samples);
+    assert.equal(summary.uniqueGameCount, 1);
+    assert.equal(summary.uniqueSplitGroupCount, 1);
+    assert.equal(summary.uniqueMapSeedCount, 1);
+    assert.equal(summary.labelCoverage.teacherPolicy, 1);
+    assert.equal(summary.labelCoverage.teacherValue, 0);
+    assert.equal(summary.labelCoverage.outcome, 0);
+    assert.equal(summary.searchCompletion.tacticalDecisionComplete.unknown, 1);
+    assert.equal(summary.searchCompletion.completedDepth.unknown, 1);
 });
