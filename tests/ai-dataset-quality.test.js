@@ -111,11 +111,17 @@ test('detects illegal policy actions, perspective mismatches and inconsistent ou
 test('counts only explicit tactical labels and does not infer tactics from search telemetry', () => {
     const sample = createSample(1);
     sample.labels.tactical = [{ name: 'mandatory-defense', value: true, perspective: 'red', verifier: 'manual-review' }];
+    sample.labels.teacherPolicy.searchConfig.tacticalSignals = {
+        immediateWinningMove: true,
+        structuralDefense: false
+    };
     const report = analyzeNeuralAIDataset([sample]);
 
     assert.equal(report.labels.coverage.tactical, 1);
     assert.deepEqual(report.labels.tacticalLabelDistribution, { 'mandatory-defense': 1 });
     assert.equal(report.labels.teacherSearch.tacticalDecisionComplete.false, 1);
+    assert.equal(report.labels.teacherTacticalTelemetry.signals.immediateWinningMove.detected, 1);
+    assert.equal(report.labels.teacherTacticalTelemetry.signals.structuralDefense.unresolved, 1);
 });
 
 test('warns when independent groups are insufficient and tactical labels are absent', () => {
@@ -142,6 +148,7 @@ test('detects duplicate sample IDs and exact repeated position states', () => {
     const report = analyzeNeuralAIDataset([first, second]);
 
     assert.equal(report.errors.some(error => error.code === 'DUPLICATE_SAMPLE_ID'), true);
+    assert.equal(report.errors.some(error => error.code === 'DUPLICATE_SAMPLE_CONTENT'), true);
     assert.equal(report.summary.duplicatePositionStateCount, 1);
     assert.equal(report.warnings.some(warning => warning.code === 'DUPLICATE_POSITION_STATES'), true);
 });
@@ -154,6 +161,7 @@ test('reports unknown teacher search telemetry without treating it as a failed s
     assert.deepEqual(report.labels.teacherSearch.completedDepth, {});
     assert.equal(report.labels.teacherSearch.nodes.count, 0);
     assert.equal(report.labels.teacherSearch.tacticalDecisionComplete.unknown, undefined);
+    assert.equal(report.labels.teacherTacticalTelemetry.signals.immediateWinningMove.unknown, 1);
     assert.equal(report.errors.length, 0);
 });
 
