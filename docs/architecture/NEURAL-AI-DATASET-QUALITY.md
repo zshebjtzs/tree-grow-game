@@ -99,7 +99,7 @@ Tactical Labels：
 
 统计 \`completedDepth\`、\`nodes\`、\`elapsedMs\`、\`configuredTargetMs\`、\`preparationComplete\` 和 \`tacticalDecisionComplete\`。
 
-这些指标描述教师搜索过程，不证明教师行动最优，也不直接衡量棋力。尤其：
+这些指标描述教师搜索过程，不证明教师行动最优，也不直接衡量棋力。采集器还会保留 AIController 已有的 decisionReason 与战术信号遥测（如立即胜利、结构性防守/风险、二步强制胜利、物质收益组合、三步战术序列、反击/诱导/弃子验证）。报告将每个信号分为 detected、notDetectedOnCompleteSearch、unresolved、unknown：只有明确 false 且 tacticalDecisionComplete=true 时才记为完整搜索下未检测到；搜索未完成时的 false 记为 unresolved。尤其：
 - \`tacticalDecisionComplete=false\` 不是“局面没有战术”的证据，也不自动代表搜索失败。
 - \`completedDepth=0\` 不能脱离 \`preparationComplete\`、\`nodes\` 和 AI 决策流程语义解释为失败。
 - 未记录的字段保持缺失，不填充为 0 或 false。
@@ -119,7 +119,7 @@ Tactical Labels：
 - 独立组不足；
 - 单一对局、地图或 split group 占比超过 50%；
 - 缺少显式战术标签；
-- 出现完全重复的局面状态；
+- 出现完全重复的局面状态或训练内容；
 - 缺少 Policy 或 Value/Outcome 监督。
 
 完整性错误包括重复 sampleId、非法 Policy 行动、Policy 视角不一致、非法概率，以及 Outcome 语义不一致等。
