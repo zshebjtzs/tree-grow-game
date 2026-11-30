@@ -85,6 +85,8 @@ test('reports structural diversity, label coverage and training readiness', () =
     assert.equal(report.labels.coverage.teacherPolicy, 4);
     assert.equal(report.labels.coverage.outcome, 4);
     assert.equal(report.labels.policy.legalActionRate, 1);
+    assert.deepEqual(report.labels.policy.selectedParentKinds, { 'non-root': 4 });
+    assert.equal(report.summary.uniqueMapTopologyCount, 1);
     assert.equal(report.labels.teacherSearch.completedDepth['4'], 4);
     assert.equal(report.diversity.positionDistributions.liveNodeCount.median, 3);
     assert.equal(report.readiness.canSplit, true);
@@ -149,7 +151,7 @@ test('reports unknown teacher search telemetry without treating it as a failed s
     sample.labels.teacherPolicy.searchConfig = {};
     const report = analyzeNeuralAIDataset([sample]);
 
-    assert.deepEqual(report.labels.teacherSearch.completedDepth, { unknown: 0 });
+    assert.deepEqual(report.labels.teacherSearch.completedDepth, {});
     assert.equal(report.labels.teacherSearch.nodes.count, 0);
     assert.equal(report.labels.teacherSearch.tacticalDecisionComplete.unknown, undefined);
     assert.equal(report.errors.length, 0);
