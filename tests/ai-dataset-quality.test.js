@@ -1,0 +1,174 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+    analyzeNeuralAIDataset,
+    analyzeNeuralAIDatasetFile
+} from '../scripts/analyze-ai-dataset-quality.js';
+
+function createSample(index, overrides = {}) {
+    const sample = {
+        schemaVersion: 1,
+        sampleId: 'sample-' + index,
+        gameId: 'game-' + index,
+        positionIndex: 1,
+        rulesetId: 'classic',
+        rulesVersion: 'classic-v1',
+        mapGeneratorVersion: '1',
+        featureVersion: 'raw-state-v1',
+        source: { kind: 'save-history', sourceId: 'game-' + index },
+        map: {
+            seed: 1000 + index,
+            areaCount: 4,
+            areaCenters: [[0, 0], [1, 0], [0, 1], [1, 1]],
+            adjacency: { 1: [2, 3], 2: [1, 4], 3: [1, 4], 4: [2, 3] }
+        },
+        position: {
+            sideToMove: 'red',
+            redBaseId: 1,
+            blueBaseId: 4,
+            gameState: {
+                nodes: [
+                    { id: 1, owner: 'red', areaId: 1, parentId: null, childrenIds: [2], isRoot: true, isDestroyed: false, isFrozen: false },
+                    { id: 2, owner: 'red', areaId: 2, parentId: 1, childrenIds: [], isRoot: false, isDestroyed: false, isFrozen: false },
+                    { id: 3, owner: 'blue', areaId: 4, parentId: null, childrenIds: [], isRoot: true, isDestroyed: false, isFrozen: false }
+                ],
+                currentTurn: 'red',
+                nodeIdCounter: 3,
+                isGameOver: false
+            }
+        },
+        legalActions: [{ parentNodeId: 2, targetAreaId: 3 }],
+        labels: {
+            teacherPolicy: {
+                kind: 'chosen-action',
+                teacherId: 'treegrow-search-hard-classic-v1',
+                perspective: 'red',
+                actions: [{ action: { parentNodeId: 2, targetAreaId: 3 }, probability: 1 }],
+                searchConfig: {
+                    completedDepth: 4,
+                    nodes: 120,
+                    elapsedMs: 25,
+                    configuredTargetMs: 100,
+                    preparationComplete: true,
+                    tacticalDecisionComplete: false
+                }
+            },
+            teacherValue: null,
+            outcome: {
+                winner: 'red',
+                result: 'win',
+                perspective: 'red',
+                value: 1,
+                termination: 'enemy_base_reached',
+                gameComplete: true
+            },
+            tactical: []
+        },
+        splitGroupId: 'map-' + index
+    };
+    return { ...sample, ...overrides };
+}
+
+test('reports structural diversity, label coverage and training readiness', () => {
+    const samples = Array.from({ length: 4 }, (_, index) => createSample(index));
+    const report = analyzeNeuralAIDataset(samples, { batchId: 'fixture' });
+
+    assert.equal(report.reportVersion, 'neural-ai-data-quality-v1');
+    assert.equal(report.summary.sampleCount, 4);
+    assert.equal(report.summary.uniqueGameCount, 4);
+    assert.equal(report.summary.uniqueMapCount, 4);
+    assert.equal(report.summary.independentGroupCount, 4);
+    assert.equal(report.labels.coverage.teacherPolicy, 4);
+    assert.equal(report.labels.coverage.outcome, 4);
+    assert.equal(report.labels.policy.legalActionRate, 1);
+    assert.equal(report.labels.teacherSearch.completedDepth['4'], 4);
+    assert.equal(report.diversity.positionDistributions.liveNodeCount.median, 3);
+    assert.equal(report.readiness.canSplit, true);
+    assert.equal(report.readiness.canTrain, true);
+    assert.equal(report.errors.length, 0);
+});
+
+test('detects illegal policy actions, perspective mismatches and inconsistent outcomes', () => {
+    const sample = createSample(1);
+    sample.labels.teacherPolicy.actions[0].action.targetAreaId = 99;
+    sample.labels.teacherPolicy.perspective = 'blue';
+    sample.labels.outcome.value = -1;
+
+    const report = analyzeNeuralAIDataset([sample]);
+    const codes = new Set(report.errors.map(error => error.code));
+    assert.equal(codes.has('POLICY_ACTION_NOT_LEGAL'), true);
+    assert.equal(codes.has('POLICY_PERSPECTIVE_MISMATCH'), true);
+    assert.equal(codes.has('OUTCOME_WIN_INCONSISTENT'), true);
+    assert.equal(report.readiness.canTrain, false);
+});
+
+test('counts only explicit tactical labels and does not infer tactics from search telemetry', () => {
+    const sample = createSample(1);
+    sample.labels.tactical = [{ name: 'mandatory-defense', value: true, perspective: 'red', verifier: 'manual-review' }];
+    const report = analyzeNeuralAIDataset([sample]);
+
+    assert.equal(report.labels.coverage.tactical, 1);
+    assert.deepEqual(report.labels.tacticalLabelDistribution, { 'mandatory-defense': 1 });
+    assert.equal(report.labels.teacherSearch.tacticalDecisionComplete.false, 1);
+});
+
+test('warns when independent groups are insufficient and tactical labels are absent', () => {
+    const first = createSample(1, { gameId: 'same-game', splitGroupId: 'same-map', map: { ...createSample(1).map, seed: 7 } });
+    const second = createSample(2, { gameId: 'same-game', splitGroupId: 'same-map', map: { ...createSample(2).map, seed: 7 } });
+    const report = analyzeNeuralAIDataset([first, second]);
+    const codes = new Set(report.warnings.map(warning => warning.code));
+
+    assert.equal(report.summary.independentGroupCount, 1);
+    assert.equal(report.readiness.canSplit, false);
+    assert.equal(report.readiness.canTrain, false);
+    assert.equal(codes.has('INSUFFICIENT_INDEPENDENT_GROUPS'), true);
+    assert.equal(codes.has('NO_VERIFIED_TACTICAL_LABELS'), true);
+});
+
+test('detects duplicate sample IDs and exact repeated position states', () => {
+    const first = createSample(1);
+    const second = createSample(2, {
+        sampleId: first.sampleId,
+        gameId: 'different-game',
+        splitGroupId: 'different-map',
+        map: structuredClone(first.map)
+    });
+    const report = analyzeNeuralAIDataset([first, second]);
+
+    assert.equal(report.errors.some(error => error.code === 'DUPLICATE_SAMPLE_ID'), true);
+    assert.equal(report.summary.duplicatePositionStateCount, 1);
+    assert.equal(report.warnings.some(warning => warning.code === 'DUPLICATE_POSITION_STATES'), true);
+});
+
+test('reports unknown teacher search telemetry without treating it as a failed search', () => {
+    const sample = createSample(1);
+    sample.labels.teacherPolicy.searchConfig = {};
+    const report = analyzeNeuralAIDataset([sample]);
+
+    assert.deepEqual(report.labels.teacherSearch.completedDepth, { unknown: 0 });
+    assert.equal(report.labels.teacherSearch.nodes.count, 0);
+    assert.equal(report.labels.teacherSearch.tacticalDecisionComplete.unknown, undefined);
+    assert.equal(report.errors.length, 0);
+});
+
+test('reads Schema v1 JSON and writes a quality report to a nested output directory', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-quality-'));
+    try {
+        const input = join(directory, 'samples.json');
+        const output = join(directory, 'reports', 'quality.json');
+        const samples = Array.from({ length: 3 }, (_, index) => createSample(index));
+        writeFileSync(input, JSON.stringify({ schemaVersion: 1, samples }), 'utf8');
+
+        const result = analyzeNeuralAIDatasetFile(input, { outputPath: output, batchId: 'cli-test' });
+        const saved = JSON.parse(readFileSync(output, 'utf8'));
+        assert.equal(result.report.summary.sampleCount, 3);
+        assert.equal(saved.batchId, 'cli-test');
+        assert.equal(saved.readiness.canSplit, true);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
