@@ -205,7 +205,19 @@ export function buildSaveHistorySamples(rawData, validated, { difficulty = 'hard
                         nodes: stats.nodes ?? null,
                         elapsedMs: stats.totalMs ?? null,
                         preparationComplete: stats.preparationComplete ?? null,
-                        tacticalDecisionComplete: stats.tacticalDecisionComplete ?? null
+                        tacticalDecisionComplete: stats.tacticalDecisionComplete ?? null,
+                        decisionReason: stats.decisionReason ?? null,
+                        tacticalSignals: {
+                            immediateWinningMove: stats.immediateWinningMove ?? null,
+                            structuralDefense: stats.structuralDefense ?? null,
+                            structuralRiskDetected: stats.structuralRiskDetected ?? null,
+                            forcedWinInTwoMoves: stats.forcedWinInTwoMoves ?? null,
+                            forcedMaterialGainInTwoMoves: stats.forcedMaterialGainInTwoMoves ?? null,
+                            forcedTacticalSequenceInThreeMoves: stats.forcedTacticalSequenceInThreeMoves ?? null,
+                            counterattackSequence: stats.counterattackSequence ?? null,
+                            inducementValidated: stats.inducementValidated ?? null,
+                            sacrificeValidated: stats.sacrificeValidated ?? null
+                        }
                     }
                 };
             } else {
