@@ -16,7 +16,8 @@
     "analyze:ai-save": "node scripts/analyze-ai-save.js",
     "collect:ai-dataset": "node scripts/collect-ai-dataset.js",
     "split:ai-dataset": "node scripts/split-ai-dataset.js",
-    "collect:ai-save-history": "node scripts/collect-ai-save-history.js"
+    "collect:ai-save-history": "node scripts/collect-ai-save-history.js",
+    "analyze:ai-dataset-quality": "node scripts/analyze-ai-dataset-quality.js"
   },
   "dependencies": {
     "d3-delaunay": "^6.0.4"
