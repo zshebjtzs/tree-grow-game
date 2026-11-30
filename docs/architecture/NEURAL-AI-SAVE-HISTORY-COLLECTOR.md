@@ -74,3 +74,17 @@ The splitter independently revalidates every sample and checks grouping leakage.
 ## Output integrity and quality report
 
 The collector creates missing parent directories and writes standards-compliant JSON with a real trailing newline. The report includes label coverage, unique game/map-group counts, and distributions of completed search depth and tactical-decision completion. These are descriptive diagnostics; they do not certify that a dataset is large or independent enough for training.
+
+
+## Teacher tactical telemetry
+
+The collector preserves the current AIController's observational search metadata inside `labels.teacherPolicy.searchConfig`:
+
+- `decisionReason`
+- `tacticalSignals.immediateWinningMove`
+- `structuralDefense` and `structuralRiskDetected`
+- `forcedWinInTwoMoves` and `forcedMaterialGainInTwoMoves`
+- `forcedTacticalSequenceInThreeMoves`
+- `counterattackSequence`, `inducementValidated`, and `sacrificeValidated`
+
+Unavailable fields remain null. These values describe what the teacher reported for that decision; they are not independent oracle labels. The quality analyzer separates positive detections, false signals from a complete tactical decision, false signals from an incomplete decision (unresolved), and missing telemetry (unknown). This telemetry must not be merged into the explicit `labels.tactical` ground-truth coverage.
