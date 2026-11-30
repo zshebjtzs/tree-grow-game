@@ -141,6 +141,8 @@ function inspectLabels(samples) {
     const errors = [];
     const policyKinds = [];
     const teacherIds = [];
+    const selectedParentKinds = [];
+    const selectedParentDepths = [];
     const tacticalNames = [];
     const search = {
         completedDepth: [],
@@ -167,12 +169,21 @@ function inspectLabels(samples) {
             teacherIds.push(policy.teacherId);
             const legal = new Set((Array.isArray(sample.legalActions) ? sample.legalActions : []).map(actionKey).filter(Boolean));
             const actions = Array.isArray(policy.actions) ? policy.actions : [];
+            if (policy.kind === 'chosen-action' && actions.length !== 1) {
+                errors.push({ code: 'CHOSEN_ACTION_COUNT_INVALID', sampleId: sample.sampleId, actionCount: actions.length });
+            }
+            const liveNodes = getLiveNodes(sample);
+            const nodesById = new Map(liveNodes.map(node => [node.id, node]));
+            const depths = getNodeDepths(liveNodes);
             const probabilitySum = actions.reduce((sum, item) => sum + (Number.isFinite(item?.probability) ? item.probability : 0), 0);
             policyActionCount += actions.length;
             for (const item of actions) {
                 const key = actionKey(item?.action);
                 if (key && legal.has(key)) legalPolicyActionCount++;
                 else errors.push({ code: 'POLICY_ACTION_NOT_LEGAL', sampleId: sample.sampleId, action: item?.action ?? null });
+                const parent = nodesById.get(item?.action?.parentNodeId);
+                selectedParentKinds.push(parent ? (parent.isRoot === true ? 'root' : 'non-root') : 'unknown');
+                selectedParentDepths.push(parent ? depths.get(parent.id) : null);
                 if (!Number.isFinite(item?.probability) || item.probability < 0) {
                     errors.push({ code: 'POLICY_PROBABILITY_INVALID', sampleId: sample.sampleId });
                 }
@@ -232,6 +243,8 @@ function inspectLabels(samples) {
         policy: {
             kinds: countBy(policyKinds),
             teachers: countBy(teacherIds),
+            selectedParentKinds: countBy(selectedParentKinds),
+            selectedParentDepths: numericSummary(selectedParentDepths),
             actionCount: policyActionCount,
             legalActionCount: legalPolicyActionCount,
             legalActionRate: policyActionCount ? legalPolicyActionCount / policyActionCount : null
@@ -283,6 +296,13 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
         sample.map?.seed === null || sample.map?.seed === undefined
             ? null
             : sample.mapGeneratorVersion + ':' + sample.map.seed
+    ));
+    const mapTopologyCounts = countBy(samples.filter(isRecord).map(sample =>
+        isRecord(sample.map) ? hash({
+            areaCount: sample.map.areaCount,
+            areaCenters: sample.map.areaCenters,
+            adjacency: sample.map.adjacency
+        }) : null
     ));
     const labelReport = inspectLabels(samples.filter(isRecord));
     errors.push(...labelReport.errors);
@@ -369,6 +389,7 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
             uniqueSampleIdCount: ids.size,
             uniqueGameCount: Object.keys(gameCounts).filter(key => key !== 'unknown').length,
             uniqueMapCount: Object.keys(mapCounts).filter(key => key !== 'unknown').length,
+            uniqueMapTopologyCount: Object.keys(mapTopologyCounts).filter(key => key !== 'unknown').length,
             independentGroupCount: groups.length,
             duplicatePositionStateCount: duplicateStateIds.length,
             largestGameShare: topGameShare,
@@ -378,6 +399,7 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
         diversity: {
             gameSampleCounts: gameCounts,
             mapSampleCounts: mapCounts,
+            mapTopologyCounts,
             positionDistributions: distributions
         },
         labels: {
