@@ -2,144 +2,16 @@ import { performance } from 'node:perf_hooks';
 import { GameState } from '../js/game/GameState.js';
 import { AIController } from '../js/ai/AIController.js';
 import { DIFFICULTY_LEVELS } from '../js/ai/DifficultyProfiles.js';
+import { createBenchmarkPositionFixtures } from './ai-position-fixtures.js';
 
-const AREA_COUNT = 50;
 const ITERATIONS = 40;
 const WARMUP = 5;
-
-function createFixture() {
-    const adjacency = {};
-    const edges = Array.from({ length: AREA_COUNT + 1 }, () => new Set());
-    const connect = (left, right) => {
-        edges[left].add(right);
-        edges[right].add(left);
-    };
-    for (let area = 1; area <= AREA_COUNT; area++) {
-        connect(area, area === AREA_COUNT ? 1 : area + 1);
-        connect(area, ((area + 12) % AREA_COUNT) + 1);
-    }
-    for (let area = 1; area <= AREA_COUNT; area++) {
-        adjacency[area] = [...edges[area]];
-    }
-    const areaCenters = Array.from({ length: AREA_COUNT }, (_, index) => [index * 10, 0]);
-    const game = new GameState();
-
-    game.currentTurn = 'red';
-    game.addNode(null, 0, 0, 1, 'red');
-    const redBranch = game.addNode(1, 10, 0, 2, 'red');
-    game.addNode(redBranch.id, 20, 0, 3, 'red');
-
-    game.currentTurn = 'blue';
-    game.addNode(null, 250, 0, 26, 'blue');
-    const blueBranch = game.addNode(4, 260, 0, 27, 'blue');
-    game.addNode(blueBranch.id, 270, 0, 28, 'blue');
-    game.addNode(blueBranch.id, 270, 10, 37, 'blue');
-
-    game.currentTurn = 'blue';
-    return {
-        snapshot: { ...game.toJSON(), redBaseId: 1, blueBaseId: 26 },
-        adjacency,
-        areaCenters
-    };
-}
-
-function createPositionFixture(kind) {
-    if (kind === 'quiet') {
-        const adjacency = {};
-        for (let area = 1; area <= AREA_COUNT; area++) {
-            adjacency[area] = [];
-        }
-        const connect = (left, right) => {
-            adjacency[left].push(right);
-            adjacency[right].push(left);
-        };
-        for (let area = 1; area < AREA_COUNT; area++) connect(area, area + 1);
-        connect(2, 4);
-        connect(3, 5);
-        connect(4, 6);
-        connect(5, 9);
-        connect(6, 10);
-        connect(49, 47);
-        connect(49, 48);
-        connect(48, 46);
-        connect(47, 45);
-        connect(46, 42);
-        connect(45, 43);
-
-        const game = new GameState();
-        game.currentTurn = 'red';
-        const redRoot = game.addNode(null, 0, 0, 1, 'red');
-        const redBranch = game.addNode(redRoot.id, 10, 0, 2, 'red');
-        const redLeft = game.addNode(redBranch.id, 20, 0, 3, 'red');
-        const redRight = game.addNode(redBranch.id, 30, 0, 4, 'red');
-        game.addNode(redLeft.id, 40, 0, 5, 'red');
-        game.addNode(redRight.id, 50, 0, 6, 'red');
-
-        game.currentTurn = 'blue';
-        const blueRoot = game.addNode(null, 490, 0, 50, 'blue');
-        const blueBranch = game.addNode(blueRoot.id, 480, 0, 49, 'blue');
-        const blueLeft = game.addNode(blueBranch.id, 470, 0, 48, 'blue');
-        const blueRight = game.addNode(blueBranch.id, 460, 0, 47, 'blue');
-        game.addNode(blueLeft.id, 450, 0, 46, 'blue');
-        game.addNode(blueRight.id, 440, 0, 45, 'blue');
-        game.currentTurn = 'blue';
-
-        return {
-            name: kind,
-            snapshot: { ...game.toJSON(), redBaseId: 1, blueBaseId: 50 },
-            adjacency,
-            areaCenters: Array.from({ length: AREA_COUNT }, (_, index) => [index * 10, 0])
-        };
-    }
-
-    const base = createFixture();
-    const game = new GameState();
-
-    if (kind === 'branching') {
-        game.currentTurn = 'red';
-        const redRoot = game.addNode(null, 0, 0, 1, 'red');
-        const redBranch = game.addNode(redRoot.id, 10, 0, 2, 'red');
-        game.addNode(redBranch.id, 20, 0, 3, 'red');
-        game.addNode(redBranch.id, 150, 0, 15, 'red');
-
-        game.currentTurn = 'blue';
-        const blueRoot = game.addNode(null, 250, 0, 26, 'blue');
-        const blueBranch = game.addNode(blueRoot.id, 260, 0, 27, 'blue');
-        game.addNode(blueBranch.id, 270, 0, 28, 'blue');
-        game.addNode(blueBranch.id, 400, 0, 40, 'blue');
-    } else if (kind === 'combat') {
-        game.currentTurn = 'red';
-        const redRoot = game.addNode(null, 0, 0, 1, 'red');
-        const redBranch = game.addNode(redRoot.id, 130, 0, 14, 'red');
-        game.addNode(redBranch.id, 140, 0, 15, 'red');
-
-        game.currentTurn = 'blue';
-        const blueRoot = game.addNode(null, 250, 0, 26, 'blue');
-        const blueBranch = game.addNode(blueRoot.id, 260, 0, 27, 'blue');
-        game.addNode(blueBranch.id, 270, 0, 28, 'blue');
-    } else {
-        throw new TypeError(`Unknown benchmark fixture: ${kind}`);
-    }
-
-    game.currentTurn = 'blue';
-    return {
-        name: kind,
-        snapshot: { ...game.toJSON(), redBaseId: 1, blueBaseId: 26 },
-        adjacency: base.adjacency,
-        areaCenters: base.areaCenters
-    };
-}
 
 function percentile(sorted, fraction) {
     return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
 }
 
-const fixtures = [
-    { name: 'sparse', ...createFixture() },
-    createPositionFixture('quiet'),
-    createPositionFixture('branching'),
-    createPositionFixture('combat')
-];
+const fixtures = createBenchmarkPositionFixtures();
 const results = [];
 
 for (const fixture of fixtures) {
@@ -301,7 +173,7 @@ console.log(JSON.stringify({
     node: process.version,
     platform: process.platform,
     architecture: process.arch,
-    areas: AREA_COUNT,
+    areas: fixtures[0].areaCenters.length,
     fixtures: fixtures.map(fixture => fixture.name),
     warmup: WARMUP,
     iterations: ITERATIONS,

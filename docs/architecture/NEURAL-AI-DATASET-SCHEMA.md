@@ -1,6 +1,6 @@
 # TreeGrow AI Dataset Contract — Schema v1
 
-状态：N1-A 设计基线。本文定义训练样本的逻辑契约；尚未实现采集器、序列化器或训练代码。若源码事实与本文冲突，应先核对并修订契约，不得静默猜测字段。
+状态：N1-A 契约基线，N1-C Collector & Validator 已实现。本文定义训练样本逻辑契约；采集器消费已规范化的 Schema v1 样本，不负责训练或自动推断数据来源。若源码事实与本文冲突，应先核对并修订契约，不得静默猜测字段。
 
 ## 1. 设计目标
 
@@ -31,6 +31,8 @@ Schema v1 的必需身份字段：
 
 schemaVersion、rulesVersion、mapGeneratorVersion 和 featureVersion 不可互相替代。不能从应用版本号推断规则版本，也不能把存档 schemaVersion 当作规则版本。
 
+当前 N1 Position Suite 和 N1-D 导出样本使用 `featureVersion: "raw-state-v1"`，表示样本保存规范化地图与 GameState 原始状态，不包含模型张量。N2-C Feature Encoder 已实现：它将 raw-state-v1 派生为独立输出版本 `treegrow-hetero-graph-v1`，其版本覆盖 Area/Growth 节点特征顺序、关系类型、归一化、节点排序和边方向。派生张量不回写原始样本，Schema v1 的 `featureVersion` 仍记录输入数据格式；编码结果自身携带输出 featureVersion。不得将两种版本混用。
+
 ## 3. Schema v1 样本结构
 
 ~~~json
@@ -42,7 +44,7 @@ schemaVersion、rulesVersion、mapGeneratorVersion 和 featureVersion 不可互�
   "rulesetId": "classic",
   "rulesVersion": "classic-v1",
   "mapGeneratorVersion": "explicit-generator-version",
-  "featureVersion": "treegrow-hetero-graph-v1",
+  "featureVersion": "raw-state-v1",
   "source": {
     "kind": "synthetic",
     "sourceId": "position-suite/quiet-001",
@@ -87,7 +89,7 @@ schemaVersion、rulesVersion、mapGeneratorVersion 和 featureVersion 不可互�
 
 map.areaCenters 对应当前运行时传给 AI Worker 的区域中心数组；map.adjacency 对应规则引擎使用的区域邻接关系。区域 ID 按当前游戏约定从 1 开始，数组索引与区域 ID 的映射必须在编码器中显式处理。
 
-第一版应存储完整的中心坐标和邻接表，不能只保存 seed。Seed 只有在生成器版本、参数和随机数实现均可复现时才足够；保存完整拓扑可避免未来生成器变化导致历史样本无法重建。
+第一版应存储完整的中心坐标和邻接表，不能只保存 seed。Seed 只有在生成器版本、参数和随机数实现均可复现时才足够；保存完整拓扑可避免未来生成器变化导致历史样本无法重建。若样本来自人工合成图且没有随机 seed，`map.seed` 可为 null，但必须保存完整地图拓扑、明确的 mapGeneratorVersion 和可追溯 sourceId。
 
 当前 AI Worker 输入不包含完整 Voronoi 多边形几何，因此 Schema v1 不要求多边形顶点、边界长度或面积等字段。未来若增加这些特征，必须提升 featureVersion，并明确来源和计算方法。
 
@@ -190,7 +192,7 @@ source.kind 第一版允许：
 
 来源必须包含可追溯 ID。真实存档导入前应剔除昵称、账号、文件路径等非训练必要信息；数据集不保存个人身份信息。
 
-训练/验证/测试切分以 splitGroupId 为分组键。一个完整对局及其所有相邻局面、同 seed 的派生局面必须进入同一 split，禁止按单条 position 随机切分造成泄漏。对局来源不足以隔离时，暂不进入泛化测试集。
+训练/验证/测试切分以关联分组为边界：相同 gameId、splitGroupId 或 mapGeneratorVersion + map.seed 的样本必须进入同一 split。实现时将三个键通过并查集求传递闭包，避免不同身份字段之间的间接关联造成泄漏。禁止按单条 position 随机切分。独立分组不足三个时，拒绝生成虚假的空验证集/测试集。
 
 建议使用规范化内容哈希生成去重指纹，但哈希算法、规范化字段集合和版本必须固定；哈希不是样本身份或数据来源的替代品。
 
@@ -216,8 +218,8 @@ Schema v1 校验器至少检查：
 本文件只完成数据契约，不意味着 N1 完成。后续分项：
 
 - N1-B — Position Suite：建立固定局面目录、分类、稳定 ID、来源与预期战术事实。
-- N1-C — Collector & Validator：从合成 fixture、经验证存档/历史和教师搜索导出 Schema v1，并实现校验器。
-- N1-D — Split & Export：实现按 gameId/seed 分组的数据切分、数据清单、可复现导出和泄漏检查。
+- N1-C — Collector & Validator：实现通用 Schema v1 批量采集 API、正式规则/合法行动复核、结构化隔离报告和 JSON CLI；不同来源需先由专用适配器规范化为 Schema v1。
+- N1-D — Split & Export：实现按 gameId、splitGroupId 和 mapGeneratorVersion+seed 传递关联分组的数据切分、SHA-256 Manifest、可复现 JSON 导出和重新加载校验。
 
 在 N1-C 开始前，必须先核实实际地图生成器版本的来源，以及现有 SearchEngine 是否能输出根行动分布；不能在 Schema 消费端猜测这两项信息。
 

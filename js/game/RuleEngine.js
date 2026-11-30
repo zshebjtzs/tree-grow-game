@@ -1,4 +1,9 @@
 // js/game/RuleEngine.js
+
+// Increment RULES_VERSION whenever gameplay rule semantics change.
+// The current single-mode ruleset is identified as Classic in the dataset contract.
+export const RULESET_ID = 'classic';
+export const RULES_VERSION = 1;
 export class RuleEngine {
     constructor(mapManager) {
         this.mapManager = mapManager;

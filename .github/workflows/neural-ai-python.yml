@@ -1,0 +1,79 @@
+name: Neural AI Python
+
+on:
+  push:
+    branches:
+      - feature/neural-ai
+    paths:
+      - "training/**"
+      - ".github/workflows/neural-ai-python.yml"
+      - "package.json"
+      - "scripts/ai-dataset-*.js"
+      - "scripts/ai-position-fixtures.js"
+      - "scripts/split-ai-dataset.js"
+      - "js/game/**"
+      - "js/ai/TreeGrowAIAdapter.js"
+      - "js/core/MapManager.js"
+  pull_request:
+    branches:
+      - develop-2.0
+    paths:
+      - "training/**"
+      - ".github/workflows/neural-ai-python.yml"
+      - "package.json"
+      - "scripts/ai-dataset-*.js"
+      - "scripts/ai-position-fixtures.js"
+      - "scripts/split-ai-dataset.js"
+      - "js/game/**"
+      - "js/ai/TreeGrowAIAdapter.js"
+      - "js/core/MapManager.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  training-environment:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: training/requirements-cpu.txt
+
+      - name: Install PyTorch CPU baseline
+        run: python -m pip install -r training/requirements-cpu.txt
+
+      - name: Install TreeGrow training package
+        run: python -m pip install --no-deps ./training
+
+      - name: Check training environment
+        run: python -m treegrow_ai.env_check
+
+      - name: Run training environment tests
+        run: python -m unittest discover -s training/tests -v
+
+      - name: Set up Node.js for cross-language dataset validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dataset fixture runtime dependency
+        run: npm install --no-save --no-package-lock --ignore-scripts d3-delaunay@6.0.4
+
+      - name: Export the authoritative JavaScript Position Suite
+        run: node scripts/split-ai-dataset.js --position-suite --output-dir "$RUNNER_TEMP/treegrow-dataset-export" --seed n2-b-cross-language-ci
+
+      - name: Load and verify JavaScript export with Python
+        run: python -m treegrow_ai.dataset_cli --input-dir "$RUNNER_TEMP/treegrow-dataset-export"
+
+      - name: Encode and batch all exported positions
+        run: python -m treegrow_ai.feature_encoder_cli --input-dir "$RUNNER_TEMP/treegrow-dataset-export"
+
+      - name: Run MLP forward-pass and label-coverage baseline
+        run: python -m treegrow_ai.mlp_baseline_cli --input-dir "$RUNNER_TEMP/treegrow-dataset-export" --dry-run
