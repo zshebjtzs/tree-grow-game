@@ -1,0 +1,142 @@
+# Neural AI Dataset Quality Analysis
+
+状态：N1-E 已实现。本文说明 Schema v1 数据质量分析器的指标语义、限制和 CLI。
+
+## 1. 目标与边界
+
+N1-E 在既有 N1-C Collector、N1-D Splitter 和 save-history collector 之上提供独立诊断。它回答：
+
+- 样本来自多少局、多少地图 seed、多少不可拆分组？
+- 局面结构和合法行动规模覆盖范围如何？
+- Teacher Policy、Teacher Value、Outcome 与 Tactical Labels 分别覆盖多少？
+- 教师搜索的完成深度、节点数、耗时和战术准备状态如何分布？
+- Policy 行动是否属于样本记录的合法行动，标签视角和终局结果是否自洽？
+- 当前数据是否满足现有分组切分器的最低结构条件？
+
+分析器不修改样本、不生成标签、不重算正式游戏规则，也不替代 N1-C Validator。输入应是已经由 Collector 验证的 Schema v1 数据集。
+
+## 2. CLI
+
+\`\`\`bash
+npm run analyze:ai-dataset-quality -- \\
+  --input ./dataset/save-history.json \\
+  --output ./dataset/save-history.quality-report.json \\
+  --batch-id manual-import-001
+\`\`\`
+
+- \`--input\`：必需，Schema v1 \`{ "schemaVersion": 1, "samples": [...] }\` 文件。
+- \`--output\`：可选；默认写入 \`<input>.quality-report.json\`。
+- \`--batch-id\`：可选，写入报告用于追踪批次。
+- 输出目录不存在时自动创建。
+- 正常完成且没有完整性错误时退出码为 0；发现完整性错误时仍写出报告并以退出码 2 结束；输入格式或执行失败时退出码为 1。
+
+Node API：
+
+\`\`\`js
+import { analyzeNeuralAIDataset } from './scripts/analyze-ai-dataset-quality.js';
+
+const report = analyzeNeuralAIDataset(samples, { batchId: 'manual-import-001' });
+\`\`\`
+
+## 3. 报告结构
+
+报告版本：\`neural-ai-data-quality-v1\`。
+
+### 3.1 Summary 与独立性
+
+- \`sampleCount\` / \`uniqueSampleIdCount\`：样本总数和唯一 ID 数。
+- \`uniqueGameCount\`：不同 \`gameId\` 数。
+- \`uniqueMapCount\`：不同 \`mapGeneratorVersion + map.seed\` 数；无 seed 的样本计入 \`unknown\` 分布，不伪造地图身份。
+- \`uniqueMapTopologyCount\`：按区域数量、中心坐标和邻接表计算的不同拓扑数。
+- \`independentGroupCount\`：复用 N1-D 的关联语义，对相同 \`gameId\`、\`splitGroupId\`、\`mapGeneratorVersion + map.seed\` 做传递合并后的独立组数。
+- \`largestGameShare\`、\`largestMapShare\`、\`largestSplitGroupShare\`：最大单一来源占总样本比例。
+- \`duplicatePositionStateCount\`：地图、完整 position 快照和 legalActions 完全相同的重复状态数。该项是重复诊断，不自动删除样本。
+
+\`gameId\`、\`splitGroupId\` 或地图 seed 的任何关联都会把样本合并到同一独立组。增加同一局的更多位置不会增加独立组数。
+
+### 3.2 局面结构多样性
+
+对每个样本计算并报告 min / median / p95 / max：
+
+- \`liveNodeCount\`：未标记摧毁的节点数。
+- \`occupiedAreaCount\`：存活节点占据的不同区域数。
+- \`rootCount\`、\`redRootCount\`、\`blueRootCount\`：存活根节点数量。
+- \`frozenNodeCount\`：冻结节点数量。
+- \`branchingNodeCount\`、\`maxChildren\`：存在多个子节点的节点数及最大子节点数。
+- \`maxTreeDepth\`：根据 parentId 计算的最大树深度；无法确定的循环深度不计入数值统计。
+- \`legalActionCount\`：样本记录的合法行动数量。
+
+这些是可复现的结构描述，不直接等同于开局/中盘/残局分类、战术难度或局面强弱。
+
+### 3.3 标签覆盖与一致性
+
+报告分别统计：
+
+- \`teacherPolicy\`
+- \`teacherValue\`
+- \`outcome\`
+- \`tactical\`
+
+Policy 检查：
+- \`chosen-action\` 必须恰好包含一个行动。
+- 每个策略行动必须出现在该样本 \`legalActions\` 中。
+- 概率必须有限、非负；存在行动时概率和必须为 1（容差 \`1e-6\`）。
+- \`perspective\` 必须与 \`position.sideToMove\` 一致。
+- 报告教师 ID、策略标签类型、行动合法率，以及所选行动父节点是 root / non-root 的分布和父节点深度统计。
+
+Outcome 检查：
+- \`gameComplete\` 必须为 true。
+- \`win\` 的 winner、perspective 和 value 必须一致：胜者视角为 +1，另一方视角为 -1。
+- \`draw\` 必须为 winner=null、value=0。
+- 不一致标签记为完整性错误，不尝试自动修复。
+
+Tactical Labels：
+- 只统计样本显式提供的 \`labels.tactical\`。
+- 不从 \`tacticalDecisionComplete\`、搜索深度或局面外观推断某种战术存在或不存在。
+- 没有战术标签会产生覆盖不足警告，但不会单独阻止结构性切分或训练。
+
+### 3.4 教师搜索诊断
+
+统计 \`completedDepth\`、\`nodes\`、\`elapsedMs\`、\`configuredTargetMs\`、\`preparationComplete\` 和 \`tacticalDecisionComplete\`。
+
+这些指标描述教师搜索过程，不证明教师行动最优，也不直接衡量棋力。尤其：
+- \`tacticalDecisionComplete=false\` 不是“局面没有战术”的证据，也不自动代表搜索失败。
+- \`completedDepth=0\` 不能脱离 \`preparationComplete\`、\`nodes\` 和 AI 决策流程语义解释为失败。
+- 未记录的字段保持缺失，不填充为 0 或 false。
+- 当前 save-history collector 产生的 \`chosen-action\` 是教师最终选择，不是根节点访问分布或最优行动集合。
+
+## 4. Readiness 与质量警告
+
+\`readiness.canSplit\` 为 true 的条件：
+1. 没有完整性错误；
+2. 独立组数量至少为 3，符合现有 N1-D Splitter 的硬门槛。
+
+\`readiness.canTrain\` 还要求至少有一条 Teacher Policy，以及至少一条 Teacher Value 或已确认 Outcome 标签。
+
+这只是结构性准入判断，不代表数据量足够、策略多样性充分、教师足够强或模型能够泛化。分析器不设置没有实验依据的最低样本量、战术覆盖率或胜率门槛。
+
+警告包括：
+- 独立组不足；
+- 单一对局、地图或 split group 占比超过 50%；
+- 缺少显式战术标签；
+- 出现完全重复的局面状态；
+- 缺少 Policy 或 Value/Outcome 监督。
+
+完整性错误包括重复 sampleId、非法 Policy 行动、Policy 视角不一致、非法概率，以及 Outcome 语义不一致等。
+
+## 5. 对训练数据的使用建议
+
+1. 保留原始数据集与质量报告；不要因普通局面或没有显式战术标签就自动删除样本。
+2. 先检查完整性错误，再检查独立组、地图拓扑和局面结构分布。
+3. 对局面分布偏斜应先补充缺失来源，而不是通过复制或过采样伪造独立数据。
+4. 不要把教师搜索完成度直接转成标签权重；若将来需要教师可信度权重，必须通过独立固定局面或可验证 oracle 设计校准实验。
+5. 训练、验证和测试仍由 N1-D 按不可拆分组划分；质量分析器不改变切分结果。
+6. 质量报告不启动训练、自我对弈或锦标赛。
+
+## 6. N1-E 验收范围
+
+- 可重复分析 Schema v1 样本并生成版本化 JSON 报告。
+- 覆盖数据独立性、地图拓扑、局面结构、Policy/Outcome 一致性、显式战术标签和教师搜索遥测。
+- 对关键完整性问题给出稳定错误码。
+- 不将搜索 telemetry 冒充战术真值，不把结构性 readiness 冒充棋力结论。
+- 通过 Node 自动化测试；真实 49 样本数据可作为人工回归输入，不要求将用户存档提交到仓库。
