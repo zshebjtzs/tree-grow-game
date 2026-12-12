@@ -53,7 +53,7 @@ function getGroupKeys(sample) {
     const source = isRecord(sample.source) ? sample.source : {};
     // sourceId is intentionally excluded: Schema v1 defines it as a generic
     // traceability identifier, not necessarily an archive identity.
-    for (const field of ['archiveId', 'sourceArchiveId', 'archiveSha256', 'sourceArchiveSha256', 'rawSaveSha256']]) {
+    for (const field of ['archiveId', 'sourceArchiveId', 'archiveSha256', 'sourceArchiveSha256', 'rawSaveSha256']) {
         if (typeof source[field] === 'string' && source[field].trim()) {
             keys.push([`source.${field}`, source[field].trim()]);
         }
