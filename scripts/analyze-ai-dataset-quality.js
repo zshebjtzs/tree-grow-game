@@ -472,9 +472,30 @@ function buildTrainingReadiness({
     } else if (valueCoverage.validCount === 0 && outcomeCoverage.validCount > 0) {
         valueWarnings.push({ code: 'OUTCOME_ONLY', message: 'Current Value supervision comes only from confirmed Outcome labels.' });
     }
-    const valueTeacherCounts = countBy(recordSamples
-        .filter(sample => sample.labels?.teacherValue !== null && sample.labels?.teacherValue !== undefined)
-        .map(sample => sample.labels.teacherValue.teacherId));
+    const valueTeacherSamples = recordSamples.filter(sample =>
+        sample.labels?.teacherValue !== null && sample.labels?.teacherValue !== undefined
+    );
+    const valueTeacherCounts = countBy(valueTeacherSamples.map(sample => sample.labels.teacherValue.teacherId));
+    const valueScaleCounts = countBy(valueTeacherSamples.map(sample => sample.labels.teacherValue.scale));
+    const valuePerspectiveCounts = countBy(valueTeacherSamples.map(sample => sample.labels.teacherValue.perspective));
+    const knownValueScales = Object.keys(valueScaleCounts).filter(key => key !== 'unknown');
+    if (knownValueScales.length > 1) {
+        valueBlockers.push({
+            code: 'VALUE_SCALE_MIXED',
+            observedScales: knownValueScales,
+            message: 'Teacher Value targets with different scales cannot be mixed without an explicit normalization contract.'
+        });
+    }
+    if (valueCoverage.validCount > 0 && outcomeCoverage.validCount > 0) {
+        valueWarnings.push({
+            code: 'MULTIPLE_VALUE_SUPERVISION_PATHS',
+            message: 'Teacher Value and confirmed Outcome are both available; choose or explicitly normalize the training target rather than merging them implicitly.'
+        });
+    }
+    const valueTeacherConcentration = concentrationSummary(valueTeacherCounts, valueCoverage.presentCount);
+    if (valueTeacherConcentration.share !== null && valueTeacherConcentration.share > 0.5) {
+        valueWarnings.push({ code: 'VALUE_TEACHER_CONCENTRATION', ...valueTeacherConcentration });
+    }
     const value = createReadinessStage({
         hardBlockers: valueBlockers,
         evidenceGaps: valueGaps,
@@ -483,9 +504,9 @@ function buildTrainingReadiness({
             teacherValueCoverage: valueCoverage,
             outcomeCoverage,
             teacherDistribution: valueTeacherCounts,
-            teacherScales: countBy(recordSamples
-                .filter(sample => sample.labels?.teacherValue !== null && sample.labels?.teacherValue !== undefined)
-                .map(sample => sample.labels.teacherValue.scale))
+            teacherConcentration: valueTeacherConcentration,
+            teacherScales: valueScaleCounts,
+            teacherPerspectives: valuePerspectiveCounts
         },
         limitations: [
             'Teacher Value estimates and confirmed Outcome targets are different supervision paths and must remain distinguishable in training configuration.'
