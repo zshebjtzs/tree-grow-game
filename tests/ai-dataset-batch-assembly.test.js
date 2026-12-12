@@ -249,3 +249,21 @@ test('assembly CLI refuses to overwrite a non-empty output directory', () => {
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+
+test('assembly CLI rejects output nested inside the source batch root', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-assembly-overlap-'));
+    try {
+        const batchRoot = join(directory, 'batches');
+        writeBatch(batchRoot, [createNeuralAIPositionSamples()[0]], 'overlap');
+        const outputDir = join(batchRoot, 'assembled');
+        const result = run(new URL('../scripts/assemble-ai-dataset-batches.js', import.meta.url), [
+            '--batch-root', batchRoot,
+            '--output-dir', outputDir
+        ]);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /output directory must be outside the source batch root/);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
