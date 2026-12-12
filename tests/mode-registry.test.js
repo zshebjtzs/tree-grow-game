@@ -11,6 +11,7 @@ test('registers and retrieves the Classic mode definition', () => {
     assert.equal(registered.name, '经典模式');
     assert.equal(registered.rulesetId, 'classic');
     assert.equal(registered.rulesVersion, 1);
+    assert.equal(registered.aiProviderId, 'classic-search');
     assert.equal(registry.get('classic'), registered);
     assert.equal(registry.has('classic'), true);
 });
@@ -34,6 +35,7 @@ test('rejects invalid mode definitions', () => {
     assert.throws(() => registry.register({ ...CLASSIC_MODE, rulesetId: null }), TypeError);
     assert.throws(() => registry.register({ ...CLASSIC_MODE, rulesVersion: 0 }), TypeError);
     assert.throws(() => registry.register({ ...CLASSIC_MODE, rulesVersion: 1.5 }), TypeError);
+    assert.throws(() => registry.register({ ...CLASSIC_MODE, aiProviderId: '' }), TypeError);
 });
 
 test('rejects unknown mode lookups instead of falling back to Classic', () => {

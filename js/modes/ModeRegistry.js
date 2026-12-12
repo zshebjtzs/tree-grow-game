@@ -21,6 +21,9 @@ function normalizeModeDefinition(definition) {
         throw new TypeError('Invalid mode definition: rulesVersion must be a positive safe integer');
     }
     normalized.rulesVersion = definition.rulesVersion;
+    if (definition.aiProviderId !== undefined) {
+        normalized.aiProviderId = requireNonEmptyString(definition.aiProviderId, 'aiProviderId');
+    }
 
     return Object.freeze(normalized);
 }
