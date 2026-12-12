@@ -68,3 +68,8 @@ npm run audit:ai-dataset-split -- \
 ```
 
 大型真实数据集及导出文件不提交到 Git。仓库只保留 Schema、工具、自动化测试和轻量级文档。
+
+
+## Manifest version downgrade protection
+
+Manifest v1 compatibility is limited to genuine legacy exports: the manifest must identify the legacy `dataset-split-v1` splitter and must not contain v2-only identity, provenance, or integrity fields. A v2 manifest relabeled as v1 is rejected, including when its v2-only metadata is stripped but its splitter identity remains v2.
