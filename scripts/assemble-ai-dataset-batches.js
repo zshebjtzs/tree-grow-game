@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { validateNeuralAISample } from './ai-dataset-collector.js';
@@ -235,6 +235,10 @@ function writeJson(path, value) {
 async function main() {
     const options = parseArgs(process.argv.slice(2));
     const outputDir = resolve(options.outputDir);
+    const batchRoot = resolve(options.batchRoot);
+    if (outputDir === batchRoot || outputDir.startsWith(`${batchRoot}${sep}`)) {
+        throw new Error('The assembly output directory must be outside the source batch root.');
+    }
     if (existsSync(outputDir) && readdirSync(outputDir).length > 0) {
         throw new Error('refusing to overwrite an existing assembled dataset; choose a new output directory');
     }
