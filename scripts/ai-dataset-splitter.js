@@ -180,6 +180,7 @@ function manifestIdentityPayload(manifest) {
         datasetId: manifest.datasetId,
         datasetVersionId: manifest.datasetVersionId,
         datasetContentSha256: manifest.datasetContentSha256,
+        createdAt: manifest.createdAt,
         versions: manifest.versions,
         inputSummary: manifest.inputSummary,
         sourceFiles: manifest.sourceFiles,
@@ -333,15 +334,31 @@ export function verifyNeuralAIDatasetExport({ splits, manifest }) {
         });
         if (manifest.datasetVersionId !== expectedVersionId) errors.push({ code: 'DATASET_VERSION_ID_MISMATCH' });
         if (!isRecord(manifest.inputSummary) ||
+            !Number.isInteger(manifest.inputSummary.receivedSamples) ||
+            manifest.inputSummary.receivedSamples < manifest.totalSamples ||
             manifest.inputSummary.acceptedSamples !== manifest.totalSamples ||
             manifest.inputSummary.quarantinedSamples !== 0 ||
             manifest.inputSummary.rejectedSamples !== 0) {
             errors.push({ code: 'INPUT_SUMMARY_INVALID' });
         }
+        if (!isRecord(manifest.versions) ||
+            manifest.versions.datasetSchemaVersion !== 1 ||
+            manifest.versions.collectorVersion !== manifest.collectorVersion ||
+            manifest.versions.splitterVersion !== manifest.splitterVersion ||
+            manifest.versions.analyzerVersion !== manifest.analyzerVersion ||
+            !Array.isArray(manifest.versions.rulesetIds) ||
+            !Array.isArray(manifest.versions.rulesVersions) ||
+            !Array.isArray(manifest.versions.mapGeneratorVersions) ||
+            !Array.isArray(manifest.versions.featureVersions) ||
+            manifest.schemaVersion !== 1 ||
+            manifest.hashAlgorithm !== DATASET_HASH_ALGORITHM) {
+            errors.push({ code: 'MANIFEST_VERSION_METADATA_INVALID' });
+        }
         if (!Array.isArray(manifest.sourceFiles) || manifest.sourceFiles.some(file =>
-            !isRecord(file) || typeof file.fileName !== 'string' ||
+            !isRecord(file) || typeof file.fileName !== 'string' || !file.fileName.trim() ||
             !Number.isInteger(file.byteSize) || file.byteSize < 0 ||
-            typeof file.encoding !== 'string' || !/^[a-f0-9]{64}$/i.test(file.sha256 ?? '')
+            typeof file.encoding !== 'string' || !file.encoding.trim() ||
+            !/^[a-f0-9]{64}$/i.test(file.sha256 ?? '')
         )) {
             errors.push({ code: 'SOURCE_FILE_METADATA_INVALID' });
         }
