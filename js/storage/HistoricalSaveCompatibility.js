@@ -14,7 +14,8 @@ function addReason(reasons, code, message) {
  * "Position restorable" means the saved board can be reconstructed.
  * "Replayable" additionally requires a complete, non-empty action history.
  * "Training eligible" additionally requires known, explicitly matching
- * schema, map-generator and ruleset versions.
+ * schema, map-generator and ruleset versions, including agreement between
+ * save-level and history-level ruleset metadata.
  *
  * Game release metadata is reported but is not inferred or used as a proxy
  * for the independently versioned rules and map generator.
@@ -90,12 +91,26 @@ export function assessHistoricalSaveCompatibility(rawData, {
         source.mapGeneratorVersion !== expectedMapGeneratorVersion) {
         addReason(reasons, 'map-generator-version-mismatch', '存档地图生成器版本与目标训练环境不一致。');
     }
+
     if (!Number.isInteger(source.rulesetVersion)) {
-        addReason(reasons, 'ruleset-version-unknown', '缺少规则版本，不能证明行动语义兼容。');
+        addReason(reasons, 'ruleset-version-unknown', '缺少存档规则版本，不能证明行动语义兼容。');
     } else if (!Number.isInteger(expectedRulesetVersion)) {
         addReason(reasons, 'expected-ruleset-version-required', '必须显式指定目标训练规则版本。');
     } else if (source.rulesetVersion !== expectedRulesetVersion) {
         addReason(reasons, 'ruleset-version-mismatch', '存档规则版本与目标训练环境不一致。');
+    }
+
+    if (!Number.isInteger(history.rulesetVersion)) {
+        addReason(reasons, 'history-ruleset-version-unknown', '历史棋谱缺少有效规则版本。');
+    } else if (!Number.isInteger(expectedRulesetVersion) ||
+        history.rulesetVersion !== expectedRulesetVersion) {
+        addReason(reasons, 'history-ruleset-version-mismatch', '历史棋谱规则版本与目标训练环境不一致。');
+    }
+
+    if (Number.isInteger(source.rulesetVersion) &&
+        Number.isInteger(history.rulesetVersion) &&
+        source.rulesetVersion !== history.rulesetVersion) {
+        addReason(reasons, 'source-history-ruleset-version-conflict', '存档元数据与历史棋谱记录的规则版本互相矛盾。');
     }
 
     const versionCompatible =
@@ -104,8 +119,10 @@ export function assessHistoricalSaveCompatibility(rawData, {
         Number.isInteger(expectedMapGeneratorVersion) &&
         source.mapGeneratorVersion === expectedMapGeneratorVersion &&
         Number.isInteger(source.rulesetVersion) &&
+        Number.isInteger(history.rulesetVersion) &&
         Number.isInteger(expectedRulesetVersion) &&
-        source.rulesetVersion === expectedRulesetVersion;
+        source.rulesetVersion === expectedRulesetVersion &&
+        history.rulesetVersion === expectedRulesetVersion;
 
     status.trainingEligible = status.replayable && versionCompatible;
 
