@@ -32,6 +32,7 @@ import { encodeSaveFile, decodeSaveFile } from './storage/SaveCodec.js';
 import { migrateSaveData } from './storage/SaveMigration.js';
 import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.js';
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
+import { SettingsManager } from './settings/SettingsManager.js';
 
 // 1. 初始化各模块
 const appState = new AppState();
@@ -41,6 +42,7 @@ const rulesetRegistry = new RulesetRegistry();
 rulesetRegistry.register(CLASSIC_RULESET);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
+let settingsManager = null;
 function applyTheme(theme, persist = true) {
     const normalizedTheme = theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = normalizedTheme;
@@ -68,7 +70,9 @@ function mountThemeToggle() {
 }
 
 themeToggle?.addEventListener('click', () => {
-    applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+    const nextTheme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    if (settingsManager) settingsManager.set('theme', nextTheme);
+    else applyTheme(nextTheme);
 });
 
 const themeHostObserver = new MutationObserver(mountThemeToggle);
@@ -296,6 +300,12 @@ const aiExplanationStats = document.getElementById('ai-explanation-stats');
 
 presentation = new PresentationController({ render: () => renderGame() });
 const audio = new AudioController();
+function applyGlobalSetting(key, value) {
+    if (key === 'theme') applyTheme(value, false);
+    else if (key === 'animationEnabled') { presentation.animations.setEnabled(value); replayAnimationController?.setEnabled(value); }
+    else if (key === 'soundEnabled') { audio.setMuted(!value); syncAudioControls(); }
+    else if (key === 'soundVolume') { audio.setVolume(value); syncAudioControls(); }
+}
 const matchLifecycle = new MatchLifecycle({
     onDispose: () => {
         invalidateAIRequest();
@@ -347,6 +357,26 @@ document.addEventListener('keydown', event => {
     if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) audio.unlock();
 }, { capture: true });
 syncAudioControls();
+settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
+
+const settingsModal=document.getElementById('global-settings-modal'),settingsDialog=settingsModal?.querySelector('.settings-dialog');
+const settingsTheme=document.getElementById('setting-theme'),settingsAnimation=document.getElementById('setting-animation'),settingsSound=document.getElementById('setting-sound'),settingsVolume=document.getElementById('setting-volume'),settingsVolumeValue=document.getElementById('setting-volume-value'),settingsStatus=document.getElementById('settings-status');
+let settingsReturnFocus=null;
+function syncSettingsDialog(){if(!settingsManager)return;const v=settingsManager.getAll();settingsTheme.value=v.theme;settingsAnimation.checked=v.animationEnabled;settingsSound.checked=v.soundEnabled;settingsVolume.value=String(v.soundVolume);settingsVolumeValue.textContent=`${Math.round(v.soundVolume*100)}%`;}
+function setSettingsStatus(message,isError=false){settingsStatus.textContent=message;settingsStatus.dataset.error=String(isError);}
+function openSettings(){if(!settingsModal||!settingsDialog)return;settingsReturnFocus=document.activeElement;syncSettingsDialog();setSettingsStatus('');settingsModal.hidden=false;settingsDialog.focus();}
+function closeSettings(){if(!settingsModal||settingsModal.hidden)return;settingsModal.hidden=true;settingsReturnFocus?.focus?.();}
+document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',openSettings));document.querySelectorAll('[data-close-settings]').forEach(e=>e.addEventListener('click',closeSettings));document.getElementById('settings-close-btn')?.addEventListener('click',closeSettings);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsModal&&!settingsModal.hidden)closeSettings();});
+settingsTheme?.addEventListener('change',()=>settingsManager.set('theme',settingsTheme.value));settingsAnimation?.addEventListener('change',()=>settingsManager.set('animationEnabled',settingsAnimation.checked));
+settingsSound?.addEventListener('change',()=>{settingsManager.set('soundEnabled',settingsSound.checked);if(settingsSound.checked)audio.unlock().then(()=>audio.play('resume'));else audio.stopAll();});
+settingsVolume?.addEventListener('input',()=>{settingsManager.set('soundVolume',Number(settingsVolume.value));settingsVolumeValue.textContent=`${Math.round(Number(settingsVolume.value)*100)}%`;});
+document.getElementById('settings-export-btn')?.addEventListener('click',()=>{const blob=new Blob([settingsManager.export()],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tree-grow-settings.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setSettingsStatus('设置文件已导出。');});
+const settingsImportFile=document.getElementById('settings-import-file');document.getElementById('settings-import-btn')?.addEventListener('click',()=>settingsImportFile?.click());
+settingsImportFile?.addEventListener('change',async()=>{const file=settingsImportFile.files?.[0];if(!file)return;try{settingsManager.import(await file.text());syncSettingsDialog();setSettingsStatus('设置已导入并立即生效。');}catch(error){setSettingsStatus(error.message||'设置导入失败。',true);}finally{settingsImportFile.value='';}});
+document.getElementById('settings-reset-btn')?.addEventListener('click',()=>{if(!confirm('恢复默认设置？这将覆盖当前的主题、动画和音效偏好。'))return;settingsManager.reset();syncSettingsDialog();setSettingsStatus('已恢复默认设置。');});
+settingsManager.subscribe(()=>{if(settingsModal&&!settingsModal.hidden)syncSettingsDialog();});syncSettingsDialog();
+
 function showFeedback(message, type = 'info', duration = 1900) {
     if (!actionFeedback) return;
     actionFeedback.textContent = message;
@@ -1500,6 +1530,7 @@ function installValidatedReplay(validated, fileName = '存档') {
         ),
         audioScheduler: new ReplayAudioScheduler({ audioController: audio })
     });
+    replayAnimationController.setEnabled(settingsManager.get('animationEnabled'));
     replayController = new ReplayController(replaySession, {
         onChange: event => {
             if (event.type !== 'speed') renderReplayPosition(event.snapshot, event.currentStep);
@@ -1957,13 +1988,13 @@ document.addEventListener('keydown', event => {
 });
 
 function toggleAudioMute() {
-    audio.setMuted(!audio.muted);
+    settingsManager.set('soundEnabled', !settingsManager.get('soundEnabled'));
     if (audio.muted) audio.stopAll();
     syncAudioControls();
     if (!audio.muted) { audio.unlock().then(() => audio.play('resume')); }
 }
 function updateAudioVolume(event) {
-    audio.setVolume(Number(event.target.value));
+    settingsManager.set('soundVolume', Number(event.target.value));
     syncAudioControls();
 }
 audioMuteBtn?.addEventListener('click', toggleAudioMute);

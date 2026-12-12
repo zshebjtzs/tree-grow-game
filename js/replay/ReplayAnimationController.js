@@ -27,6 +27,10 @@ export class ReplayAnimationController {
         this.destroyed = false;
     }
 
+    setEnabled(enabled) {
+        return this.animations.setEnabled(enabled);
+    }
+
     setSpeed(speed) {
         this.speed = this.animations.setSpeed(speed);
         this.audioScheduler?.setSpeed?.(this.speed);
