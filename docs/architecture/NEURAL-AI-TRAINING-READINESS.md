@@ -33,7 +33,7 @@ Teacher ID 分布和集中度作为 evidence / warning，不设新的任意阈�
 - Teacher Value：教师搜索估值，必须保留 teacherId、perspective、scale。
 - Outcome：完整对局的已确认胜负/平局结果。
 
-至少一种路径存在有效样本即可进入受控实验准入。报告分别列出两种路径的有效、无效、缺失计数；仅有一种路径时产生 warning，不能把估值与真实终局结果合并成同一标签。
+至少一种路径存在有效样本即可进入受控实验准入。报告分别列出两种路径的有效、无效、缺失计数；仅有一种路径时产生 warning。若 Teacher Value 出现多个不同 scale，则 Value Ready 被阻断；两种监督路径同时存在时要求训练配置显式选择或归一化，不能把估值与真实终局结果隐式混合。
 
 ## 4. Joint Training Ready
 
