@@ -313,6 +313,61 @@ function classifyValidationError(code) {
     return 'schema-structure';
 }
 
+function buildLabelCoverageDetails(samples, validationReport) {
+    const definitions = {
+        teacherPolicy: ['policy-label'],
+        teacherValue: ['value-label'],
+        outcome: ['outcome-label'],
+        tactical: ['tactical-label']
+    };
+    const invalidByCategory = Object.fromEntries(Object.keys(definitions).map(key => [key, new Set()]));
+    for (const error of validationReport.errors) {
+        for (const [label, categories] of Object.entries(definitions)) {
+            if (categories.includes(error.category) && Number.isInteger(error.recordIndex)) {
+                invalidByCategory[label].add(error.recordIndex);
+            }
+        }
+    }
+    const details = {};
+    for (const [label, categories] of Object.entries(definitions)) {
+        let presentCount = 0;
+        let invalidCount = 0;
+        samples.forEach((sample, index) => {
+            const labels = isRecord(sample?.labels) ? sample.labels : {};
+            const present = label === 'tactical'
+                ? Array.isArray(labels.tactical) && labels.tactical.length > 0
+                : labels[label] !== null && labels[label] !== undefined;
+            if (present) {
+                presentCount++;
+                if (invalidByCategory[label].has(index)) invalidCount++;
+            }
+        });
+        const validCount = presentCount - invalidCount;
+        details[label] = {
+            denominator: samples.length,
+            presentCount,
+            missingCount: samples.length - presentCount,
+            validCount,
+            invalidCount,
+            coverageRate: samples.length ? presentCount / samples.length : null,
+            validCoverageRate: samples.length ? validCount / samples.length : null
+        };
+    }
+    return details;
+}
+
+function concentrationSummary(counts, denominator) {
+    const entries = Object.entries(counts).filter(([key]) => key !== 'unknown')
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const [topKey, count] = entries[0] || [null, 0];
+    return {
+        topKey,
+        count,
+        denominator,
+        share: denominator ? count / denominator : null
+    };
+}
+
 function validateDatasetSamples(samples) {
     const errors = [];
     const errorCodeCounts = {};
@@ -500,7 +555,18 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
             duplicatePositionStateCount: duplicateStateIds.length,
             largestGameShare: topGameShare,
             largestMapShare: topMapShare,
-            largestSplitGroupShare: largestGroupShare
+            largestSplitGroupShare: largestGroupShare,
+            concentration: {
+                game: concentrationSummary(gameCounts, samples.length),
+                mapSeed: concentrationSummary(mapCounts, samples.length),
+                independentGroup: concentrationSummary(countBy(recordSamples.map(sample => {
+                    const keys = deriveIndependentGroups([sample]);
+                    return keys.length ? sample.splitGroupId : null;
+                })), samples.length),
+                sideToMove: concentrationSummary(sideToMoveCounts, recordSamples.length),
+                policyTeacher: concentrationSummary(labelReport.policy.teachers, labelReport.coverage.teacherPolicy),
+                valueTeacher: concentrationSummary(teacherValueCounts, labelReport.coverage.teacherValue)
+            }
         },
         diversity: {
             gameSampleCounts: gameCounts,
