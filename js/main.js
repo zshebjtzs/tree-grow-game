@@ -18,7 +18,7 @@ import { MatchHistory } from './game/MatchHistory.js';
 import { UndoManager } from './game/UndoManager.js';
 import { createRematchConfig } from './app/RematchConfig.js';
 import { normalizeMatchConfig, isAIControlled, getAIConfig, getAISides, getMatchMode } from './app/MatchSides.js';
-import { getDifficultyLabel, DIFFICULTY_LEVELS } from './ai/DifficultyProfiles.js';
+import { getDifficultyLabel } from './ai/DifficultyProfiles.js';
 import { createAIRequestIdentity, matchesAIRequestIdentity } from './ai/AIRequestIdentity.js';
 import { AIWorkerClient } from './ai/AIWorkerClient.js';
 import { TutorialController } from './tutorial/TutorialController.js';
@@ -29,6 +29,7 @@ import { ReplayAudioScheduler } from './replay/ReplayAudioScheduler.js';
 import { ReplayNavigationState } from './replay/ReplayNavigationState.js';
 import { ReplaySaveValidator } from './replay/ReplaySaveValidator.js';
 import { encodeSaveFile, decodeSaveFile } from './storage/SaveCodec.js';
+import { migrateSaveData } from './storage/SaveMigration.js';
 import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.js';
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 
@@ -1043,7 +1044,9 @@ async function loadGame() {
     }
 }
 
-function applyLoadedGameData(data, sourceName = '存档') {
+function applyLoadedGameData(rawData, sourceName = '存档') {
+        const migration = migrateSaveData(rawData);
+        const data = migration.data;
         loadRequestId++;
         // 先在临时对象中完整验证存档，失败时不触碰当前游戏。
         if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length < 20 || data.mapSeeds.length > 100 ||
@@ -1072,11 +1075,7 @@ function applyLoadedGameData(data, sourceName = '存档') {
 
         // Validate all persisted match metadata against the detached game before
         // mutating the currently active match.
-        const restoredConfig = normalizeMatchConfig(data.playersConfig || {
-            mode: data.isAIMode ? 'pve' : 'pvp',
-            playerSide: data.playerSide === 'blue' ? 'blue' : 'red',
-            difficulty: DIFFICULTY_LEVELS.includes(data.difficulty) ? data.difficulty : 'medium'
-        });
+        const restoredConfig = normalizeMatchConfig({ players: data.playersConfig });
         const restoredIsAIMode = getAISides(restoredConfig).length > 0;
         const restoredTracker = MatchTracker.fromJSON(data.matchTracker) ||
             MatchTracker.start(restoredGame, restoredConfig, { historyIncomplete: true });
