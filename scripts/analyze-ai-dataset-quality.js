@@ -524,6 +524,9 @@ function buildTrainingReadiness({
     if (!splitAudit) {
         jointGaps.push({ code: 'SPLIT_AUDIT_MISSING' });
     } else {
+        if (typeof splitAudit.auditVersion !== 'string' || !splitAudit.auditVersion.trim()) {
+            jointGaps.push({ code: 'SPLIT_AUDITOR_VERSION_MISSING' });
+        }
         if (splitAudit.valid !== true) {
             jointBlockers.push({
                 code: 'SPLIT_AUDIT_FAILED',
