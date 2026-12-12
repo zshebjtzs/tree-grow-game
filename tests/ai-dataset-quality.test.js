@@ -385,3 +385,13 @@ test('reports tactical verifier, value and perspective without inferring missing
     assert.equal(report.labels.coverageDetails.tactical.presentCount, 1);
     assert.equal(report.labels.coverageDetails.tactical.denominator, 1);
 });
+
+test('quality report records a stable content hash independent of input ordering', () => {
+    const samples = [createSample(1), createSample(2), createSample(3)];
+    const first = analyzeNeuralAIDataset(samples);
+    const second = analyzeNeuralAIDataset([...samples].reverse());
+
+    assert.match(first.datasetContentSha256, /^[a-f0-9]{64}$/);
+    assert.equal(first.datasetContentSha256, second.datasetContentSha256);
+    assert.equal(first.analyzerVersion, first.reportVersion);
+});
