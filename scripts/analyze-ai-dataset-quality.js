@@ -559,10 +559,12 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
             concentration: {
                 game: concentrationSummary(gameCounts, samples.length),
                 mapSeed: concentrationSummary(mapCounts, samples.length),
-                independentGroup: concentrationSummary(countBy(recordSamples.map(sample => {
-                    const keys = deriveIndependentGroups([sample]);
-                    return keys.length ? sample.splitGroupId : null;
-                })), samples.length),
+                independentGroup: {
+                    topKey: groups.length ? 'largest-independent-group' : null,
+                    count: Math.max(0, ...groups.map(group => group.length)),
+                    denominator: samples.length,
+                    share: samples.length ? Math.max(0, ...groups.map(group => group.length)) / samples.length : null
+                },
                 sideToMove: concentrationSummary(sideToMoveCounts, recordSamples.length),
                 policyTeacher: concentrationSummary(labelReport.policy.teachers, labelReport.coverage.teacherPolicy),
                 valueTeacher: concentrationSummary(teacherValueCounts, labelReport.coverage.teacherValue)
