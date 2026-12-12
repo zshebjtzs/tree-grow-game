@@ -65,14 +65,31 @@ function createDisjointSet(size) {
     return { find, union };
 }
 
-function deriveGroups(samples) {
+function getProvenanceGroupKeys(sample, { includeSourceArchive = true } = {}) {
+    const keys = [
+        `game:${sample.gameId}`,
+        `split-group:${sample.splitGroupId}`
+    ];
+    if (sample.map.seed !== null && sample.map.seed !== undefined) {
+        keys.push(`map:${sample.mapGeneratorVersion}:${sample.map.seed}`);
+    }
+    if (includeSourceArchive && isRecord(sample.source)) {
+        // sourceId remains a generic traceability ID, not an archive identity.
+        for (const field of ['archiveId', 'sourceArchiveId', 'archiveSha256', 'sourceArchiveSha256']) {
+            const value = sample.source[field];
+            if (typeof value === 'string' && value.trim()) {
+                keys.push(`source.${field}:${value.trim()}`);
+            }
+        }
+    }
+    return keys;
+}
+
+function deriveGroups(samples, options = {}) {
     const sets = createDisjointSet(samples.length);
     const firstByKey = new Map();
     samples.forEach((sample, index) => {
-        const keys = [`game:${sample.gameId}`, `split-group:${sample.splitGroupId}`];
-        if (sample.map.seed !== null && sample.map.seed !== undefined) {
-            keys.push(`map:${sample.mapGeneratorVersion}:${sample.map.seed}`);
-        }
+        const keys = getProvenanceGroupKeys(sample, options);
         for (const key of keys) {
             if (firstByKey.has(key)) sets.union(index, firstByKey.get(key));
             else firstByKey.set(key, index);
@@ -127,15 +144,12 @@ function assignGroups(groups, ratios, seed, totalSamples) {
     ]));
 }
 
-function inspectLeakage(splits) {
+function inspectLeakage(splits, options = {}) {
     const locations = new Map();
     const errors = [];
     for (const splitName of SPLIT_NAMES) {
         for (const sample of splits[splitName] || []) {
-            const keys = [`game:${sample.gameId}`, `split-group:${sample.splitGroupId}`];
-            if (sample.map.seed !== null && sample.map.seed !== undefined) {
-                keys.push(`map:${sample.mapGeneratorVersion}:${sample.map.seed}`);
-            }
+            const keys = getProvenanceGroupKeys(sample, options);
             for (const key of keys) {
                 if (locations.has(key) && locations.get(key) !== splitName) {
                     errors.push({ code: 'GROUP_LEAKAGE', key, splits: [locations.get(key), splitName] });
@@ -218,7 +232,7 @@ function createDatasetVersionIdentity({ datasetId, seed, ratios, versions }) {
 function splitStats(samples, ratio) {
     return {
         sampleCount: samples.length,
-        splitGroupCount: new Set(samples.map(sample => sample.splitGroupId)).size,
+        splitGroupCount: deriveGroups(samples).length,
         targetRatio: ratio,
         actualRatio: 0
     };
@@ -291,7 +305,7 @@ export function splitNeuralAIDataset(samples, {
             ...stats[name],
             sha256: sha256(splits[name])
         }])),
-        leakageCheck: { passed: true, checkedKeys: ['gameId', 'splitGroupId', 'mapGeneratorVersion+map.seed'] },
+        leakageCheck: { passed: true, checkedKeys: ['gameId', 'splitGroupId', 'mapGeneratorVersion+map.seed', 'source.archiveId', 'source.sourceArchiveId', 'source.archiveSha256', 'source.sourceArchiveSha256'] },
         sampleSetSha256
     };
     manifest.manifestIdentitySha256 = sha256(manifestIdentityPayload(manifest));
@@ -324,16 +338,16 @@ export function verifyNeuralAIDatasetExport({ splits, manifest }) {
         if (expected?.sha256 !== sha256([...samples].sort((a, b) => String(a?.sampleId ?? '').localeCompare(String(b?.sampleId ?? ''))))) {
             errors.push({ code: 'SPLIT_HASH_MISMATCH', split: name });
         }
-        if (expected?.splitGroupCount !== new Set(samples.map(sample => sample.splitGroupId)).size) {
+        if (expected?.splitGroupCount !== deriveGroups(samples, { includeSourceArchive: manifest.manifestVersion === DATASET_MANIFEST_VERSION }).length) {
             errors.push({ code: 'GROUP_COUNT_MISMATCH', split: name });
         }
     }
     const allSamples = SPLIT_NAMES.flatMap(name => Array.isArray(splits[name]) ? splits[name] : []);
     if (allSamples.length !== manifest.totalSamples) errors.push({ code: 'TOTAL_SAMPLE_COUNT_MISMATCH' });
-    if (deriveGroups(allSamples).length !== manifest.totalGroups) errors.push({ code: 'TOTAL_GROUP_COUNT_MISMATCH' });
+    if (deriveGroups(allSamples, { includeSourceArchive: manifest.manifestVersion === DATASET_MANIFEST_VERSION }).length !== manifest.totalGroups) errors.push({ code: 'TOTAL_GROUP_COUNT_MISMATCH' });
     const sampleIds = allSamples.map(sample => sample.sampleId);
     if (new Set(sampleIds).size !== sampleIds.length) errors.push({ code: 'DUPLICATE_SAMPLE_ID' });
-    errors.push(...inspectLeakage(splits));
+    errors.push(...inspectLeakage(splits, { includeSourceArchive: manifest.manifestVersion === DATASET_MANIFEST_VERSION }));
     const expectedSetHash = sha256([...allSamples].sort((a, b) => a.sampleId.localeCompare(b.sampleId)));
     if (manifest.sampleSetSha256 !== expectedSetHash) errors.push({ code: 'SAMPLE_SET_HASH_MISMATCH' });
     if (manifest.manifestVersion === DATASET_MANIFEST_VERSION) {
