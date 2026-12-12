@@ -102,15 +102,31 @@ test('rejects training when the map generator version differs', () => {
     assert.ok(result.reasons.some(reason => reason.code === 'map-generator-version-mismatch'));
 });
 
-test('rejects training when the ruleset version differs', () => {
-    const result = assessHistoricalSaveCompatibility(createSave({ rulesetVersion: 1 }), {
+test('rejects training when the save ruleset version differs', () => {
+    const raw = createSave();
+    raw.rulesetVersion = 2;
+    const result = assessHistoricalSaveCompatibility(raw, {
         expectedMapGeneratorVersion: 1,
-        expectedRulesetVersion: 2
+        expectedRulesetVersion: 1
     });
 
     assert.equal(result.status.replayable, true);
     assert.equal(result.status.trainingEligible, false);
     assert.ok(result.reasons.some(reason => reason.code === 'ruleset-version-mismatch'));
+});
+
+test('rejects training when the history ruleset version differs from the target', () => {
+    const raw = createSave({ rulesetVersion: 2 });
+    raw.rulesetVersion = 1;
+    const result = assessHistoricalSaveCompatibility(raw, {
+        expectedMapGeneratorVersion: 1,
+        expectedRulesetVersion: 1
+    });
+
+    assert.equal(result.status.replayable, true);
+    assert.equal(result.status.trainingEligible, false);
+    assert.ok(result.reasons.some(reason => reason.code === 'history-ruleset-version-mismatch'));
+    assert.ok(result.reasons.some(reason => reason.code === 'source-history-ruleset-version-conflict'));
 });
 
 test('does not treat a missing schema version as a training-compatible format', () => {
