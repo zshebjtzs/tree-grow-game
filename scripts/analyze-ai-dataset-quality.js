@@ -315,7 +315,7 @@ function classifyValidationError(code) {
 
 function buildLabelCoverageDetails(samples, validationReport) {
     const definitions = {
-        teacherPolicy: ['policy-label'],
+        teacherPolicy: ['policy-label', 'legal-action'],
         teacherValue: ['value-label'],
         outcome: ['outcome-label'],
         tactical: ['tactical-label']
