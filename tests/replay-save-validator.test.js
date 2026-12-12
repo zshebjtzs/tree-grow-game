@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { GameState } from '../js/game/GameState.js';
 import { MatchHistory } from '../js/game/MatchHistory.js';
@@ -146,6 +147,18 @@ test('validates a long skip-only timeline while reusing the prior validated posi
     assert.equal(result.data.gameState.currentTurn, current.gameState.currentTurn);
 });
 
+
+test('validates the checked-in v1.7.0 save example through replay import', () => {
+    const example = JSON.parse(readFileSync(
+        new URL('../docs/examples/tree-grow-v1.7.0-save-example.json', import.meta.url),
+        'utf8'
+    ));
+    const result = ReplaySaveValidator.validate(example);
+    assert.equal(result.metadata.mode, 'pve');
+    assert.equal(result.metadata.mapGeneratorVersion, 1);
+    assert.equal(result.history.historyIncomplete, true);
+    assert.ok(result.warnings.length > 0);
+});
 
 test('uses the shared migration path for v1.7 bare player configuration', () => {
     const { data } = createFixture({ difficulty: 'advanced' });
