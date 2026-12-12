@@ -180,10 +180,19 @@ test('end-to-end assembly output feeds quality analysis, splitting and split aud
         const splitDir = join(directory, 'split');
         const auditPath = join(directory, 'split-audit.json');
         const qualityPath = join(directory, 'quality-report.json');
-        const samples = createNeuralAIPositionSamples();
+        const samples = createNeuralAIPositionSamples().map(sample => ({
+            ...sample,
+            // Keep fixture provenance groups independent so the real splitter can
+            // exercise train/validation/test assignment rather than rejecting one
+            // synthetic super-group.
+            splitGroupId: `assembly-pipeline-${sample.gameId}`
+        }));
+        const firstCut = Math.ceil(samples.length / 3);
+        const secondCut = Math.ceil(samples.length * 2 / 3);
 
-        writeBatch(batchRoot, samples.slice(0, 13), 'batch-one');
-        writeBatch(batchRoot, [...samples.slice(13), samples[0]], 'batch-two', 'easy');
+        writeBatch(batchRoot, samples.slice(0, firstCut), 'batch-one');
+        writeBatch(batchRoot, samples.slice(firstCut, secondCut), 'batch-two', 'easy');
+        writeBatch(batchRoot, [...samples.slice(secondCut), samples[0]], 'batch-three', 'expert');
 
         const assembleCli = run(new URL('../scripts/assemble-ai-dataset-batches.js', import.meta.url), [
             '--batch-root', batchRoot,
