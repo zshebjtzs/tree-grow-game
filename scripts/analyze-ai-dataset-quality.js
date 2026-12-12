@@ -457,8 +457,22 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
             adjacency: sample.map.adjacency
         }) : null
     ));
-    const labelReport = inspectLabels(samples.filter(isRecord));
+    const recordSamples = samples.filter(isRecord);
+    const labelReport = inspectLabels(recordSamples);
     errors.push(...labelReport.errors);
+    const coverageDetails = buildLabelCoverageDetails(samples, validationReport);
+    const sideToMoveCounts = countBy(recordSamples.map(sample => sample.position?.sideToMove));
+    const teacherValueCounts = countBy(recordSamples.map(sample => sample.labels?.teacherValue?.teacherId));
+    const tacticalVerifiers = [];
+    const tacticalValues = [];
+    const tacticalPerspectives = [];
+    for (const sample of recordSamples) {
+        for (const label of Array.isArray(sample.labels?.tactical) ? sample.labels.tactical : []) {
+            tacticalVerifiers.push(label?.verifier);
+            tacticalValues.push(label?.value);
+            tacticalPerspectives.push(label?.perspective);
+        }
+    }
 
     const distributions = {};
     for (const key of [
@@ -574,11 +588,22 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
             gameSampleCounts: gameCounts,
             mapSampleCounts: mapCounts,
             mapTopologyCounts,
+            sideToMoveCounts,
             positionDistributions: distributions
         },
         labels: {
             coverage: labelReport.coverage,
+            coverageDetails,
             policy: labelReport.policy,
+            teacherValue: {
+                teachers: teacherValueCounts,
+                scaleDistribution: countBy(recordSamples.map(sample => sample.labels?.teacherValue?.scale))
+            },
+            tactical: {
+                verifiers: countBy(tacticalVerifiers),
+                values: countBy(tacticalValues),
+                perspectives: countBy(tacticalPerspectives)
+            },
             outcomeDistribution: labelReport.outcomeDistribution,
             tacticalLabelDistribution: labelReport.tacticalLabelDistribution,
             teacherTacticalTelemetry: labelReport.teacherTacticalTelemetry,
