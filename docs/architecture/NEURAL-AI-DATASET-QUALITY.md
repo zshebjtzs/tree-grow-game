@@ -2,6 +2,8 @@
 
 状态：N1-E 已实现并扩展。本文说明 Schema v1 数据质量分析器的指标语义、限制和 CLI。
 
+质量报告包含 `analyzerVersion` 与 `datasetContentSha256`，可与 Manifest / Split Audit 对应。Manifest v2 的数据集身份、版本边界、来源证据和冻结约束见 [NEURAL-AI-DATASET-MANIFEST.md](./NEURAL-AI-DATASET-MANIFEST.md)。
+
 ## 1. 目标与边界
 
 N1-E 在既有 N1-C Collector、N1-D Splitter 和 save-history collector 之上提供独立诊断。它回答：
