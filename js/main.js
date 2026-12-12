@@ -7,9 +7,8 @@ import { CLASSIC_MODE } from './modes/ClassicMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
-import { RuleEngine } from './game/RuleEngine.js';
-import { executeGrowthAction } from './game/GrowthActionService.js';
-import { resolveCombat } from './game/CombatResolver.js';
+import { RulesetRegistry } from './modes/RulesetRegistry.js';
+import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { PresentationController } from './presentation/PresentationController.js';
 import { createCombatEvent } from './presentation/CombatEvent.js';
 import { getCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
@@ -35,6 +34,8 @@ import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 const appState = new AppState();
 const modeRegistry = new ModeRegistry();
 modeRegistry.register(CLASSIC_MODE);
+const rulesetRegistry = new RulesetRegistry();
+rulesetRegistry.register(CLASSIC_RULESET);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
 function applyTheme(theme, persist = true) {
@@ -81,8 +82,13 @@ let matchHistory = null;
 let undoManager = null;
 let lastMatchResult = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
-let game = new GameState();
 const mapManager = new MapManager(1800, 1200);
+function createRulesetForMode(modeId = 'classic') {
+    const mode = modeRegistry.get(modeId);
+    return rulesetRegistry.create(mode.rulesetId, { mapManager });
+}
+let ruleset = createRulesetForMode();
+let game = ruleset.createInitialState();
 let mapAreas = [];
 let mapAreaCount = 50;
 let generationSeed = null;
@@ -107,7 +113,6 @@ const REPLAY_TIMELINE_ROW_HEIGHT = 44;
 let presentation;
 let hoverAreaId = null;
 let feedbackTimeoutId = null;
-let ruleEngine = new RuleEngine(mapManager);
 
 // 2. 游戏阶段与状态变量
 let gamePhase = 'selectRed';
@@ -411,7 +416,7 @@ function undoMatchAction(side) {
     isAnimating = false; isPaused = false; dyingNodes = []; selectedNodeId = null;
     hoverAreaId = null; aiTargetAreaId = null; legalAreaIds = new Set();
     clearCombatExplanation(); clearAIExplanation();
-    game = GameState.fromJSON(result.snapshot.gameState);
+    game = ruleset.restoreState(result.snapshot.gameState);
     matchTracker = result.snapshot.matchTracker ? MatchTracker.fromJSON(result.snapshot.matchTracker) : null;
     lastMatchResult = result.snapshot.lastMatchResult || null;
     if (matchLifecycle.current?.isCompleted) {
@@ -567,9 +572,8 @@ if (aiWorker) {
         }
 
         const beforeActionSnapshot = captureHistorySnapshot();
-        const growthResult = executeGrowthAction({
+        const growthResult = ruleset.executeGrowthAction({
             gameState: game,
-            ruleEngine,
             mapAreas,
             parentNodeId,
             targetAreaId,
@@ -623,8 +627,13 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
             renderGame();
         }
         const enemyBaseId = owner === 'red' ? blueBaseId : redBaseId;
-        if (newNode.areaId === enemyBaseId) {
-            finishMatch(owner, 'enemy_base_reached');
+        const victory = ruleset.getVictoryResult(game, {
+            owner,
+            targetAreaId: newNode.areaId,
+            enemyBaseId
+        });
+        if (victory) {
+            finishMatch(victory.winner, victory.reason);
             showFeedback(`${owner === 'red' ? '红方' : '蓝方'}成功突入敌方基地，获得胜利。`, 'success', 3600);
             audio.play('victory');
             updateUI(); renderGame();
@@ -640,7 +649,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
             recordCompletedGrowth(owner, action, beforeActionSnapshot);
             return;
         }
-        const combat = resolveCombat(game, newNode, rivalNode);
+        const combat = ruleset.resolveCombat(game, newNode, rivalNode);
         const nodesToDelete = [...new Set(combat.nodesToDelete)];
         const freezeTargetId = combat.freezeTargetId;
         const combatEvent = createCombatEvent(game, newNode, rivalNode, combat);
@@ -660,15 +669,12 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
                 if (targetNode) { targetNode.isFrozen = true; audio.play('freeze'); }
             }
             isAnimating = false;
-            const redRoots = game.getPlayerRootNodes('red');
-            const blueRoots = game.getPlayerRootNodes('blue');
-            if (redRoots.length === 0) {
-                finishMatch('blue', 'all_roots_destroyed');
-                showFeedback('红方全部根节点被摧毁，蓝方获胜。', 'success', 3600);
-                audio.play('victory');
-            } else if (blueRoots.length === 0) {
-                finishMatch('red', 'all_roots_destroyed');
-                showFeedback('蓝方全部根节点被摧毁，红方获胜。', 'success', 3600);
+            const victory = ruleset.getVictoryResult(game);
+            if (victory) {
+                finishMatch(victory.winner, victory.reason);
+                const loserLabel = victory.winner === 'red' ? '蓝方' : '红方';
+                const winnerLabel = victory.winner === 'red' ? '红方' : '蓝方';
+                showFeedback(`${loserLabel}全部根节点被摧毁，${winnerLabel}获胜。`, 'success', 3600);
                 audio.play('victory');
             } else performTurnSwitch();
             recordCompletedGrowth(owner, action, beforeActionSnapshot);
@@ -715,20 +721,10 @@ function performTurnSwitch() {
 
     // 以 GameState.currentTurn 为唯一权威来源，避免调用方传错属主。
     // 这里清理的是刚结束行动的玩家；防守方被冻结节点仍保留到其行动结束。
-    const endingOwner = game.currentTurn;
-    const aliveOwnNodes = game.getAliveNodesByOwner(endingOwner);
-    let unfrozenCount = 0;
-    for (const node of aliveOwnNodes) {
-        if (node.isFrozen) {
-            node.isFrozen = false;
-            unfrozenCount++;
-        }
+    const turnResult = ruleset.advanceTurn(game);
+    if (turnResult.unfrozenNodeIds.length > 0) {
+        console.log(`【解冻】${turnResult.endingOwner} 完成行动，解除 ${turnResult.unfrozenNodeIds.length} 个冻结节点。`);
     }
-    if (unfrozenCount > 0) {
-        console.log(`【解冻】${endingOwner} 完成行动，解除 ${unfrozenCount} 个冻结节点。`);
-    }
-
-    game.switchTurn();
     audio.play('turn');
     selectedNodeId = null;
     flashTurnIndicator();
@@ -787,7 +783,7 @@ function triggerAITurn() {
     const gameStateData = game.toJSON();
 
     // 【核心改动】把地图拓扑结构和区域中心直接传过去！
-    const adjacency = ruleEngine.adjacency;
+    const adjacency = ruleset.adjacency;
     const areaCenters = mapAreas.map(area => area.center);
 
     const requestId = ++aiRequestId;
@@ -1136,7 +1132,7 @@ function applyLoadedGameData(data, sourceName = '存档') {
         legalAreaIds = new Set();
 
         // 重建规则引擎
-        ruleEngine = new RuleEngine(mapManager);
+        ruleset = createRulesetForMode('classic');
 
         activeMatchConfig = restoredConfig;
         matchTracker = restoredTracker;
@@ -1728,12 +1724,12 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null) {
     clearCombatExplanation();
 
     // 重置整个游戏到开局状态
-    game = new GameState();
     matchTracker = null;
     matchHistory = null;
     undoManager = null;
     mapAreas = mapManager.generateMap(mapAreaCount, 6, createRandom(generationSeed));
-    ruleEngine = new RuleEngine(mapManager);
+    ruleset = createRulesetForMode('classic');
+    game = ruleset.createInitialState();
     
     gamePhase = 'selectRed';
     redBaseId = null;
@@ -1914,9 +1910,8 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
     const ownBaseId = owner === 'red' ? redBaseId : blueBaseId;
     const enemyBaseId = owner === 'red' ? blueBaseId : redBaseId;
     const beforeActionSnapshot = captureHistorySnapshot();
-    const growthResult = executeGrowthAction({
+    const growthResult = ruleset.executeGrowthAction({
         gameState: game,
-        ruleEngine,
         mapAreas,
         parentNodeId: selectedNodeId,
         targetAreaId: clickedAreaId,
@@ -2000,7 +1995,7 @@ function refreshLegalAreaHighlights() {
     const ownBaseId = game.currentTurn === 'red' ? redBaseId : blueBaseId;
     const enemyBaseId = game.currentTurn === 'red' ? blueBaseId : redBaseId;
     const areaIds = mapAreas.map(area => area.id);
-    legalAreaIds = new Set(ruleEngine.getLegalGrowthAreas(
+    legalAreaIds = new Set(ruleset.getLegalGrowthAreas(
         game,
         parentNode,
         areaIds,
