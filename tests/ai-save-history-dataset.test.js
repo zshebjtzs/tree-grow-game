@@ -291,14 +291,14 @@ test('records byte-exact SHA-256 provenance for plain JSON and TGSV gzip saves',
             }
         ];
         assert.deepEqual(result.report.files.map(file => file.sourceArchive), expected);
-        assert.deepEqual(
-            new Set(result.samples.map(sample => sample.source.rawSaveSha256)),
-            new Set(expected.map(item => item.rawSaveSha256))
-        );
-        for (const sample of result.samples) {
-            assert.ok(Number.isInteger(sample.source.rawSaveSizeBytes));
-            assert.ok(['plain-json-utf8', 'tgsv-gzip-v1'].includes(sample.source.rawSaveEncoding));
-        }
+        // Dataset validation quarantines duplicate sample IDs, while the
+        // per-file report retains provenance for every source representation.
+        assert.equal(result.samples.length, 1);
+        assert.equal(result.samples[0].source.rawSaveSha256, expected[0].rawSaveSha256);
+        assert.ok(Number.isInteger(result.samples[0].source.rawSaveSizeBytes));
+        assert.equal(result.samples[0].source.rawSaveEncoding, 'plain-json-utf8');
+        assert.equal(result.report.quarantined.length, 1);
+        assert.ok(result.report.quarantined[0].errors.some(error => error.code === 'DUPLICATE_SAMPLE_ID'));
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }
