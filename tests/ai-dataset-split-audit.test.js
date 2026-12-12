@@ -128,3 +128,23 @@ test('directory API audits reloaded files without rerunning the splitter', () =>
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+test('directory audit reports missing split files instead of aborting', () => {
+    const result = createExport();
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-split-audit-missing-'));
+    try {
+        for (const split of ['train', 'test']) {
+            writeFileSync(join(directory, `${split}.json`), JSON.stringify({
+                schemaVersion: 1,
+                split,
+                samples: result.splits[split]
+            }));
+        }
+        writeFileSync(join(directory, 'manifest.json'), JSON.stringify(result.manifest));
+        const report = auditNeuralAIDatasetExportDirectory(directory);
+        assert.equal(report.valid, false);
+        assert.equal(report.errors.some(error => error.code === 'SPLIT_FILE_MISSING'), true);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
