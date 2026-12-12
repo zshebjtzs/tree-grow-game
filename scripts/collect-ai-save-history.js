@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 
@@ -26,15 +26,32 @@ function sha256(value) {
     return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
-function readSaveWithMetadata(path) {
-    const bytes = readFileSync(path);
+function describeSaveArchive(path, bytes) {
     const isCompressedSave = bytes.subarray(0, SAVE_MAGIC.length).equals(SAVE_MAGIC);
-    const sourceArchive = {
+    return {
         fileName: basename(path),
         rawSaveSha256: createHash('sha256').update(bytes).digest('hex'),
         rawSaveSizeBytes: bytes.length,
         rawSaveEncoding: isCompressedSave ? 'tgsv-gzip-v1' : 'plain-json-utf8'
     };
+}
+
+export function discoverSaveArchiveFiles(inputDir) {
+    const directory = resolve(inputDir);
+    if (!existsSync(directory)) throw new Error(`Input directory does not exist: ${basename(directory)}`);
+    return readdirSync(directory, { withFileTypes: true })
+        .filter(entry => entry.isFile() && /\\.(sav|json|tgsv)$/i.test(entry.name))
+        .map(entry => join(directory, entry.name))
+        .sort((a, b) => {
+            const left = basename(a);
+            const right = basename(b);
+            return left < right ? -1 : left > right ? 1 : 0;
+        });
+}
+
+function readSaveWithMetadata(path) {
+    const bytes = readFileSync(path);
+    const sourceArchive = describeSaveArchive(path, bytes);
     try {
         const jsonBytes = isCompressedSave
             ? gunzipSync(bytes.subarray(SAVE_MAGIC.length))
@@ -255,19 +272,28 @@ export function buildSaveHistorySamples(rawData, validated, { difficulty = 'hard
 }
 
 function parseArgs(argv) {
-    const options = { inputs: [], output: null, difficulty: 'hard' };
+    const options = { inputs: [], inputDir: null, output: null, batchRoot: null, difficulty: 'hard' };
     for (let index = 0; index < argv.length; index++) {
         const arg = argv[index];
         if (arg === '--input') options.inputs.push(argv[++index] || '');
+        else if (arg === '--input-dir') options.inputDir = argv[++index] || null;
         else if (arg === '--output') options.output = argv[++index] || null;
+        else if (arg === '--batch-root') options.batchRoot = argv[++index] || null;
         else if (arg === '--difficulty') options.difficulty = argv[++index] || '';
         else if (arg === '--help' || arg === '-h') {
-            console.log('Usage: npm run collect:ai-save-history -- --input match.sav [--input another.sav] --output ./save-history-samples.json [--difficulty beginner|easy|medium|hard|expert|master]');
+            console.log('Usage: npm run collect:ai-save-history -- (--input match.sav [--input another.sav] | --input-dir ./save-inbox) (--output ./samples.json | --batch-root ./dataset/batches) [--difficulty beginner|easy|medium|hard|expert|master]');
             process.exit(0);
         } else throw new Error(`Unknown argument: ${arg}`);
     }
-    if (!options.inputs.length || options.inputs.some(path => !path) || !options.output) {
-        throw new Error('At least one --input and one --output are required.');
+    const hasExplicitInputs = options.inputs.length > 0;
+    if (hasExplicitInputs === Boolean(options.inputDir) || options.inputs.some(path => !path)) {
+        throw new Error('Provide exactly one input mode: repeated --input or --input-dir.');
+    }
+    if (Boolean(options.output) === Boolean(options.batchRoot)) {
+        throw new Error('Provide exactly one output mode: --output or --batch-root.');
+    }
+    if (options.inputDir && !options.batchRoot) {
+        throw new Error('--input-dir requires --batch-root; directory intake always creates immutable batches.');
     }
     if (!DIFFICULTY_LEVELS.includes(options.difficulty)) {
         throw new Error(`Unknown difficulty: ${options.difficulty}`);
@@ -312,6 +338,10 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
     const files = [];
     const failures = [];
     const compatibilityRejected = [];
+    const duplicateArchives = [];
+    const duplicateHistories = [];
+    const seenArchiveHashes = new Map();
+    const seenGameIds = new Map();
     for (const inputPath of inputPaths) {
         const fileName = basename(inputPath);
         if (!existsSync(inputPath)) {
@@ -323,6 +353,17 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
             const decoded = readSaveWithMetadata(inputPath);
             const rawData = decoded.rawData;
             sourceArchive = decoded.sourceArchive;
+            const previousArchive = seenArchiveHashes.get(sourceArchive.rawSaveSha256);
+            if (previousArchive) {
+                duplicateArchives.push({
+                    fileName,
+                    sourceArchive,
+                    duplicateOfFileName: previousArchive
+                });
+                continue;
+            }
+            seenArchiveHashes.set(sourceArchive.rawSaveSha256, fileName);
+
             const compatibility = assessHistoricalSaveCompatibility(rawData, {
                 expectedMapGeneratorVersion: MAP_GENERATOR_VERSION,
                 expectedRulesetVersion: RULES_VERSION,
@@ -344,7 +385,20 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
             if (!validated) {
                 throw new Error('Compatibility gate approved the save without returning its validated representation.');
             }
+            const gameId = createGameIdentity(rawData, validated.history);
+            const previousGame = seenGameIds.get(gameId);
+            if (previousGame) {
+                duplicateHistories.push({
+                    fileName,
+                    sourceArchive,
+                    gameId,
+                    duplicateOfFileName: previousGame
+                });
+                continue;
+            }
+
             const result = buildSaveHistorySamples(rawData, validated, { difficulty });
+            seenGameIds.set(gameId, fileName);
             const provenance = {
                 rawSaveSha256: sourceArchive.rawSaveSha256,
                 rawSaveSizeBytes: sourceArchive.rawSaveSizeBytes,
@@ -370,9 +424,22 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
                 }
             });
         } catch (error) {
+            sourceArchive = error.sourceArchive ?? sourceArchive;
+            if (sourceArchive?.rawSaveSha256) {
+                const previousArchive = seenArchiveHashes.get(sourceArchive.rawSaveSha256);
+                if (previousArchive) {
+                    duplicateArchives.push({
+                        fileName,
+                        sourceArchive,
+                        duplicateOfFileName: previousArchive
+                    });
+                    continue;
+                }
+                seenArchiveHashes.set(sourceArchive.rawSaveSha256, fileName);
+            }
             failures.push({
                 fileName,
-                sourceArchive: error.sourceArchive ?? sourceArchive,
+                sourceArchive,
                 error: error.message
             });
         }
@@ -386,8 +453,12 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
             inputFileCount: inputPaths.length,
             importedFileCount: files.length,
             compatibilityRejectedFileCount: compatibilityRejected.length,
+            duplicateArchiveCount: duplicateArchives.length,
+            duplicateHistoryCount: duplicateHistories.length,
             acceptedSampleCount: collection.accepted.length,
             quarantined: collection.quarantined,
+            duplicateArchives,
+            duplicateHistories,
             compatibilityRejected,
             failures,
             files,
