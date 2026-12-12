@@ -8,5 +8,6 @@ export const CLASSIC_MODE = Object.freeze({
     id: 'classic',
     name: '经典模式',
     rulesetId: 'classic',
-    rulesVersion: 1
+    rulesVersion: 1,
+    aiProviderId: 'classic-search'
 });
