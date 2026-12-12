@@ -10,7 +10,7 @@ import { MatchTracker } from '../js/game/MatchTracker.js';
 import { AIController } from '../js/ai/AIController.js';
 import { DIFFICULTY_LEVELS } from '../js/ai/DifficultyProfiles.js';
 import { RULESET_ID, RULES_VERSION } from '../js/game/RuleEngine.js';
-import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
+import { assessHistoricalSaveCompatibility } from '../js/storage/HistoricalSaveCompatibility.js';
 import { collectNeuralAIDataset, DATASET_COLLECTOR_VERSION } from './ai-dataset-collector.js';
 
 const SAVE_MAGIC = Buffer.from([0x54, 0x47, 0x53, 0x56, 0x01, 0x0a]);
@@ -296,26 +296,53 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
     const samples = [];
     const files = [];
     const failures = [];
+    const compatibilityRejected = [];
     for (const inputPath of inputPaths) {
+        const fileName = basename(inputPath);
         if (!existsSync(inputPath)) {
-            failures.push({ fileName: basename(inputPath), error: 'file-not-found' });
+            failures.push({ fileName, error: 'file-not-found' });
             continue;
         }
         try {
             const rawData = readSave(inputPath);
-            const validated = ReplaySaveValidator.validate(rawData);
+            const compatibility = assessHistoricalSaveCompatibility(rawData, {
+                expectedMapGeneratorVersion: MAP_GENERATOR_VERSION,
+                expectedRulesetVersion: RULES_VERSION,
+                includeValidated: true
+            });
+            if (!compatibility.status.trainingEligible) {
+                compatibilityRejected.push({
+                    fileName,
+                    status: compatibility.status,
+                    source: compatibility.source,
+                    history: compatibility.history,
+                    reasons: compatibility.reasons
+                });
+                continue;
+            }
+
+            const validated = compatibility.validated;
+            if (!validated) {
+                throw new Error('Compatibility gate approved the save without returning its validated representation.');
+            }
             const result = buildSaveHistorySamples(rawData, validated, { difficulty });
             samples.push(...result.samples);
             files.push({
-                fileName: basename(inputPath),
+                fileName,
                 gameId: result.gameId,
                 historyActionCount: result.historyActionCount,
                 sampleCount: result.samples.length,
                 skipped: result.skipped,
-                outcomeAttached: result.outcomeAttached
+                outcomeAttached: result.outcomeAttached,
+                compatibility: {
+                    schemaVersion: compatibility.source.schemaVersion,
+                    mapGeneratorVersion: compatibility.source.mapGeneratorVersion,
+                    rulesetVersion: compatibility.source.rulesetVersion,
+                    historyRulesetVersion: compatibility.history.rulesetVersion
+                }
             });
         } catch (error) {
-            failures.push({ fileName: basename(inputPath), error: error.message });
+            failures.push({ fileName, error: error.message });
         }
     }
     const collection = collectNeuralAIDataset(samples, { batchId: 'verified-save-history-import' });
@@ -326,8 +353,10 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
             difficulty,
             inputFileCount: inputPaths.length,
             importedFileCount: files.length,
+            compatibilityRejectedFileCount: compatibilityRejected.length,
             acceptedSampleCount: collection.accepted.length,
             quarantined: collection.quarantined,
+            compatibilityRejected,
             failures,
             files,
             dataQuality: summarizeSaveHistorySamples(collection.accepted)
@@ -345,7 +374,7 @@ async function main() {
     console.log(`[AI Save History] accepted=${samples.length}, importedFiles=${report.importedFileCount}/${report.inputFileCount}`);
     console.log(`[AI Save History] samples: ${outputPath}`);
     console.log(`[AI Save History] report: ${reportPath}`);
-    if (report.failures.length || report.quarantined.length || !samples.length) process.exitCode = 2;
+    if (report.failures.length || report.compatibilityRejected.length || report.quarantined.length || !samples.length) process.exitCode = 2;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
