@@ -18,7 +18,7 @@ from typing import Any
 from torch.utils.data import Dataset
 
 SCHEMA_VERSION = 1
-MANIFEST_VERSION = 1
+MANIFEST_VERSIONS = {1, 2}
 SUPPORTED_FEATURE_VERSIONS = {"raw-state-v1"}
 SPLIT_NAMES = ("train", "validation", "test")
 SOURCE_KINDS = {"synthetic", "save-history", "manual", "teacher-search"}
@@ -294,7 +294,8 @@ def _derive_group_count(samples: Sequence[dict[str, Any]]) -> int:
 
 def _verify_export(splits: Mapping[str, Sequence[dict[str, Any]]], manifest: Any) -> None:
     _require(_is_object(manifest), "manifest must be an object")
-    _require(type(manifest.get("manifestVersion")) is int and manifest["manifestVersion"] == MANIFEST_VERSION,
+    manifest_version = manifest.get("manifestVersion")
+    _require(type(manifest_version) is int and manifest_version in MANIFEST_VERSIONS,
              "unsupported manifestVersion")
     _require(type(manifest.get("schemaVersion")) is int and manifest["schemaVersion"] == SCHEMA_VERSION,
              "manifest schemaVersion mismatch")
@@ -312,9 +313,10 @@ def _verify_export(splits: Mapping[str, Sequence[dict[str, Any]]], manifest: Any
         _require(_is_int(expected.get("sampleCount")) and expected["sampleCount"] == len(samples),
                  f"{split_name}: sampleCount mismatch")
         expected_hash = expected.get("sha256")
-        _require(isinstance(expected_hash, str) and expected_hash == canonical_sha256(samples),
+        hash_samples = sorted(samples, key=lambda sample: sample["sampleId"]) if manifest_version == 2 else samples
+        _require(isinstance(expected_hash, str) and expected_hash == canonical_sha256(hash_samples),
                  f"{split_name}: SHA-256 mismatch")
-        group_count = len({sample["splitGroupId"] for sample in samples})
+        group_count = _derive_group_count(samples) if manifest_version == 2 else len({sample["splitGroupId"] for sample in samples})
         _require(_is_int(expected.get("splitGroupCount")) and expected["splitGroupCount"] == group_count,
                  f"{split_name}: splitGroupCount mismatch")
 
@@ -326,6 +328,12 @@ def _verify_export(splits: Mapping[str, Sequence[dict[str, Any]]], manifest: Any
             seed = sample["map"].get("seed")
             if seed is not None:
                 keys.append(f"map:{sample['mapGeneratorVersion']}:{seed}")
+            if manifest_version == 2:
+                source = sample.get("source", {})
+                for field in ("archiveId", "sourceArchiveId", "archiveSha256", "sourceArchiveSha256", "rawSaveSha256"):
+                    value = source.get(field) if isinstance(source, dict) else None
+                    if isinstance(value, str) and value.strip():
+                        keys.append(f"source.{field}:{value.strip()}")
             for key in keys:
                 previous = locations.get(key)
                 _require(previous is None or previous == split_name,
@@ -338,11 +346,58 @@ def _verify_export(splits: Mapping[str, Sequence[dict[str, Any]]], manifest: Any
     _require(_is_int(manifest.get("totalGroups")) and manifest["totalGroups"] == _derive_group_count(all_samples),
              "manifest totalGroups mismatch")
     ordered_samples = sorted(all_samples, key=lambda sample: sample["sampleId"])
-    _require(manifest.get("sampleSetSha256") == canonical_sha256(ordered_samples),
+    sample_set_hash = canonical_sha256(ordered_samples)
+    _require(manifest.get("sampleSetSha256") == sample_set_hash,
              "manifest sampleSetSha256 mismatch")
     leakage_check = manifest.get("leakageCheck")
     _require(_is_object(leakage_check) and leakage_check.get("passed") is True,
              "manifest does not record a passed leakage check")
+
+    if manifest_version == 2:
+        _require(manifest.get("datasetContentSha256") == sample_set_hash,
+                 "manifest datasetContentSha256 mismatch")
+        dataset_id = f"tg-dataset-{sample_set_hash[:24]}"
+        _require(manifest.get("datasetId") == dataset_id, "manifest datasetId mismatch")
+        versions = manifest.get("versions")
+        _require(_is_object(versions) and versions.get("datasetSchemaVersion") == 1,
+                 "manifest versions metadata is invalid")
+        version_payload = {
+            "manifestVersion": 2,
+            "datasetId": dataset_id,
+            "seed": manifest.get("seed"),
+            "ratios": manifest.get("ratios"),
+            "versions": versions,
+        }
+        expected_version_id = f"tg-version-{canonical_sha256(version_payload)[:24]}"
+        _require(manifest.get("datasetVersionId") == expected_version_id,
+                 "manifest datasetVersionId mismatch")
+        input_summary = manifest.get("inputSummary")
+        _require(_is_object(input_summary) and
+                 input_summary.get("receivedSamples", -1) >= len(all_samples) and
+                 input_summary.get("acceptedSamples") == len(all_samples) and
+                 input_summary.get("rejectedSamples") == 0 and
+                 input_summary.get("quarantinedSamples") == 0,
+                 "manifest inputSummary is invalid")
+        source_files = manifest.get("sourceFiles")
+        _require(isinstance(source_files, list) and all(
+            _is_object(item) and isinstance(item.get("fileName"), str) and item["fileName"].strip() and
+            _is_int(item.get("byteSize")) and isinstance(item.get("encoding"), str) and item["encoding"].strip() and
+            isinstance(item.get("sha256"), str) and len(item["sha256"]) == 64
+            for item in source_files
+        ), "manifest sourceFiles metadata is invalid")
+        created_at = manifest.get("createdAt")
+        _require(isinstance(created_at, str) and bool(created_at.strip()),
+                 "manifest createdAt is invalid")
+        identity_fields = (
+            "datasetId", "datasetVersionId", "datasetContentSha256", "createdAt",
+            "versions", "inputSummary", "sourceFiles", "splitterVersion", "seed",
+            "ratios", "schemaVersion", "collectorVersion", "analyzerVersion",
+            "batchId", "totalSamples", "totalGroups", "splits", "leakageCheck",
+            "sampleSetSha256",
+        )
+        identity_payload = {key: manifest.get(key) for key in identity_fields}
+        _require(manifest.get("manifestIdentitySha256") == canonical_sha256(identity_payload),
+                 "manifest identity SHA-256 mismatch")
 
 
 def load_dataset_export(directory: str | Path) -> dict[str, SchemaV1Dataset]:
