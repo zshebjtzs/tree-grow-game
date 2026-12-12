@@ -296,16 +296,20 @@ function inspectLabels(samples) {
 }
 
 function classifyValidationError(code) {
-    if (code.startsWith('POLICY_')) return 'policy-label';
+    if (code.startsWith('POLICY_') || code.startsWith('CHOSEN_ACTION_')) return 'policy-label';
     if (code.startsWith('TEACHER_VALUE_')) return 'value-label';
     if (code.startsWith('OUTCOME_')) return 'outcome-label';
     if (code.startsWith('TACTICAL_')) return 'tactical-label';
     if (code.startsWith('LEGAL_ACTION')) return 'legal-action';
-    if (code.startsWith('GAME_STATE_') || code.startsWith('NODE_') ||
-        code.startsWith('BASE_') || code === 'TURN_MISMATCH' ||
-        code.startsWith('POSITION_')) return 'state-semantic';
-    if (code.startsWith('MAP_') || code.startsWith('AREA_') ||
-        code.startsWith('ADJACENCY_')) return 'map-semantic';
+    if (code === 'RULESET_UNSUPPORTED' || code === 'RULES_VERSION_UNSUPPORTED' ||
+        code === 'SCHEMA_VERSION_UNSUPPORTED') return 'version-compatibility';
+    if (code === 'GAME_STATE_INVALID' || code === 'TURN_MISMATCH' ||
+        code === 'RED_BASE_ROOT_MISSING' || code === 'BLUE_BASE_ROOT_MISSING') {
+        return 'state-semantic';
+    }
+    if (code.startsWith('NODE_') || code.startsWith('AREA_') ||
+        code.startsWith('ADJACENCY_') || code === 'MAP_SEED_INVALID' ||
+        code === 'BASE_AREA_OUT_OF_RANGE') return 'map-semantic';
     return 'schema-structure';
 }
 
