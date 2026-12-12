@@ -78,7 +78,7 @@ test('reports structural diversity, label coverage and training readiness', () =
     const samples = Array.from({ length: 4 }, (_, index) => createSample(index));
     const report = analyzeNeuralAIDataset(samples, { batchId: 'fixture' });
 
-    assert.equal(report.reportVersion, 'neural-ai-data-quality-v1');
+    assert.equal(report.reportVersion, 'neural-ai-data-quality-v2');
     assert.equal(report.summary.sampleCount, 4);
     assert.equal(report.summary.uniqueGameCount, 4);
     assert.equal(report.summary.uniqueMapCount, 4);
