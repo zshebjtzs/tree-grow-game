@@ -57,11 +57,16 @@ function validateSnapshot(snapshot, mapManager, areaIds, redBaseId, blueBaseId) 
 }
 
 export class ReplaySaveValidator {
-    static validate(rawData) {
+    static validate(rawData, { migration: suppliedMigration = null } = {}) {
         if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
             throw new TypeError('存档必须是 JSON 对象');
         }
-        const migration = migrateSaveData(rawData);
+        const migration = suppliedMigration ?? migrateSaveData(rawData);
+        if (!migration || typeof migration !== 'object' ||
+            !migration.data || typeof migration.data !== 'object' ||
+            !migration.report || typeof migration.report !== 'object') {
+            throw new TypeError('存档迁移结果无效');
+        }
         const data = migration.data;
         if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length < 20 || data.mapSeeds.length > 100 ||
             (data.areaCount != null && data.areaCount !== data.mapSeeds.length) ||
