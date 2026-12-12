@@ -22,7 +22,8 @@ function addReason(reasons, code, message) {
  */
 export function assessHistoricalSaveCompatibility(rawData, {
     expectedMapGeneratorVersion = MAP_GENERATOR_VERSION,
-    expectedRulesetVersion = null
+    expectedRulesetVersion = null,
+    includeValidated = false
 } = {}) {
     const reasons = [];
     let migration;
@@ -64,6 +65,7 @@ export function assessHistoricalSaveCompatibility(rawData, {
             source,
             migration: migration.report,
             history: null,
+            validated: null,
             reasons
         };
     }
@@ -131,6 +133,7 @@ export function assessHistoricalSaveCompatibility(rawData, {
         source,
         migration: migration.report,
         history,
+        validated: includeValidated ? validated : null,
         reasons
     };
 }
