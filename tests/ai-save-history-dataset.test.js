@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 import { GameState } from '../js/game/GameState.js';
 import { MatchHistory } from '../js/game/MatchHistory.js';
 import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
-import { buildSaveHistorySamples, collectSaveHistoryFiles, summarizeSaveHistorySamples, writeJsonFile } from '../scripts/collect-ai-save-history.js';
+import { buildSaveHistorySamples, collectSaveHistoryFiles, createSaveHistoryBatchManifest, discoverSaveArchiveFiles, summarizeSaveHistorySamples, writeJsonFile } from '../scripts/collect-ai-save-history.js';
 
 function createFixture({ includeHistory = true, mapGeneratorVersion = 1, completed = false } = {}) {
     const seeds = Array.from({ length: 50 }, (_, i) => [
@@ -271,10 +273,12 @@ test('records byte-exact SHA-256 provenance for plain JSON and TGSV gzip saves',
         writeFileSync(compressedPath, compressedBytes);
 
         const result = collectSaveHistoryFiles([plainPath, compressedPath], { difficulty: 'beginner' });
-        assert.equal(result.report.importedFileCount, 2);
+        assert.equal(result.report.importedFileCount, 1);
         assert.equal(result.report.failures.length, 0);
         assert.equal(result.report.compatibilityRejectedFileCount, 0);
-        assert.equal(result.report.files[0].gameId, result.report.files[1].gameId);
+        assert.equal(result.report.duplicateHistoryCount, 1);
+        assert.equal(result.report.files.length, 1);
+        assert.equal(result.report.duplicateHistories[0].gameId, result.report.files[0].gameId);
 
         const expected = [
             {
@@ -291,14 +295,14 @@ test('records byte-exact SHA-256 provenance for plain JSON and TGSV gzip saves',
             }
         ];
         assert.deepEqual(result.report.files.map(file => file.sourceArchive), expected);
-        // Dataset validation quarantines duplicate sample IDs, while the
-        // per-file report retains provenance for every source representation.
+        // Different byte encodings of the same complete game history are
+        // classified before teacher inference and do not create duplicate samples.
         assert.equal(result.samples.length, 1);
         assert.equal(result.samples[0].source.rawSaveSha256, expected[0].rawSaveSha256);
         assert.ok(Number.isInteger(result.samples[0].source.rawSaveSizeBytes));
         assert.equal(result.samples[0].source.rawSaveEncoding, 'plain-json-utf8');
-        assert.equal(result.report.quarantined.length, 1);
-        assert.ok(result.report.quarantined[0].errors.some(error => error.code === 'DUPLICATE_SAMPLE_ID'));
+        assert.equal(result.report.quarantined.length, 0);
+        assert.equal(result.report.duplicateHistories[0].sourceArchive.rawSaveSha256, expected[1].rawSaveSha256);
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }
@@ -331,3 +335,135 @@ test('preserves raw file hash for compatibility-rejected and malformed archives'
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+
+test('skips byte-identical archives before compatibility validation and teacher inference', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-identical-archive-'));
+    try {
+        const path = join(directory, 'same-save.json');
+        writeFileSync(path, JSON.stringify(createFixture()), 'utf8');
+        const result = collectSaveHistoryFiles([path, path], { difficulty: 'beginner' });
+
+        assert.equal(result.report.importedFileCount, 1);
+        assert.equal(result.report.duplicateArchiveCount, 1);
+        assert.equal(result.report.duplicateHistoryCount, 0);
+        assert.equal(result.report.duplicateArchives[0].duplicateOfFileName, 'same-save.json');
+        assert.equal(result.samples.length, 1);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('discovers supported save files in deterministic non-recursive order', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-save-inbox-'));
+    try {
+        writeFileSync(join(directory, 'z-last.sav'), 'not parsed by discovery');
+        writeFileSync(join(directory, 'a-first.JSON'), '{}');
+        writeFileSync(join(directory, 'middle.tgsv'), 'not parsed by discovery');
+        writeFileSync(join(directory, 'ignore.txt'), 'ignored');
+        mkdirSyncForTest(join(directory, 'nested'));
+        writeFileSync(join(directory, 'nested', 'hidden.sav'), 'ignored');
+
+        assert.deepEqual(
+            discoverSaveArchiveFiles(directory).map(basename),
+            ['a-first.JSON', 'middle.tgsv', 'z-last.sav']
+        );
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('batch identity is stable across input ordering and teacher configuration changes', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-batch-identity-'));
+    try {
+        const paths = ['one.json', 'two.json'].map(name => {
+            const path = join(directory, name);
+            writeFileSync(path, JSON.stringify(createFixture()), 'utf8');
+            return path;
+        });
+        const sourceArchives = paths.map(path => {
+            const bytes = readFileSync(path);
+            return {
+                fileName: basename(path),
+                rawSaveSha256: createHash('sha256').update(bytes).digest('hex'),
+                rawSaveSizeBytes: bytes.length,
+                rawSaveEncoding: 'plain-json-utf8'
+            };
+        });
+        const { samples, report } = collectSaveHistoryFiles(paths, { difficulty: 'beginner' });
+        const base = createSaveHistoryBatchManifest({ samples, report, difficulty: 'beginner', sourceArchives });
+        const reversed = createSaveHistoryBatchManifest({
+            samples,
+            report,
+            difficulty: 'beginner',
+            sourceArchives: [...sourceArchives].reverse()
+        });
+        const otherTeacher = createSaveHistoryBatchManifest({
+            samples,
+            report,
+            difficulty: 'easy',
+            sourceArchives
+        });
+
+        assert.equal(base.batchId, reversed.batchId);
+        assert.notEqual(base.batchId, otherTeacher.batchId);
+        assert.match(base.batchId, /^tg-save-batch-[a-f0-9]{24}$/);
+        assert.match(base.sampleSetSha256, /^[a-f0-9]{64}$/);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('batch CLI imports an inbox incrementally and skips previously imported archive hashes', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-incremental-import-'));
+    try {
+        const inbox = join(directory, 'inbox');
+        const batchRoot = join(directory, 'batches');
+        mkdirSyncForTest(inbox);
+        const firstPath = join(inbox, '01-first.json');
+        writeFileSync(firstPath, JSON.stringify(createFixture()), 'utf8');
+
+        const cli = fileURLToPath(new URL('../scripts/collect-ai-save-history.js', import.meta.url));
+        const run = () => spawnSync(process.execPath, [
+            cli,
+            '--input-dir', inbox,
+            '--batch-root', batchRoot,
+            '--difficulty', 'beginner'
+        ], { encoding: 'utf8' });
+
+        const first = run();
+        assert.equal(first.status, 0, first.stderr);
+        const firstDirectories = readdirSync(batchRoot).sort();
+        assert.equal(firstDirectories.length, 1);
+        const firstManifest = JSON.parse(readFileSync(join(batchRoot, firstDirectories[0], 'batch-manifest.json'), 'utf8'));
+        assert.equal(firstManifest.inputSummary.importedFiles, 1);
+        assert.equal(firstManifest.inputSummary.acceptedSamples, 1);
+
+        const secondData = createFixture();
+        secondData.generationSeed = 54321;
+        writeFileSync(join(inbox, '02-second.json'), JSON.stringify(secondData), 'utf8');
+        const second = run();
+        assert.equal(second.status, 0, second.stderr);
+        const secondDirectories = readdirSync(batchRoot).sort();
+        assert.equal(secondDirectories.length, 2);
+        const secondBatchDirectory = secondDirectories.find(name => name !== firstDirectories[0]);
+        const secondReport = JSON.parse(readFileSync(join(batchRoot, secondBatchDirectory, 'report.json'), 'utf8'));
+        const secondManifest = JSON.parse(readFileSync(join(batchRoot, secondBatchDirectory, 'batch-manifest.json'), 'utf8'));
+        assert.equal(secondReport.inputFileCount, 2);
+        assert.equal(secondReport.processedFileCount, 1);
+        assert.equal(secondReport.alreadyImportedFileCount, 1);
+        assert.equal(secondManifest.inputSummary.alreadyImportedFiles, 1);
+        assert.equal(secondManifest.inputSummary.importedFiles, 1);
+
+        const third = run();
+        assert.equal(third.status, 0, third.stderr);
+        assert.match(third.stdout, /no new archives/);
+        assert.equal(readdirSync(batchRoot).length, 2);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+function mkdirSyncForTest(path) {
+    mkdirSync(path, { recursive: true });
+}
