@@ -845,7 +845,8 @@ function parseArgs(argv) {
         const arg = argv[index];
         if (arg === '--input') options.input = argv[++index] || null;
         else if (arg === '--output') options.output = argv[++index] || null;
-        else if (arg === '--batch-id') options.batchId = argv[++index] || null;\n        else if (arg === '--split-audit') options.splitAudit = argv[++index] || null;
+        else if (arg === '--batch-id') options.batchId = argv[++index] || null;
+        else if (arg === '--split-audit') options.splitAudit = argv[++index] || null;
         else if (arg === '--help' || arg === '-h') {
             console.log('Usage: npm run analyze:ai-dataset-quality -- --input ./dataset/save-history.json [--output ./dataset/quality-report.json] [--batch-id import-001] [--split-audit ./dataset-export/audit-report.json]');
             process.exit(0);
@@ -860,7 +861,8 @@ export function analyzeNeuralAIDatasetFile(inputPath, { outputPath = null, batch
     if (!isRecord(parsed) || parsed.schemaVersion !== 1 || !Array.isArray(parsed.samples)) {
         throw new TypeError('Input must be a Schema v1 dataset object with a samples array.');
     }
-    const splitAuditReport = splitAudit ? JSON.parse(readFileSync(splitAudit, 'utf8')) : null;\n    const report = analyzeNeuralAIDataset(parsed.samples, { batchId, splitAudit: splitAuditReport });
+    const splitAuditReport = splitAudit ? JSON.parse(readFileSync(splitAudit, 'utf8')) : null;
+    const report = analyzeNeuralAIDataset(parsed.samples, { batchId, splitAudit: splitAuditReport });
     const target = resolve(outputPath || (resolve(inputPath) + '.quality-report.json'));
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, JSON.stringify(report, null, 2) + '\n', 'utf8');
