@@ -13,7 +13,7 @@ N1-E 在既有 N1-C Collector、N1-D Splitter 和 save-history collector 之上�
 - Policy 行动是否属于样本记录的合法行动，标签视角和终局结果是否自洽？
 - 当前数据是否满足现有分组切分器的最低结构条件？
 
-分析器不修改样本、不生成标签、不重算正式游戏规则，也不替代 N1-C Validator。输入应是已经由 Collector 验证的 Schema v1 数据集。
+分析器不修改样本、不生成标签。除原有统计诊断外，v2 会对每条样本重新调用 N1-C 的正式 `validateNeuralAISample()`；该 Validator 使用 `GameState.fromJSON()` 和 `TreeGrowAIAdapter` / 正式规则路径复核状态与合法行动。输入仍应是 Schema v1 数据集，但分析器会独立报告其中发现的无效样本。
 
 ## 2. CLI
 
@@ -95,6 +95,24 @@ Tactical Labels：
 - 不从 \`tacticalDecisionComplete\`、搜索深度或局面外观推断某种战术存在或不存在。
 - 没有战术标签会产生覆盖不足警告，但不会单独阻止结构性切分或训练。
 
+### 3.5 正式样本 Validator 复核（v2）
+
+`validation` 对每条样本调用 `validateNeuralAISample()`，并提供：
+
+- `summary.sampleCount`、`validSampleCount`、`invalidSampleCount`、`errorCount`。
+- `errorCodeCounts`：按稳定 Validator 错误码排序汇总。
+- `errors`：每条错误包含原始错误字段、分类、`sampleId` 和 `recordIndex`。
+
+错误分类包括：
+- `schema-structure`：字段形状、必需字段等结构问题。
+- `version-compatibility`：未知 Schema、Ruleset 或 Rules 版本。
+- `map-semantic`：地图引用、邻接和区域占用等问题。
+- `state-semantic`：GameState 重建、根节点和行动方一致性问题。
+- `legal-action`：存储行动集合与权威 Adapter 结果不一致。
+- `policy-label`、`value-label`、`outcome-label`、`tactical-label`：监督标签契约问题。
+
+Validator 不修复或删除样本。分析器将这些错误并入顶层 `errors`，因此无效样本会阻止当前结构性 readiness。缺失标签与格式错误标签仍需区分：缺失可以是合法的部分监督，格式错误则是完整性错误。
+
 ### 3.4 教师搜索诊断
 
 统计 \`completedDepth\`、\`nodes\`、\`elapsedMs\`、\`configuredTargetMs\`、\`preparationComplete\` 和 \`tacticalDecisionComplete\`。
@@ -122,7 +140,7 @@ Tactical Labels：
 - 出现完全重复的局面状态或训练内容；
 - 缺少 Policy 或 Value/Outcome 监督。
 
-完整性错误包括重复 sampleId、非法 Policy 行动、Policy 视角不一致、非法概率，以及 Outcome 语义不一致等。
+完整性错误包括重复 sampleId、正式 Validator 报告的结构/状态/地图/合法行动/标签错误，以及 Analyzer 自身检测到的重复内容、Policy 视角不一致、概率分布异常和 Outcome 语义不一致等。
 
 ## 5. 对训练数据的使用建议
 
@@ -136,7 +154,7 @@ Tactical Labels：
 ## 6. N1-E 验收范围
 
 - 可重复分析 Schema v1 样本并生成版本化 JSON 报告。
-- 覆盖数据独立性、地图拓扑、局面结构、Policy/Outcome 一致性、显式战术标签和教师搜索遥测。
+- 覆盖数据独立性、地图拓扑、局面结构、正式 Validator 复核、Policy/Value/Outcome 标签契约、显式战术标签和教师搜索遥测。
 - 对关键完整性问题给出稳定错误码。
 - 不将搜索 telemetry 冒充战术真值，不把结构性 readiness 冒充棋力结论。
 - 通过 Node 自动化测试；真实 49 样本数据可作为人工回归输入，不要求将用户存档提交到仓库。
