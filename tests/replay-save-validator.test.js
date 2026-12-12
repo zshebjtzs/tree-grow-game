@@ -147,6 +147,32 @@ test('validates a long skip-only timeline while reusing the prior validated posi
 });
 
 
+test('uses the shared migration path for v1.7 bare player configuration', () => {
+    const { data } = createFixture({ difficulty: 'advanced' });
+    data.isAIMode = true;
+    data.playerSide = 'red';
+    data.playersConfig = {
+        red: { control: 'human', difficulty: null },
+        blue: { control: 'ai', difficulty: 'advanced' }
+    };
+    const result = ReplaySaveValidator.validate(data);
+    assert.deepEqual(result.metadata.playersConfig, data.playersConfig);
+    assert.equal(result.metadata.mode, 'pve');
+    assert.equal(result.metadata.migration.migrations[0].id, 'normalize-player-configuration');
+});
+
+test('uses the shared migration path for legacy saves without playersConfig', () => {
+    const { data } = createFixture({ difficulty: 'advanced' });
+    data.isAIMode = true;
+    data.playerSide = 'blue';
+    const result = ReplaySaveValidator.validate(data);
+    assert.deepEqual(result.metadata.playersConfig, {
+        red: { control: 'ai', difficulty: 'advanced' },
+        blue: { control: 'human', difficulty: null }
+    });
+    assert.equal(result.metadata.migration.migrations[0].id, 'derive-player-configuration-from-legacy-fields');
+});
+
 test('accepts every canonical AI difficulty in replay save metadata', () => {
     for (const difficulty of DIFFICULTY_LEVELS) {
         const { data } = createFixture({ difficulty });
