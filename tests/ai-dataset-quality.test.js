@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { createNeuralAIPositionSamples } from '../scripts/ai-position-fixtures.js';
 import {
     analyzeNeuralAIDataset,
     analyzeNeuralAIDatasetFile
@@ -32,22 +33,22 @@ function createSample(index, overrides = {}) {
             blueBaseId: 4,
             gameState: {
                 nodes: [
-                    { id: 1, owner: 'red', areaId: 1, parentId: null, childrenIds: [2], isRoot: true, isDestroyed: false, isFrozen: false },
-                    { id: 2, owner: 'red', areaId: 2, parentId: 1, childrenIds: [], isRoot: false, isDestroyed: false, isFrozen: false },
-                    { id: 3, owner: 'blue', areaId: 4, parentId: null, childrenIds: [], isRoot: true, isDestroyed: false, isFrozen: false }
+                    { id: 1, x: 0, y: 0, owner: 'red', areaId: 1, parentId: null, childrenIds: [2], isRoot: true, isDestroyed: false, isFrozen: false },
+                    { id: 2, x: 1, y: 0, owner: 'red', areaId: 2, parentId: 1, childrenIds: [], isRoot: false, isDestroyed: false, isFrozen: false },
+                    { id: 3, x: 1, y: 1, owner: 'blue', areaId: 4, parentId: null, childrenIds: [], isRoot: true, isDestroyed: false, isFrozen: false }
                 ],
                 currentTurn: 'red',
                 nodeIdCounter: 3,
                 isGameOver: false
             }
         },
-        legalActions: [{ parentNodeId: 2, targetAreaId: 3 }],
+        legalActions: [{ parentNodeId: 2, targetAreaId: 4 }],
         labels: {
             teacherPolicy: {
                 kind: 'chosen-action',
                 teacherId: 'treegrow-search-hard-classic-v1',
                 perspective: 'red',
-                actions: [{ action: { parentNodeId: 2, targetAreaId: 3 }, probability: 1 }],
+                actions: [{ action: { parentNodeId: 2, targetAreaId: 4 }, probability: 1 }],
                 searchConfig: {
                     completedDepth: 4,
                     nodes: 120,
@@ -194,3 +195,44 @@ test('rejects empty chosen-action labels and invalid policy probabilities', () =
     assert.equal(codes.has('CHOSEN_ACTION_COUNT_INVALID'), true);
     assert.equal(codes.has('POLICY_PROBABILITY_SUM_INVALID'), true);
 });
+
+test('auditor revalidates Schema v1 samples with the authoritative collector validator', () => {
+    const sample = createNeuralAIPositionSamples()[0];
+    const report = analyzeNeuralAIDataset([sample]);
+
+    assert.equal(report.validation.summary.sampleCount, 1);
+    assert.equal(report.validation.summary.validSampleCount, 1);
+    assert.equal(report.validation.summary.invalidSampleCount, 0);
+    assert.equal(report.validation.errors.length, 0);
+    assert.equal(report.errors.length, 0);
+});
+
+test('auditor rejects self-reported legal actions that disagree with the rules adapter', () => {
+    const sample = createSample(1);
+    const forgedAction = { parentNodeId: 999, targetAreaId: 999 };
+    sample.legalActions.push(forgedAction);
+    sample.labels.teacherPolicy.actions = [{ action: forgedAction, probability: 1 }];
+
+    const report = analyzeNeuralAIDataset([sample]);
+    const validationCodes = new Set(report.validation.errors.map(error => error.code));
+
+    assert.equal(validationCodes.has('LEGAL_ACTIONS_MISMATCH'), true);
+    assert.equal(validationCodes.has('POLICY_ACTION_INVALID'), true);
+    assert.equal(report.validation.summary.invalidSampleCount, 1);
+    assert.equal(report.readiness.valid, false);
+    assert.equal(report.readiness.canTrain, false);
+});
+
+test('auditor detects broken parent-child state references through GameState.fromJSON', () => {
+    const sample = createSample(1);
+    sample.position.gameState.nodes[1].parentId = null;
+
+    const report = analyzeNeuralAIDataset([sample]);
+    assert.equal(
+        report.validation.errors.some(error => error.code === 'GAME_STATE_INVALID'),
+        true
+    );
+    assert.equal(report.validation.summary.invalidSampleCount, 1);
+    assert.equal(report.readiness.valid, false);
+});
+
