@@ -35,10 +35,10 @@ The collector scans existing batch manifests under `--batch-root` before process
 - A byte-identical archive repeated in the current inbox is processed once.
 - Two differently encoded files that reconstruct the same complete game history are classified as duplicate histories; only the first is teacher-labeled.
 - The generic `sourceId` is not used as an archive identity. Accepted samples retain `source.rawSaveSha256`, raw byte size, and encoding.
-- If every discovered archive was imported previously, the command exits successfully without creating another batch.
+- If every discovered archive was imported previously under the same teacher/runtime configuration, the command exits successfully without creating another batch. A different difficulty or importer/runtime version creates a distinct batch so the same history can receive a separate teacher label set.
 - Batch directories are never overwritten. A conflicting existing batch directory causes the command to fail.
 
-The batch ID is deterministic for the unique source archive hash set and the collector, teacher, ruleset, rules, map-generator, feature, and difficulty configuration. `createdAt` is informational and is not part of the batch identity. The identity hash is a reproducibility identifier, not a cryptographic signature.
+The batch ID is deterministic for the unique source archive hash set and the save-history importer, collector, teacher, ruleset, rules, map-generator, feature, and difficulty configuration. The configuration fingerprint is also used by the import registry: the same archive may be imported again under a different teacher difficulty or importer version. Sample IDs include the teacher identity so alternate teacher labels do not collide when batches are later assembled. `createdAt` is informational and is not part of the batch identity. The identity hash is a reproducibility identifier, not a cryptographic signature.
 
 ## 3. Legacy explicit-file workflow
 
