@@ -537,6 +537,9 @@ if (aiWorker) {
             console.warn('忽略未知 AI Worker 消息类型:', e.data.type);
             return;
         }
+        // A terminal response consumes this request. Duplicate decisions must
+        // not be able to apply the same action twice within one match session.
+        aiRequestSessionId = null;
         // 1. 优先判断 AI 有没有抛出致命报错
         if (e.data.error) {
             console.error('❌ 收到 AI 内部报错:', e.data.error);
