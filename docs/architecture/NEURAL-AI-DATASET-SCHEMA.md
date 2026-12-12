@@ -190,9 +190,9 @@ source.kind 第一版允许：
 - manual：人工构造并经规则校验的局面；
 - teacher-search：由教师搜索补充的标签。
 
-来源必须包含可追溯 ID。真实存档导入前应剔除昵称、账号、文件路径等非训练必要信息；数据集不保存个人身份信息。
+来源必须包含可追溯 ID。真实存档导入前应剔除昵称、账号、文件路径等非训练必要信息；数据集不保存个人身份信息。若采集器能提供归档级身份，可在 source 中附加可选的 archiveId / sourceArchiveId 或 archiveSha256 / sourceArchiveSha256。它们用于识别来自同一原始归档的样本；不能把通用 sourceId 自动解释为归档 ID。
 
-训练/验证/测试切分以关联分组为边界：相同 gameId、splitGroupId 或 mapGeneratorVersion + map.seed 的样本必须进入同一 split。实现时将三个键通过并查集求传递闭包，避免不同身份字段之间的间接关联造成泄漏。禁止按单条 position 随机切分。独立分组不足三个时，拒绝生成虚假的空验证集/测试集。
+训练/验证/测试切分以关联分组为边界：相同 gameId、splitGroupId 或 mapGeneratorVersion + map.seed 的样本必须进入同一 split；若显式提供归档级 source 字段，也必须保持在同一 split。相同规范化地图与 position 状态不得跨 split，即使 sampleId、标签、source 元数据或对象键顺序不同。实现时将三个键通过并查集求传递闭包，避免不同身份字段之间的间接关联造成泄漏。禁止按单条 position 随机切分。独立分组不足三个时，拒绝生成虚假的空验证集/测试集。
 
 建议使用规范化内容哈希生成去重指纹，但哈希算法、规范化字段集合和版本必须固定；哈希不是样本身份或数据来源的替代品。
 

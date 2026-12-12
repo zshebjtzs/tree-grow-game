@@ -1,6 +1,8 @@
 # Neural AI Dataset Quality Analysis
 
-状态：N1-E 已实现。本文说明 Schema v1 数据质量分析器的指标语义、限制和 CLI。
+状态：N1-E 已实现并扩展。本文说明 Schema v1 数据质量分析器的指标语义、限制和 CLI。
+
+质量报告包含 `analyzerVersion` 与 `datasetContentSha256`，可与 Manifest / Split Audit 对应。 多阶段准入状态（Policy / Value / Joint）及旧 `canTrain` 兼容语义见 [NEURAL-AI-TRAINING-READINESS.md](./NEURAL-AI-TRAINING-READINESS.md)。Manifest v2 的数据集身份、版本边界、来源证据和冻结约束见 [NEURAL-AI-DATASET-MANIFEST.md](./NEURAL-AI-DATASET-MANIFEST.md)。
 
 ## 1. 目标与边界
 
@@ -13,7 +15,7 @@ N1-E 在既有 N1-C Collector、N1-D Splitter 和 save-history collector 之上�
 - Policy 行动是否属于样本记录的合法行动，标签视角和终局结果是否自洽？
 - 当前数据是否满足现有分组切分器的最低结构条件？
 
-分析器不修改样本、不生成标签、不重算正式游戏规则，也不替代 N1-C Validator。输入应是已经由 Collector 验证的 Schema v1 数据集。
+分析器不修改样本、不生成标签。除原有统计诊断外，v2 会对每条样本重新调用 N1-C 的正式 `validateNeuralAISample()`；该 Validator 使用 `GameState.fromJSON()` 和 `TreeGrowAIAdapter` / 正式规则路径复核状态与合法行动。输入仍应是 Schema v1 数据集，但分析器会独立报告其中发现的无效样本。
 
 ## 2. CLI
 
@@ -40,7 +42,7 @@ const report = analyzeNeuralAIDataset(samples, { batchId: 'manual-import-001' })
 
 ## 3. 报告结构
 
-报告版本：\`neural-ai-data-quality-v1\`。
+报告版本：\`neural-ai-data-quality-v2\`。v2 保留既有统计字段，并增加正式 Validator 复核、按标签的有效/无效覆盖率、行动方分布和集中度统计。
 
 ### 3.1 Summary 与独立性
 
@@ -64,7 +66,7 @@ const report = analyzeNeuralAIDataset(samples, { batchId: 'manual-import-001' })
 - \`frozenNodeCount\`：冻结节点数量。
 - \`branchingNodeCount\`、\`maxChildren\`：存在多个子节点的节点数及最大子节点数。
 - \`maxTreeDepth\`：根据 parentId 计算的最大树深度；无法确定的循环深度不计入数值统计。
-- \`legalActionCount\`：样本记录的合法行动数量。
+- \`legalActionCount\`：样本记录的合法行动数量。\n- \`sideToMoveCounts\`：当前行动方分布；分母为可解析样本数，不将缺失行动方填成 red 或 blue。
 
 这些是可复现的结构描述，不直接等同于开局/中盘/残局分类、战术难度或局面强弱。
 
@@ -95,7 +97,33 @@ Tactical Labels：
 - 不从 \`tacticalDecisionComplete\`、搜索深度或局面外观推断某种战术存在或不存在。
 - 没有战术标签会产生覆盖不足警告，但不会单独阻止结构性切分或训练。
 
-### 3.4 教师搜索诊断
+标签覆盖明细使用 `coverageDetails`，每类标签均报告：
+- `denominator`：全部输入样本数。
+- `presentCount` / `missingCount`：显式存在与缺失的样本数。
+- `validCount` / `invalidCount`：正式 Validator 判定有效与无效的标签样本数。
+- `coverageRate` / `validCoverageRate`：分别以全部样本为分母计算的比例。
+
+缺失标签不自动视为错误，也不会伪装成零值。另提供 Teacher Value 的 teacherId / scale 分布，以及 Tactical Label 的 verifier / value / perspective 分布。
+
+### 3.5 正式样本 Validator 复核（v2）
+
+`validation` 对每条样本调用 `validateNeuralAISample()`，并提供：
+
+- `summary.sampleCount`、`validSampleCount`、`invalidSampleCount`、`errorCount`。
+- `errorCodeCounts`：按稳定 Validator 错误码排序汇总。
+- `errors`：每条错误包含原始错误字段、分类、`sampleId` 和 `recordIndex`。
+
+错误分类包括：
+- `schema-structure`：字段形状、必需字段等结构问题。
+- `version-compatibility`：未知 Schema、Ruleset 或 Rules 版本。
+- `map-semantic`：地图引用、邻接和区域占用等问题。
+- `state-semantic`：GameState 重建、根节点和行动方一致性问题。
+- `legal-action`：存储行动集合与权威 Adapter 结果不一致。
+- `policy-label`、`value-label`、`outcome-label`、`tactical-label`：监督标签契约问题。
+
+Validator 不修复或删除样本。分析器将这些错误并入顶层 `errors`，因此无效样本会阻止当前结构性 readiness。缺失标签与格式错误标签仍需区分：缺失可以是合法的部分监督，格式错误则是完整性错误。
+
+### 3.6 行动方、Teacher 与战术分布（v2）\n\n- \`summary.concentration\` 给出 game、map seed、最大不可拆分组、side to move、Policy Teacher、Value Teacher 的头部集中度。每项均包含 topKey、count、denominator 和 share；没有可用观测时 share 为 null。\n- \`labels.teacherValue\` 统计 Value Teacher ID 和估值 scale。\n- \`labels.tactical\` 统计显式战术标签的 verifier、value 和 perspective。\n- 集中度统计是原始描述量，不新增训练硬门槛；小样本应结合 denominator 阅读，不把比例误解为稳定总体估计。\n\n### 3.7 教师搜索诊断
 
 统计 \`completedDepth\`、\`nodes\`、\`elapsedMs\`、\`configuredTargetMs\`、\`preparationComplete\` 和 \`tacticalDecisionComplete\`。
 
@@ -122,7 +150,7 @@ Tactical Labels：
 - 出现完全重复的局面状态或训练内容；
 - 缺少 Policy 或 Value/Outcome 监督。
 
-完整性错误包括重复 sampleId、非法 Policy 行动、Policy 视角不一致、非法概率，以及 Outcome 语义不一致等。
+完整性错误包括重复 sampleId、正式 Validator 报告的结构/状态/地图/合法行动/标签错误，以及 Analyzer 自身检测到的重复内容、Policy 视角不一致、概率分布异常和 Outcome 语义不一致等。
 
 ## 5. 对训练数据的使用建议
 
@@ -133,10 +161,10 @@ Tactical Labels：
 5. 训练、验证和测试仍由 N1-D 按不可拆分组划分；质量分析器不改变切分结果。
 6. 质量报告不启动训练、自我对弈或锦标赛。
 
-## 6. N1-E 验收范围
+## 6. Split 导出物独立审计（N1-D / Issue #82）\n\n使用 \`npm run audit:ai-dataset-split -- --input-dir ./dataset-export --output ./dataset-export/audit-report.json\` 审计已写盘的 train.json、validation.json、test.json 和 manifest.json。该命令只读取导出物，不重新运行 Splitter、不修复数据。\n\n审计包括 Manifest 哈希/样本数/独立组数、重复 sampleId、gameId、splitGroupId、mapGeneratorVersion+seed 的跨 split 关联、规范化 position 状态指纹和训练内容指纹。相同局面即使标签、source 元数据、样本 ID 或对象键顺序不同，也会被识别为同一状态。数组顺序不影响 split 哈希复核。\n\n来源归档关联仅在显式提供 \`source.archiveId\`、\`source.sourceArchiveId\`、\`source.archiveSha256\` 或 \`source.sourceArchiveSha256\` 时启用。Schema v1 的通用 \`source.sourceId\` 不被当作归档身份，避免把不同数据来源错误合并。缺失或无法读取的 split / Manifest 会产生独立错误。\n\n## 7. N1-E 验收范围
 
 - 可重复分析 Schema v1 样本并生成版本化 JSON 报告。
-- 覆盖数据独立性、地图拓扑、局面结构、Policy/Outcome 一致性、显式战术标签和教师搜索遥测。
+- 覆盖数据独立性、地图拓扑、局面结构、正式 Validator 复核、Policy/Value/Outcome 标签契约、显式战术标签和教师搜索遥测。
 - 对关键完整性问题给出稳定错误码。
 - 不将搜索 telemetry 冒充战术真值，不把结构性 readiness 冒充棋力结论。
 - 通过 Node 自动化测试；真实 49 样本数据可作为人工回归输入，不要求将用户存档提交到仓库。

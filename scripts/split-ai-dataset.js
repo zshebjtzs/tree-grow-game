@@ -1,10 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { splitNeuralAIDataset, verifyNeuralAIDatasetExport } from './ai-dataset-splitter.js';
 import { createNeuralAIPositionSamples } from './ai-position-fixtures.js';
 
 function parseArgs(argv) {
-    const options = { input: null, outputDir: null, seed: 'treegrow-dataset-split-v1', positionSuite: false };
+    const options = { input: null, outputDir: null, seed: 'treegrow-dataset-split-v2', positionSuite: false };
     for (let index = 0; index < argv.length; index++) {
         const arg = argv[index];
         if (arg === '--input') options.input = argv[++index] || null;
@@ -12,7 +13,7 @@ function parseArgs(argv) {
         else if (arg === '--seed') options.seed = argv[++index] || null;
         else if (arg === '--position-suite') options.positionSuite = true;
         else if (arg === '--help' || arg === '-h') {
-            console.log('Usage: npm run split:ai-dataset -- (--input dataset.json | --position-suite) --output-dir ./dataset-export [--seed split-v1]');
+            console.log('Usage: npm run split:ai-dataset -- (--input dataset.json | --position-suite) --output-dir ./dataset-export [--seed split-v2]');
             process.exit(0);
         } else throw new Error(`Unknown argument: ${arg}`);
     }
@@ -23,25 +24,38 @@ function parseArgs(argv) {
 }
 
 function writeJson(path, value) {
-    writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+    writeFileSync(path, `${JSON.stringify(value, null, 2)}
+`);
 }
 
 function main() {
     const options = parseArgs(process.argv.slice(2));
     const inputPath = options.input ? resolve(options.input) : null;
     const outputDir = resolve(options.outputDir);
+    if (existsSync(outputDir) && readdirSync(outputDir).length > 0) {
+        throw new Error('refusing to overwrite an existing dataset export; choose a new output directory');
+    }
     let samples;
+    let sourceFiles = [];
     if (options.positionSuite) {
         samples = createNeuralAIPositionSamples();
     } else {
-        const parsed = JSON.parse(readFileSync(inputPath, 'utf8'));
+        const inputBytes = readFileSync(inputPath);
+        const parsed = JSON.parse(inputBytes.toString('utf8'));
+        sourceFiles = [{
+            fileName: basename(inputPath),
+            byteSize: inputBytes.length,
+            encoding: 'utf-8',
+            sha256: createHash('sha256').update(inputBytes).digest('hex')
+        }];
         samples = Array.isArray(parsed) ? parsed : parsed?.samples;
         if (!Array.isArray(samples)) throw new TypeError('Input JSON must be an array or contain a samples array.');
     }
 
     const result = splitNeuralAIDataset(samples, {
         seed: options.seed,
-        batchId: options.positionSuite ? 'position-suite-v1' : inputPath
+        batchId: options.positionSuite ? 'position-suite-v1' : basename(inputPath),
+        sourceFiles
     });
     mkdirSync(outputDir, { recursive: true });
     for (const name of ['train', 'validation', 'test']) {
