@@ -333,6 +333,156 @@ export function writeJsonFile(path, value) {
     writeFileSync(outputPath, JSON.stringify(value, null, 2) + '\n', 'utf8');
     return outputPath;
 }
+function inspectArchiveFile(path) {
+    try {
+        const bytes = readFileSync(path);
+        return { path, sourceArchive: describeSaveArchive(path, bytes) };
+    } catch (error) {
+        return { path, fileName: basename(path), error: error.code || error.message };
+    }
+}
+
+export function findPreviouslyImportedSaveArchives(batchRoot) {
+    const root = resolve(batchRoot);
+    const imported = new Map();
+    if (!existsSync(root)) return imported;
+    const entries = readdirSync(root, { withFileTypes: true })
+        .filter(entry => entry.isDirectory())
+        .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    for (const entry of entries) {
+        const manifestPath = join(root, entry.name, 'batch-manifest.json');
+        if (!existsSync(manifestPath)) continue;
+        let manifest;
+        try {
+            manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+        } catch (error) {
+            throw new Error(`Cannot read existing batch manifest ${entry.name}: ${error.message}`);
+        }
+        if (manifest.batchManifestVersion !== 1 || !Array.isArray(manifest.sourceArchives)) {
+            throw new Error(`Existing batch manifest ${entry.name} has an unsupported or incomplete format.`);
+        }
+        for (const archive of manifest.sourceArchives) {
+            if (typeof archive?.rawSaveSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(archive.rawSaveSha256)) {
+                throw new Error(`Existing batch manifest ${entry.name} contains invalid source archive metadata.`);
+            }
+            if (!imported.has(archive.rawSaveSha256)) imported.set(archive.rawSaveSha256, manifest.batchId);
+        }
+    }
+    return imported;
+}
+
+export function createSaveHistoryBatchManifest({
+    samples,
+    report,
+    difficulty,
+    sourceArchives,
+    preSkipped = []
+}) {
+    const archivesByHash = new Map();
+    for (const archive of sourceArchives) {
+        if (archive?.rawSaveSha256 && !archivesByHash.has(archive.rawSaveSha256)) {
+            archivesByHash.set(archive.rawSaveSha256, {
+                fileName: archive.fileName,
+                rawSaveSha256: archive.rawSaveSha256,
+                rawSaveSizeBytes: archive.rawSaveSizeBytes,
+                rawSaveEncoding: archive.rawSaveEncoding
+            });
+        }
+    }
+    const normalizedArchives = [...archivesByHash.values()]
+        .sort((a, b) => a.rawSaveSha256.localeCompare(b.rawSaveSha256));
+    const teacherId = `treegrow-search-${difficulty}-classic-v${RULES_VERSION}`;
+    const identity = {
+        sourceArchiveHashes: normalizedArchives.map(archive => archive.rawSaveSha256),
+        failedInputs: (report.failures || [])
+            .filter(item => !item.sourceArchive?.rawSaveSha256)
+            .map(item => ({ fileName: item.fileName, error: item.error }))
+            .sort((a, b) => a.fileName.localeCompare(b.fileName) || a.error.localeCompare(b.error)),
+        collectorVersion: DATASET_COLLECTOR_VERSION,
+        teacherId,
+        difficulty,
+        rulesetId: RULESET_ID,
+        rulesVersion: `classic-v${RULES_VERSION}`,
+        mapGeneratorVersion: String(MAP_GENERATOR_VERSION),
+        featureVersion: 'raw-state-v1'
+    };
+    const identitySha256 = sha256(identity);
+    const duplicateArchiveFiles = (report.duplicateArchiveCount || 0) +
+        preSkipped.filter(item => item.reason === 'duplicate-archive-in-input').length;
+    const alreadyImportedFiles = preSkipped.filter(item => item.reason === 'already-imported').length;
+    return {
+        batchManifestVersion: 1,
+        batchId: `tg-save-batch-${identitySha256.slice(0, 24)}`,
+        createdAt: new Date().toISOString(),
+        batchIdentitySha256: identitySha256,
+        identity,
+        versions: {
+            collectorVersion: DATASET_COLLECTOR_VERSION,
+            teacherId,
+            difficulty,
+            rulesetId: RULESET_ID,
+            rulesVersion: `classic-v${RULES_VERSION}`,
+            mapGeneratorVersion: String(MAP_GENERATOR_VERSION),
+            featureVersion: 'raw-state-v1'
+        },
+        sourceArchives: normalizedArchives,
+        inputSummary: {
+            receivedFiles: report.inputFileCount,
+            processedFiles: report.processedFileCount ?? report.inputFileCount,
+            importedFiles: report.importedFileCount,
+            compatibilityRejectedFiles: report.compatibilityRejectedFileCount,
+            failedFiles: report.failures.length,
+            duplicateArchiveFiles,
+            duplicateHistoryFiles: report.duplicateHistoryCount || 0,
+            alreadyImportedFiles,
+            acceptedSamples: report.acceptedSampleCount,
+            quarantinedSamples: report.quarantined.length
+        },
+        sampleCount: samples.length,
+        sampleSetSha256: sha256([...samples].sort((a, b) => a.sampleId.localeCompare(b.sampleId)))
+    };
+}
+
+function prepareBatchInputs(inputPaths, batchRoot) {
+    const previouslyImported = findPreviouslyImportedSaveArchives(batchRoot);
+    const seenInCurrentInput = new Map();
+    const processPaths = [];
+    const sourceArchives = [];
+    const preSkipped = [];
+    for (const inputPath of inputPaths) {
+        const inspected = inspectArchiveFile(inputPath);
+        if (!inspected.sourceArchive) {
+            processPaths.push(inputPath);
+            continue;
+        }
+        const archive = inspected.sourceArchive;
+        const existingBatchId = previouslyImported.get(archive.rawSaveSha256);
+        if (existingBatchId) {
+            preSkipped.push({
+                fileName: archive.fileName,
+                sourceArchive: archive,
+                reason: 'already-imported',
+                existingBatchId
+            });
+            continue;
+        }
+        const previousFileName = seenInCurrentInput.get(archive.rawSaveSha256);
+        if (previousFileName) {
+            preSkipped.push({
+                fileName: archive.fileName,
+                sourceArchive: archive,
+                reason: 'duplicate-archive-in-input',
+                duplicateOfFileName: previousFileName
+            });
+            continue;
+        }
+        seenInCurrentInput.set(archive.rawSaveSha256, archive.fileName);
+        sourceArchives.push(archive);
+        processPaths.push(inputPath);
+    }
+    return { processPaths, sourceArchives, preSkipped };
+}
+
 export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}) {
     const samples = [];
     const files = [];
@@ -469,7 +619,48 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
 
 async function main() {
     const options = parseArgs(process.argv.slice(2));
-    const { samples, report } = collectSaveHistoryFiles(options.inputs, { difficulty: options.difficulty });
+    const inputPaths = options.inputDir
+        ? discoverSaveArchiveFiles(options.inputDir)
+        : options.inputs.map(path => resolve(path));
+    if (!inputPaths.length) throw new Error('No supported save archives were found in the input selection.');
+
+    if (options.batchRoot) {
+        const batchRoot = resolve(options.batchRoot);
+        const prepared = prepareBatchInputs(inputPaths, batchRoot);
+        if (!prepared.processPaths.length) {
+            console.log(`[AI Save History] no new archives; alreadyImported=${prepared.preSkipped.length}`);
+            return;
+        }
+        const { samples, report } = collectSaveHistoryFiles(prepared.processPaths, { difficulty: options.difficulty });
+        report.inputFileCount = inputPaths.length;
+        report.processedFileCount = prepared.processPaths.length;
+        report.preSkipped = prepared.preSkipped;
+        report.alreadyImportedFileCount = prepared.preSkipped.filter(item => item.reason === 'already-imported').length;
+        const batchManifest = createSaveHistoryBatchManifest({
+            samples,
+            report,
+            difficulty: options.difficulty,
+            sourceArchives: prepared.sourceArchives,
+            preSkipped: prepared.preSkipped
+        });
+        const batchDirectory = join(batchRoot, batchManifest.batchId);
+        if (existsSync(batchDirectory) && readdirSync(batchDirectory).length > 0) {
+            throw new Error(`refusing to overwrite an existing immutable batch: ${batchManifest.batchId}`);
+        }
+        mkdirSync(batchDirectory, { recursive: true });
+        const samplesPath = join(batchDirectory, 'samples.json');
+        const reportPath = join(batchDirectory, 'report.json');
+        const manifestPath = join(batchDirectory, 'batch-manifest.json');
+        writeJsonFile(samplesPath, { schemaVersion: 1, samples });
+        writeJsonFile(reportPath, report);
+        writeJsonFile(manifestPath, batchManifest);
+        console.log(`[AI Save History] batch=${batchManifest.batchId}, accepted=${samples.length}, importedFiles=${report.importedFileCount}/${report.inputFileCount}`);
+        console.log(`[AI Save History] batch directory: ${batchDirectory}`);
+        if (report.failures.length || report.compatibilityRejected.length || report.quarantined.length || !samples.length) process.exitCode = 2;
+        return;
+    }
+
+    const { samples, report } = collectSaveHistoryFiles(inputPaths, { difficulty: options.difficulty });
     const outputPath = resolve(options.output);
     const reportPath = `${outputPath}.report.json`;
     writeJsonFile(outputPath, { schemaVersion: 1, samples });
