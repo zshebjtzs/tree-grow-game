@@ -2,8 +2,8 @@ import { GameState } from '../game/GameState.js';
 import { MatchHistory } from '../game/MatchHistory.js';
 import { MatchTracker } from '../game/MatchTracker.js';
 import { MapManager } from '../core/MapManager.js';
-import { DIFFICULTY_LEVELS } from '../ai/DifficultyProfiles.js';
-import { normalizeMatchConfig, getMatchMode } from '../app/MatchSides.js';
+import { getMatchMode } from '../app/MatchSides.js';
+import { migrateSaveData } from '../storage/SaveMigration.js';
 
 // Compare JSON-shaped values without constructing two additional full-size
 // serialized strings. Object key order is not semantically significant.
@@ -61,79 +61,60 @@ export class ReplaySaveValidator {
         if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
             throw new TypeError('存档必须是 JSON 对象');
         }
-        if (rawData.schemaVersion != null && ![1, 2].includes(rawData.schemaVersion)) {
-            throw new TypeError('暂不支持该版本的存档');
-        }
-        if (!Array.isArray(rawData.mapSeeds) || rawData.mapSeeds.length < 20 || rawData.mapSeeds.length > 100 ||
-            (rawData.areaCount != null && rawData.areaCount !== rawData.mapSeeds.length) ||
-            (rawData.generationSeed != null && (!Number.isInteger(rawData.generationSeed) || rawData.generationSeed < 0 || rawData.generationSeed > 0xffffffff)) ||
-            (rawData.mapGeneratorVersion != null && (!Number.isInteger(rawData.mapGeneratorVersion) || rawData.mapGeneratorVersion < 1)) ||
-            !rawData.mapSeeds.every(seed => Array.isArray(seed) && seed.length === 2 &&
+        const migration = migrateSaveData(rawData);
+        const data = migration.data;
+        if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length < 20 || data.mapSeeds.length > 100 ||
+            (data.areaCount != null && data.areaCount !== data.mapSeeds.length) ||
+            (data.generationSeed != null && (!Number.isInteger(data.generationSeed) || data.generationSeed < 0 || data.generationSeed > 0xffffffff)) ||
+            (data.mapGeneratorVersion != null && (!Number.isInteger(data.mapGeneratorVersion) || data.mapGeneratorVersion < 1)) ||
+            !data.mapSeeds.every(seed => Array.isArray(seed) && seed.length === 2 &&
                 Number.isFinite(seed[0]) && Number.isFinite(seed[1]) &&
                 seed[0] >= 0 && seed[0] <= 1800 && seed[1] >= 0 && seed[1] <= 1200)) {
             throw new TypeError('存档地图种子无效或地图区域数量不正确');
         }
-        if (rawData.gamePhase != null && rawData.gamePhase !== 'playing') {
+        if (data.gamePhase != null && data.gamePhase !== 'playing') {
             throw new TypeError('只有正式对局开始后的存档可以进入回放');
         }
-        if (!Number.isInteger(rawData.redBaseId) || !Number.isInteger(rawData.blueBaseId) ||
-            rawData.redBaseId < 1 || rawData.blueBaseId < 1 || rawData.redBaseId === rawData.blueBaseId) {
+        if (!Number.isInteger(data.redBaseId) || !Number.isInteger(data.blueBaseId) ||
+            data.redBaseId < 1 || data.blueBaseId < 1 || data.redBaseId === data.blueBaseId) {
             throw new TypeError('存档双方基地信息无效');
         }
-        if (rawData.isAIMode != null && typeof rawData.isAIMode !== 'boolean') {
-            throw new TypeError('存档对战模式字段无效');
-        }
-        if (rawData.playerSide != null && !['red', 'blue'].includes(rawData.playerSide)) {
-            throw new TypeError('存档玩家阵营字段无效');
-        }
-        if (rawData.difficulty != null && !DIFFICULTY_LEVELS.includes(rawData.difficulty)) {
-            throw new TypeError('存档 AI 难度字段无效');
-        }
-        let playersConfig = null;
-        if (rawData.playersConfig != null) {
-            playersConfig = normalizeMatchConfig({ players: rawData.playersConfig }).players;
-        } else {
-            playersConfig = normalizeMatchConfig({
-                mode: rawData.isAIMode ? 'pve' : 'pvp',
-                playerSide: rawData.playerSide === 'blue' ? 'blue' : 'red',
-                difficulty: rawData.difficulty || 'medium'
-            }).players;
-        }
+        const playersConfig = data.playersConfig;
 
         const mapManager = new MapManager(1800, 1200);
-        const mapAreas = mapManager.loadMapFromSeeds(rawData.mapSeeds);
+        const mapAreas = mapManager.loadMapFromSeeds(data.mapSeeds);
         const areaIds = new Set(mapAreas.map(area => area.id));
-        if (!areaIds.has(rawData.redBaseId) || !areaIds.has(rawData.blueBaseId)) {
+        if (!areaIds.has(data.redBaseId) || !areaIds.has(data.blueBaseId)) {
             throw new TypeError('存档基地引用了不存在的地图区域');
         }
 
-        const currentGame = GameState.fromJSON(rawData.gameState);
+        const currentGame = GameState.fromJSON(data.gameState);
         for (const node of currentGame.nodes) {
             if (node.x < 0 || node.x > 1800 || node.y < 0 || node.y > 1200 ||
                 !areaIds.has(node.areaId) || mapManager.getAreaAtPoint(node.x, node.y) !== node.areaId) {
                 throw new TypeError('当前棋盘节点与地图区域不一致');
             }
-            if (node.isRoot && node.areaId !== (node.owner === 'red' ? rawData.redBaseId : rawData.blueBaseId)) {
+            if (node.isRoot && node.areaId !== (node.owner === 'red' ? data.redBaseId : data.blueBaseId)) {
                 throw new TypeError('根节点与所属方基地不一致');
             }
         }
-        if (rawData.matchTracker != null && !MatchTracker.fromJSON(rawData.matchTracker)) {
+        if (data.matchTracker != null && !MatchTracker.fromJSON(data.matchTracker)) {
             throw new TypeError('存档对局统计数据无效');
         }
 
         const currentSnapshot = MatchHistory.capture({
             gameState: currentGame.toJSON(),
-            matchTracker: rawData.matchTracker ?? null,
-            lastMatchResult: rawData.lastMatchResult ?? null
+            matchTracker: data.matchTracker ?? null,
+            lastMatchResult: data.lastMatchResult ?? null
         });
 
         let history;
         const warnings = [];
-        if (rawData.matchHistory == null) {
+        if (data.matchHistory == null) {
             history = MatchHistory.start(currentSnapshot, { historyIncomplete: true });
             warnings.push('该存档没有历史棋谱，只能查看保存时的局面，无法还原此前行动。');
         } else {
-            history = MatchHistory.fromJSON(rawData.matchHistory);
+            history = MatchHistory.fromJSON(data.matchHistory);
         }
 
         let previousSnapshot = history.initialSnapshot;
@@ -141,7 +122,7 @@ export class ReplaySaveValidator {
         // snapshot must equal the already-validated previous "after" snapshot,
         // so validating it again would repeat all node and tracker checks.
         let beforeGame = validateSnapshot(
-            previousSnapshot, mapManager, areaIds, rawData.redBaseId, rawData.blueBaseId
+            previousSnapshot, mapManager, areaIds, data.redBaseId, data.blueBaseId
         );
         for (const [index, actionRecord] of history.actions.entries()) {
             if (!same(actionRecord.before, previousSnapshot)) {
@@ -150,7 +131,7 @@ export class ReplaySaveValidator {
 
             const action = actionRecord.action;
             const afterGame = validateSnapshot(
-                actionRecord.after, mapManager, areaIds, rawData.redBaseId, rawData.blueBaseId
+                actionRecord.after, mapManager, areaIds, data.redBaseId, data.blueBaseId
             );
             const nextSide = actionRecord.side === 'red' ? 'blue' : 'red';
             if (beforeGame.isGameOver || beforeGame.currentTurn !== actionRecord.side) {
@@ -210,7 +191,7 @@ export class ReplaySaveValidator {
         // Shallow-copy the top-level save instead of duplicating every map and
         // current-position field. The validated history is passed separately.
         const normalizedData = {
-            ...rawData,
+            ...data,
             // The validated MatchHistory instance is returned separately. Keeping
             // the parsed JSON reference here avoids another full history clone.
             matchTracker: currentSnapshot.matchTracker,
@@ -226,13 +207,14 @@ export class ReplaySaveValidator {
             metadata: {
                 mode: getMatchMode({ players: playersConfig }),
                 playersConfig,
-                playerSide: rawData.playerSide === 'blue' ? 'blue' : 'red',
-                difficulty: rawData.difficulty || 'medium',
-                redBaseId: rawData.redBaseId,
-                blueBaseId: rawData.blueBaseId,
-                areaCount: rawData.areaCount ?? rawData.mapSeeds.length,
-                generationSeed: rawData.generationSeed ?? null,
-                mapGeneratorVersion: rawData.mapGeneratorVersion ?? null
+                playerSide: data.playerSide === 'blue' ? 'blue' : 'red',
+                difficulty: data.difficulty || 'medium',
+                redBaseId: data.redBaseId,
+                blueBaseId: data.blueBaseId,
+                areaCount: data.areaCount ?? data.mapSeeds.length,
+                generationSeed: data.generationSeed ?? null,
+                mapGeneratorVersion: data.mapGeneratorVersion ?? null,
+                migration: migration.report
             }
         };
     }

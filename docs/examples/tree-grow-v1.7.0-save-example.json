@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 2,
+  "gameState": {
+    "nodes": [
+      {
+        "id": 1,
+        "x": 90,
+        "y": 100,
+        "owner": "red",
+        "parentId": null,
+        "childrenIds": [],
+        "isRoot": true,
+        "hasUsedRootGrowth": false,
+        "isDestroyed": false,
+        "isFrozen": false,
+        "areaId": 1
+      },
+      {
+        "id": 2,
+        "x": 260,
+        "y": 100,
+        "owner": "blue",
+        "parentId": null,
+        "childrenIds": [],
+        "isRoot": true,
+        "hasUsedRootGrowth": false,
+        "isDestroyed": false,
+        "isFrozen": false,
+        "areaId": 2
+      }
+    ],
+    "currentTurn": "red",
+    "nodeIdCounter": 2,
+    "isGameOver": false
+  },
+  "mapSeeds": [
+    [
+      90,
+      100
+    ],
+    [
+      260,
+      100
+    ],
+    [
+      430,
+      100
+    ],
+    [
+      600,
+      100
+    ],
+    [
+      770,
+      100
+    ],
+    [
+      940,
+      100
+    ],
+    [
+      1110,
+      100
+    ],
+    [
+      1280,
+      100
+    ],
+    [
+      1450,
+      100
+    ],
+    [
+      1620,
+      100
+    ],
+    [
+      90,
+      300
+    ],
+    [
+      260,
+      300
+    ],
+    [
+      430,
+      300
+    ],
+    [
+      600,
+      300
+    ],
+    [
+      770,
+      300
+    ],
+    [
+      940,
+      300
+    ],
+    [
+      1110,
+      300
+    ],
+    [
+      1280,
+      300
+    ],
+    [
+      1450,
+      300
+    ],
+    [
+      1620,
+      300
+    ],
+    [
+      90,
+      500
+    ],
+    [
+      260,
+      500
+    ],
+    [
+      430,
+      500
+    ],
+    [
+      600,
+      500
+    ],
+    [
+      770,
+      500
+    ],
+    [
+      940,
+      500
+    ],
+    [
+      1110,
+      500
+    ],
+    [
+      1280,
+      500
+    ],
+    [
+      1450,
+      500
+    ],
+    [
+      1620,
+      500
+    ],
+    [
+      90,
+      700
+    ],
+    [
+      260,
+      700
+    ],
+    [
+      430,
+      700
+    ],
+    [
+      600,
+      700
+    ],
+    [
+      770,
+      700
+    ],
+    [
+      940,
+      700
+    ],
+    [
+      1110,
+      700
+    ],
+    [
+      1280,
+      700
+    ],
+    [
+      1450,
+      700
+    ],
+    [
+      1620,
+      700
+    ],
+    [
+      90,
+      900
+    ],
+    [
+      260,
+      900
+    ],
+    [
+      430,
+      900
+    ],
+    [
+      600,
+      900
+    ],
+    [
+      770,
+      900
+    ],
+    [
+      940,
+      900
+    ],
+    [
+      1110,
+      900
+    ],
+    [
+      1280,
+      900
+    ],
+    [
+      1450,
+      900
+    ],
+    [
+      1620,
+      900
+    ]
+  ],
+  "areaCount": 50,
+  "generationSeed": null,
+  "mapGeneratorVersion": 1,
+  "redBaseId": 1,
+  "blueBaseId": 2,
+  "gamePhase": "playing",
+  "isAIMode": true,
+  "playersConfig": {
+    "red": {
+      "control": "human",
+      "difficulty": null
+    },
+    "blue": {
+      "control": "ai",
+      "difficulty": "advanced"
+    }
+  },
+  "playerSide": "red",
+  "difficulty": "advanced",
+  "matchTracker": null,
+  "matchHistory": null,
+  "undoManager": null,
+  "lastMatchResult": null
+}
