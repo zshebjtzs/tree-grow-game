@@ -175,6 +175,29 @@ function buildVersionMetadata(samples, collectorVersion) {
     };
 }
 
+function manifestIdentityPayload(manifest) {
+    return {
+        datasetId: manifest.datasetId,
+        datasetVersionId: manifest.datasetVersionId,
+        datasetContentSha256: manifest.datasetContentSha256,
+        versions: manifest.versions,
+        inputSummary: manifest.inputSummary,
+        sourceFiles: manifest.sourceFiles,
+        splitterVersion: manifest.splitterVersion,
+        seed: manifest.seed,
+        ratios: manifest.ratios,
+        schemaVersion: manifest.schemaVersion,
+        collectorVersion: manifest.collectorVersion,
+        analyzerVersion: manifest.analyzerVersion,
+        batchId: manifest.batchId,
+        totalSamples: manifest.totalSamples,
+        totalGroups: manifest.totalGroups,
+        splits: manifest.splits,
+        leakageCheck: manifest.leakageCheck,
+        sampleSetSha256: manifest.sampleSetSha256
+    };
+}
+
 function createDatasetVersionIdentity({ datasetId, seed, ratios, versions }) {
     return `tg-version-${sha256({
         manifestVersion: DATASET_MANIFEST_VERSION,
@@ -264,6 +287,7 @@ export function splitNeuralAIDataset(samples, {
         leakageCheck: { passed: true, checkedKeys: ['gameId', 'splitGroupId', 'mapGeneratorVersion+map.seed'] },
         sampleSetSha256
     };
+    manifest.manifestIdentitySha256 = sha256(manifestIdentityPayload(manifest));
     return { splits, manifest };
 }
 
@@ -323,6 +347,9 @@ export function verifyNeuralAIDatasetExport({ splits, manifest }) {
         }
         if (typeof manifest.createdAt !== 'string' || !Number.isFinite(Date.parse(manifest.createdAt))) {
             errors.push({ code: 'MANIFEST_CREATED_AT_INVALID' });
+        }
+        if (manifest.manifestIdentitySha256 !== sha256(manifestIdentityPayload(manifest))) {
+            errors.push({ code: 'MANIFEST_IDENTITY_HASH_MISMATCH' });
         }
     }
     return { valid: errors.length === 0, errors };
