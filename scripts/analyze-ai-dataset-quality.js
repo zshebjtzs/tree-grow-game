@@ -333,7 +333,6 @@ function validateDatasetSamples(samples) {
     });
 
     return {
-        validation: validationReport,
         summary: {
             sampleCount: samples.length,
             validSampleCount,
@@ -486,6 +485,7 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
         reportVersion: DATASET_QUALITY_REPORT_VERSION,
         batchId,
         generatedAt: new Date().toISOString(),
+        validation: validationReport,
         summary: {
             sampleCount: samples.length,
             uniqueSampleIdCount: ids.size,
