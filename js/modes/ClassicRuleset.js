@@ -49,6 +49,47 @@ export class ClassicRuleset {
         return resolveCombat(gameState, invadingNode, defenderNode);
     }
 
+    placeRootNode(gameState, x, y, areaId, owner) {
+        if (!gameState || typeof gameState.addNode !== 'function') {
+            throw new TypeError('Classic root placement requires a GameState');
+        }
+        return gameState.addNode(null, x, y, areaId, owner);
+    }
+
+    applyCombatResult(gameState, combatResult) {
+        if (!gameState ||
+            typeof gameState.deleteNodes !== 'function' ||
+            typeof gameState.getNode !== 'function' ||
+            !combatResult ||
+            !Array.isArray(combatResult.nodesToDelete)) {
+            throw new TypeError('Classic combat application requires a GameState and combat result');
+        }
+
+        const deletedNodeIds = gameState.deleteNodes(combatResult.nodesToDelete);
+        let frozenNodeId = null;
+        if (combatResult.freezeTargetId !== null && combatResult.freezeTargetId !== undefined) {
+            const freezeTarget = gameState.getNode(combatResult.freezeTargetId);
+            if (freezeTarget) {
+                freezeTarget.isFrozen = true;
+                frozenNodeId = freezeTarget.id;
+            }
+        }
+
+        return Object.freeze({
+            deletedNodeIds: Object.freeze([...deletedNodeIds]),
+            frozenNodeId
+        });
+    }
+
+    markGameOver(gameState) {
+        if (!gameState || typeof gameState !== 'object' || !('isGameOver' in gameState)) {
+            throw new TypeError('Classic terminal-state update requires a GameState');
+        }
+        if (gameState.isGameOver) return false;
+        gameState.isGameOver = true;
+        return true;
+    }
+
     getVictoryResult(gameState, {
         owner = null,
         targetAreaId = null,

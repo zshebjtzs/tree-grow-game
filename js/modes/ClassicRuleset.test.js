@@ -67,3 +67,44 @@ test('unfreezes the ending side and advances the turn', () => {
     assert.equal(blueRoot.isFrozen, true);
     assert.equal(state.currentTurn, 'blue');
 });
+
+test('places roots through the ruleset state boundary', () => {
+    const { ruleset } = fixture();
+    const state = ruleset.createInitialState();
+
+    const root = ruleset.placeRootNode(state, 5, 7, 1, 'red');
+
+    assert.equal(root.isRoot, true);
+    assert.equal(root.owner, 'red');
+    assert.equal(root.areaId, 1);
+});
+
+test('applies combat mutations and freezes the protected ancestor inside the ruleset', () => {
+    const { ruleset } = fixture();
+    const state = ruleset.createInitialState();
+    const redRoot = state.addNode(null, 0, 0, 1, 'red');
+    const attacker = state.addNode(redRoot.id, 10, 0, 2, 'red');
+    const blueRoot = state.addNode(null, 20, 0, 3, 'blue');
+    state.currentTurn = 'blue';
+    const branch = state.addNode(blueRoot.id, 30, 0, 3, 'blue');
+    const defender = state.addNode(branch.id, 40, 0, 3, 'blue');
+    state.addNode(branch.id, 50, 0, 3, 'blue');
+    state.currentTurn = 'red';
+
+    const combat = ruleset.resolveCombat(state, attacker, defender);
+    const result = ruleset.applyCombatResult(state, combat);
+
+    assert.deepEqual(result.deletedNodeIds, [defender.id]);
+    assert.equal(result.frozenNodeId, branch.id);
+    assert.equal(state.getNode(defender.id), undefined);
+    assert.equal(branch.isFrozen, true);
+});
+
+test('marks a match terminal idempotently through the ruleset', () => {
+    const { ruleset } = fixture();
+    const state = ruleset.createInitialState();
+
+    assert.equal(ruleset.markGameOver(state), true);
+    assert.equal(ruleset.markGameOver(state), false);
+    assert.equal(state.isGameOver, true);
+});
