@@ -546,9 +546,9 @@ test('Value readiness blocks semantically inconsistent Outcome labels', () => {
     samples[0].labels.outcome = {
         gameComplete: true,
         winner: 'red',
-        result: 'draw',
+        result: 'win',
         perspective: 'red',
-        value: 0,
+        value: -1,
         termination: 'ruleset-terminal'
     };
 
