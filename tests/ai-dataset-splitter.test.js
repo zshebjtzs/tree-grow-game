@@ -260,3 +260,37 @@ test('Manifest v2 cannot bypass v2 verification by stripping metadata but retain
     assert.equal(report.valid, false);
     assert.equal(report.errors.some(error => error.code === 'MANIFEST_VERSION_DOWNGRADE_DETECTED'), true);
 });
+
+
+test('source archive identities are grouped before splitting and cannot cross splits', () => {
+    const samples = allSamples();
+    samples[0].source.archiveSha256 = 'a'.repeat(64);
+    samples[1].source.archiveSha256 = 'a'.repeat(64);
+    samples[2].source.archiveId = 'shared-archive-42';
+    samples[3].source.sourceArchiveId = 'shared-archive-42';
+
+    const result = splitNeuralAIDataset(samples, { seed: 'archive-provenance-groups' });
+    const splitOf = new Map();
+    for (const [splitName, items] of Object.entries(result.splits)) {
+        for (const sample of items) splitOf.set(sample.sampleId, splitName);
+    }
+
+    assert.equal(splitOf.get(samples[0].sampleId), splitOf.get(samples[1].sampleId));
+    assert.equal(splitOf.get(samples[2].sampleId), splitOf.get(samples[3].sampleId));
+    assert.deepEqual(verifyNeuralAIDatasetExport(result), { valid: true, errors: [] });
+    assert.ok(result.manifest.leakageCheck.checkedKeys.includes('source.archiveSha256'));
+});
+
+test('Manifest splitGroupCount reports connected provenance groups, not raw splitGroupId count', () => {
+    const samples = allSamples();
+    samples[0].gameId = 'shared-game-group-count';
+    samples[1].gameId = 'shared-game-group-count';
+
+    const result = splitNeuralAIDataset(samples, { seed: 'connected-group-counts' });
+    const splitGroupTotal = Object.values(result.manifest.splits)
+        .reduce((sum, split) => sum + split.splitGroupCount, 0);
+
+    assert.equal(result.manifest.totalGroups, 24);
+    assert.equal(splitGroupTotal, result.manifest.totalGroups);
+    assert.deepEqual(verifyNeuralAIDatasetExport(result), { valid: true, errors: [] });
+});
