@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { validateNeuralAISample } from './ai-dataset-collector.js';
 
-export const DATASET_QUALITY_REPORT_VERSION = 'neural-ai-data-quality-v1';
+export const DATASET_QUALITY_REPORT_VERSION = 'neural-ai-data-quality-v2';
 
 const SPLIT_NAMES = ['train', 'validation', 'test'];
 
@@ -294,10 +295,64 @@ function inspectLabels(samples) {
     };
 }
 
+function classifyValidationError(code) {
+    if (code.startsWith('POLICY_')) return 'policy-label';
+    if (code.startsWith('TEACHER_VALUE_')) return 'value-label';
+    if (code.startsWith('OUTCOME_')) return 'outcome-label';
+    if (code.startsWith('TACTICAL_')) return 'tactical-label';
+    if (code.startsWith('LEGAL_ACTION')) return 'legal-action';
+    if (code.startsWith('GAME_STATE_') || code.startsWith('NODE_') ||
+        code.startsWith('BASE_') || code === 'TURN_MISMATCH' ||
+        code.startsWith('POSITION_')) return 'state-semantic';
+    if (code.startsWith('MAP_') || code.startsWith('AREA_') ||
+        code.startsWith('ADJACENCY_')) return 'map-semantic';
+    return 'schema-structure';
+}
+
+function validateDatasetSamples(samples) {
+    const errors = [];
+    const errorCodeCounts = {};
+    let validSampleCount = 0;
+
+    samples.forEach((sample, index) => {
+        const result = validateNeuralAISample(sample);
+        if (result.valid) {
+            validSampleCount++;
+            return;
+        }
+        for (const validationError of result.errors) {
+            const code = validationError.code || 'VALIDATION_ERROR_UNKNOWN';
+            errorCodeCounts[code] = (errorCodeCounts[code] || 0) + 1;
+            errors.push({
+                ...validationError,
+                category: classifyValidationError(code),
+                sampleId: typeof sample?.sampleId === 'string' ? sample.sampleId : null,
+                recordIndex: index
+            });
+        }
+    });
+
+    return {
+        validation: validationReport,
+        summary: {
+            sampleCount: samples.length,
+            validSampleCount,
+            invalidSampleCount: samples.length - validSampleCount,
+            errorCount: errors.length,
+            errorCodeCounts: Object.fromEntries(
+                Object.entries(errorCodeCounts).sort(([a], [b]) => a.localeCompare(b))
+            )
+        },
+        errors
+    };
+}
+
 export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
     if (!Array.isArray(samples)) throw new TypeError('samples must be an array');
     const errors = [];
     const warnings = [];
+    const validationReport = validateDatasetSamples(samples);
+    errors.push(...validationReport.errors);
     const ids = new Set();
     const stateFingerprints = new Set();
     const contentFingerprints = new Set();
