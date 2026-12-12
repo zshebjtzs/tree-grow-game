@@ -903,7 +903,11 @@ export function analyzeNeuralAIDatasetFile(inputPath, { outputPath = null, batch
 
 async function main() {
     const options = parseArgs(process.argv.slice(2));
-    const result = analyzeNeuralAIDatasetFile(options.input, options);
+    const result = analyzeNeuralAIDatasetFile(options.input, {
+        outputPath: options.output,
+        batchId: options.batchId,
+        splitAudit: options.splitAudit
+    });
     const { report } = result;
     console.log('[AI Dataset Quality] samples=' + report.summary.sampleCount +
         ', groups=' + report.summary.independentGroupCount +
