@@ -38,7 +38,16 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $launcher = Join-Path $PWD 'scripts/Start-Game.ps1'
+          $sourceLauncher = Join-Path $PWD 'scripts/Start-Game.ps1'
+          $packageRoot = Join-Path $env:TEMP 'treegrow-offline-smoke'
+          if (Test-Path $packageRoot) {
+              Remove-Item $packageRoot -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $packageRoot | Out-Null
+          Copy-Item -LiteralPath (Join-Path $PWD 'dist') -Destination $packageRoot -Recurse
+          $launcher = Join-Path $packageRoot 'Start-Game.ps1'
+          Copy-Item -LiteralPath $sourceLauncher -Destination $launcher
+
           $source = Get-Content -LiteralPath $launcher -Raw
           [void][scriptblock]::Create($source)
 
