@@ -574,3 +574,26 @@ test('semantic label findings retain original record indexes when malformed reco
     assert.equal(report.validation.errors.some(error => error.recordIndex === 0), true);
     assert.equal(report.readiness.stages.policy.status, 'blocked');
 });
+
+
+test('Joint readiness blocks an unknown split auditor version', () => {
+    const samples = Array.from({ length: 3 }, (_, index) => createSample(index));
+    const preliminary = analyzeNeuralAIDataset(samples);
+    const report = analyzeNeuralAIDataset(samples, {
+        splitAudit: {
+            auditVersion: 'unrecognized-auditor-v99',
+            manifestVersion: 2,
+            valid: true,
+            datasetContentSha256: preliminary.datasetContentSha256,
+            errors: []
+        }
+    });
+
+    assert.equal(report.readiness.stages.policy.status, 'ready');
+    assert.equal(report.readiness.stages.value.status, 'ready');
+    assert.equal(report.readiness.stages.joint.status, 'blocked');
+    assert.equal(
+        report.readiness.stages.joint.blockers.some(blocker => blocker.code === 'SPLIT_AUDITOR_VERSION_UNSUPPORTED'),
+        true
+    );
+});
