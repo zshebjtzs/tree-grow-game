@@ -365,6 +365,66 @@ function createBatchConfiguration(difficulty) {
     };
 }
 
+export function readVerifiedSaveHistoryBatch(batchDirectory) {
+    const directory = resolve(batchDirectory);
+    const batchName = basename(directory);
+    const manifestPath = join(directory, 'batch-manifest.json');
+    const samplesPath = join(directory, 'samples.json');
+    const reportPath = join(directory, 'report.json');
+    let manifest;
+    try {
+        manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    } catch (error) {
+        throw new Error(`Cannot read batch manifest ${batchName}: ${error.message}`);
+    }
+    if (manifest.batchManifestVersion !== 1 || !Array.isArray(manifest.sourceArchives) ||
+        !isRecord(manifest.configuration) || !isRecord(manifest.identity) ||
+        !isRecord(manifest.identity.configuration) ||
+        typeof manifest.configurationSha256 !== 'string' ||
+        typeof manifest.batchIdentitySha256 !== 'string' ||
+        manifest.configurationSha256 !== sha256(manifest.configuration) ||
+        sha256(manifest.identity.configuration) !== manifest.configurationSha256 ||
+        sha256(manifest.identity) !== manifest.batchIdentitySha256 ||
+        manifest.batchId !== `tg-save-batch-${manifest.batchIdentitySha256.slice(0, 24)}`) {
+        throw new Error(`Batch manifest ${batchName} has an unsupported or incomplete identity.`);
+    }
+    const manifestHashes = manifest.sourceArchives.map(archive => archive?.rawSaveSha256);
+    const identityHashes = manifest.identity.sourceArchiveHashes;
+    if (!Array.isArray(identityHashes) ||
+        JSON.stringify([...manifestHashes].sort()) !== JSON.stringify([...identityHashes].sort()) ||
+        new Set(manifestHashes).size !== manifestHashes.length ||
+        manifestHashes.some(hash => typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) ||
+        manifest.sourceArchives.some(archive =>
+            !isRecord(archive) || typeof archive.fileName !== 'string' || !archive.fileName.trim() ||
+            !Number.isInteger(archive.rawSaveSizeBytes) || archive.rawSaveSizeBytes < 0 ||
+            typeof archive.rawSaveEncoding !== 'string' || !archive.rawSaveEncoding.trim()
+        )) {
+        throw new Error(`Batch manifest ${batchName} has inconsistent source archive metadata.`);
+    }
+    if (!existsSync(samplesPath) || !existsSync(reportPath) ||
+        typeof manifest.samplesFileSha256 !== 'string' ||
+        typeof manifest.reportFileSha256 !== 'string' ||
+        createHash('sha256').update(readFileSync(samplesPath)).digest('hex') !== manifest.samplesFileSha256 ||
+        createHash('sha256').update(readFileSync(reportPath)).digest('hex') !== manifest.reportFileSha256) {
+        throw new Error(`Batch ${batchName} is incomplete or its exported files were modified.`);
+    }
+    let samplesPayload;
+    let report;
+    try {
+        samplesPayload = JSON.parse(readFileSync(samplesPath, 'utf8'));
+        report = JSON.parse(readFileSync(reportPath, 'utf8'));
+    } catch (error) {
+        throw new Error(`Batch ${batchName} contains unreadable exported JSON: ${error.message}`);
+    }
+    if (!isRecord(samplesPayload) || samplesPayload.schemaVersion !== 1 ||
+        !Array.isArray(samplesPayload.samples) || !isRecord(report) ||
+        samplesPayload.samples.length !== manifest.sampleCount ||
+        sha256([...samplesPayload.samples].sort((a, b) => String(a?.sampleId ?? '').localeCompare(String(b?.sampleId ?? '')))) !== manifest.sampleSetSha256) {
+        throw new Error(`Batch ${batchName} has inconsistent sample-set metadata.`);
+    }
+    return { manifest, samples: samplesPayload.samples, report };
+}
+
 export function findPreviouslyImportedSaveArchives(batchRoot, { difficulty = 'hard' } = {}) {
     const root = resolve(batchRoot);
     const imported = new Map();
@@ -374,48 +434,10 @@ export function findPreviouslyImportedSaveArchives(batchRoot, { difficulty = 'ha
         .filter(entry => entry.isDirectory())
         .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     for (const entry of entries) {
-        const manifestPath = join(root, entry.name, 'batch-manifest.json');
+        const batchDirectory = join(root, entry.name);
+        const manifestPath = join(batchDirectory, 'batch-manifest.json');
         if (!existsSync(manifestPath)) continue;
-        let manifest;
-        try {
-            manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-        } catch (error) {
-            throw new Error(`Cannot read existing batch manifest ${entry.name}: ${error.message}`);
-        }
-        if (manifest.batchManifestVersion !== 1 || !Array.isArray(manifest.sourceArchives) ||
-            !isRecord(manifest.configuration) || !isRecord(manifest.identity) ||
-            !isRecord(manifest.identity.configuration) ||
-            typeof manifest.configurationSha256 !== 'string' ||
-            typeof manifest.batchIdentitySha256 !== 'string' ||
-            manifest.configurationSha256 !== sha256(manifest.configuration) ||
-            sha256(manifest.identity.configuration) !== manifest.configurationSha256 ||
-            sha256(manifest.identity) !== manifest.batchIdentitySha256 ||
-            manifest.batchId !== `tg-save-batch-${manifest.batchIdentitySha256.slice(0, 24)}`) {
-            throw new Error(`Existing batch manifest ${entry.name} has an unsupported or incomplete identity.`);
-        }
-        const manifestHashes = manifest.sourceArchives.map(archive => archive?.rawSaveSha256);
-        const identityHashes = manifest.identity.sourceArchiveHashes;
-        if (!Array.isArray(identityHashes) ||
-            JSON.stringify([...manifestHashes].sort()) !== JSON.stringify([...identityHashes].sort()) ||
-            manifestHashes.some(hash => typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash))) {
-            throw new Error(`Existing batch manifest ${entry.name} has inconsistent source archive hashes.`);
-        }
-        const samplesPath = join(root, entry.name, 'samples.json');
-        const reportPath = join(root, entry.name, 'report.json');
-        if (!existsSync(samplesPath) || !existsSync(reportPath) ||
-            typeof manifest.samplesFileSha256 !== 'string' ||
-            typeof manifest.reportFileSha256 !== 'string' ||
-            createHash('sha256').update(readFileSync(samplesPath)).digest('hex') !== manifest.samplesFileSha256 ||
-            createHash('sha256').update(readFileSync(reportPath)).digest('hex') !== manifest.reportFileSha256) {
-            throw new Error(`Existing batch ${entry.name} is incomplete or its exported files were modified.`);
-        }
-        const samplesPayload = JSON.parse(readFileSync(samplesPath, 'utf8'));
-        if (!isRecord(samplesPayload) || samplesPayload.schemaVersion !== 1 ||
-            !Array.isArray(samplesPayload.samples) ||
-            samplesPayload.samples.length !== manifest.sampleCount ||
-            sha256([...samplesPayload.samples].sort((a, b) => String(a?.sampleId ?? '').localeCompare(String(b?.sampleId ?? '')))) !== manifest.sampleSetSha256) {
-            throw new Error(`Existing batch ${entry.name} has inconsistent sample-set metadata.`);
-        }
+        const { manifest } = readVerifiedSaveHistoryBatch(batchDirectory);
         // Re-import is skipped only for the exact same importer/teacher/runtime configuration.
         if (manifest.configurationSha256 !== currentConfigurationSha256) continue;
         for (const archive of manifest.sourceArchives) {
