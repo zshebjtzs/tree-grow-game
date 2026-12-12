@@ -207,16 +207,34 @@ export function auditNeuralAIDatasetExport({ splits, manifest }) {
 export function auditNeuralAIDatasetExportDirectory(inputDir, { outputPath = null } = {}) {
     const directory = resolve(inputDir);
     const splits = {};
+    const fileErrors = [];
     for (const splitName of SPLIT_NAMES) {
         const path = resolve(directory, `${splitName}.json`);
-        const payload = JSON.parse(readFileSync(path, 'utf8'));
-        if (!isRecord(payload) || payload.schemaVersion !== 1 || payload.split !== splitName || !Array.isArray(payload.samples)) {
-            throw new TypeError(`${splitName}.json must contain Schema v1, the matching split name, and a samples array.`);
+        try {
+            const payload = JSON.parse(readFileSync(path, 'utf8'));
+            if (!isRecord(payload) || payload.schemaVersion !== 1 || payload.split !== splitName || !Array.isArray(payload.samples)) {
+                fileErrors.push({ code: 'SPLIT_FILE_SHAPE_INVALID', split: splitName });
+                continue;
+            }
+            splits[splitName] = payload.samples;
+        } catch (error) {
+            if (error.code !== 'ENOENT') {
+                fileErrors.push({ code: 'SPLIT_FILE_UNREADABLE', split: splitName, message: error.message });
+            }
         }
-        splits[splitName] = payload.samples;
     }
-    const manifest = JSON.parse(readFileSync(resolve(directory, 'manifest.json'), 'utf8'));
+    let manifest = {};
+    try {
+        manifest = JSON.parse(readFileSync(resolve(directory, 'manifest.json'), 'utf8'));
+    } catch (error) {
+        fileErrors.push({
+            code: error.code === 'ENOENT' ? 'MANIFEST_FILE_MISSING' : 'MANIFEST_FILE_UNREADABLE',
+            message: error.message
+        });
+    }
     const report = auditNeuralAIDatasetExport({ splits, manifest });
+    report.errors.push(...fileErrors);
+    report.valid = report.errors.length === 0;
     if (outputPath) {
         const target = resolve(outputPath);
         mkdirSync(dirname(target), { recursive: true });
