@@ -188,6 +188,8 @@ export function auditNeuralAIDatasetExport({ splits, manifest }) {
 
     return {
         auditVersion: DATASET_SPLIT_AUDITOR_VERSION,
+        manifestVersion: manifest.manifestVersion ?? null,
+        datasetContentSha256: manifest.datasetContentSha256 ?? manifest.sampleSetSha256 ?? null,
         valid: errors.length === 0,
         manifestSha256: fingerprint(manifest),
         summary: {
