@@ -40,7 +40,7 @@ export function discoverSaveArchiveFiles(inputDir) {
     const directory = resolve(inputDir);
     if (!existsSync(directory)) throw new Error(`Input directory does not exist: ${basename(directory)}`);
     return readdirSync(directory, { withFileTypes: true })
-        .filter(entry => entry.isFile() && /\\.(sav|json|tgsv)$/i.test(entry.name))
+        .filter(entry => entry.isFile() && /\.(sav|json|tgsv)$/i.test(entry.name))
         .map(entry => join(directory, entry.name))
         .sort((a, b) => {
             const left = basename(a);
@@ -51,6 +51,7 @@ export function discoverSaveArchiveFiles(inputDir) {
 
 function readSaveWithMetadata(path) {
     const bytes = readFileSync(path);
+    const isCompressedSave = bytes.subarray(0, SAVE_MAGIC.length).equals(SAVE_MAGIC);
     const sourceArchive = describeSaveArchive(path, bytes);
     try {
         const jsonBytes = isCompressedSave
