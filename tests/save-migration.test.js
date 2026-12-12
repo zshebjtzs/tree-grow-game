@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { migrateSaveData } from '../js/storage/SaveMigration.js';
 import { encodeSaveFile, decodeSaveFile } from '../js/storage/SaveCodec.js';
@@ -29,6 +30,30 @@ test('normalizes the bare red/blue playersConfig written by v1.7.0', () => {
     assert.deepEqual(result.report.unknownSourceFields, ['gameVersion', 'mapGeneratorVersion', 'rulesetVersion']);
     assert.equal(result.report.migrations[0].id, 'normalize-player-configuration');
     assert.deepEqual(raw.playersConfig, { red: human, blue: ai('advanced') });
+});
+
+test('normalizes every supported bare player pairing from v1.7-style saves', () => {
+    const pairings = [
+        expectedPlayers(human, human),
+        expectedPlayers(human, ai('hard')),
+        expectedPlayers(ai('expert'), human)
+    ];
+    for (const playersConfig of pairings) {
+        const result = migrateSaveData({ schemaVersion: 2, playersConfig });
+        assert.deepEqual(result.data.playersConfig, playersConfig);
+    }
+});
+
+test('the checked-in v1.7.0 example is a readable PVE save shape', () => {
+    const example = JSON.parse(readFileSync(
+        new URL('../docs/examples/tree-grow-v1.7.0-save-example.json', import.meta.url),
+        'utf8'
+    ));
+    const result = migrateSaveData(example);
+    assert.equal(example.schemaVersion, 2);
+    assert.equal(example.gameVersion, undefined);
+    assert.deepEqual(result.data.playersConfig, expectedPlayers(human, ai('advanced')));
+    assert.equal(result.report.source.mapGeneratorVersion, 1);
 });
 
 test('migrates legacy PVE saves without playersConfig for either human side', () => {
