@@ -395,3 +395,101 @@ test('quality report records a stable content hash independent of input ordering
     assert.equal(first.datasetContentSha256, second.datasetContentSha256);
     assert.equal(first.analyzerVersion, first.reportVersion);
 });
+
+test('Policy Ready can be established independently of Value readiness', () => {
+    const samples = Array.from({ length: 3 }, (_, index) => {
+        const sample = createSample(index);
+        sample.labels.teacherValue = null;
+        sample.labels.outcome = null;
+        return sample;
+    });
+    const report = analyzeNeuralAIDataset(samples);
+
+    assert.equal(report.readiness.stages.policy.status, 'ready');
+    assert.equal(report.readiness.stages.value.status, 'insufficient-evidence');
+    assert.equal(report.readiness.stages.joint.status, 'insufficient-evidence');
+    assert.equal(report.readiness.canTrain, false);
+});
+
+test('Value Ready can be established independently of Policy readiness', () => {
+    const samples = Array.from({ length: 3 }, (_, index) => {
+        const sample = createSample(index);
+        sample.labels.teacherPolicy = null;
+        return sample;
+    });
+    const report = analyzeNeuralAIDataset(samples);
+
+    assert.equal(report.readiness.stages.policy.status, 'insufficient-evidence');
+    assert.equal(report.readiness.stages.value.status, 'ready');
+    assert.equal(report.readiness.stages.value.warnings.some(warning => warning.code === 'OUTCOME_ONLY'), true);
+    assert.equal(report.readiness.stages.joint.status, 'insufficient-evidence');
+});
+
+test('Joint Training Ready requires both heads and a matching successful split audit', () => {
+    const samples = Array.from({ length: 3 }, (_, index) => createSample(index));
+    const withoutAudit = analyzeNeuralAIDataset(samples);
+    const splitAudit = {
+        auditVersion: 'dataset-split-audit-v1',
+        manifestVersion: 2,
+        valid: true,
+        datasetContentSha256: withoutAudit.datasetContentSha256,
+        errors: []
+    };
+    const withAudit = analyzeNeuralAIDataset(samples, { splitAudit });
+
+    assert.equal(withAudit.readiness.stages.policy.status, 'ready');
+    assert.equal(withAudit.readiness.stages.value.status, 'ready');
+    assert.equal(withAudit.readiness.stages.joint.status, 'ready');
+
+    const failedAudit = analyzeNeuralAIDataset(samples, {
+        splitAudit: { ...splitAudit, valid: false, errors: [{ code: 'POSITION_STATE_LEAKAGE' }] }
+    });
+    assert.equal(failedAudit.readiness.stages.joint.status, 'blocked');
+
+    const mismatchedAudit = analyzeNeuralAIDataset(samples, {
+        splitAudit: { ...splitAudit, datasetContentSha256: '0'.repeat(64) }
+    });
+    assert.equal(mismatchedAudit.readiness.stages.joint.status, 'blocked');
+});
+
+test('invalid Policy labels block Policy and Joint readiness', () => {
+    const samples = Array.from({ length: 3 }, (_, index) => createSample(index));
+    samples[0].labels.teacherPolicy.actions[0].probability = -0.1;
+    const preliminary = analyzeNeuralAIDataset(samples);
+    const splitAudit = {
+        auditVersion: 'dataset-split-audit-v1',
+        manifestVersion: 2,
+        valid: true,
+        datasetContentSha256: preliminary.datasetContentSha256,
+        errors: []
+    };
+    const report = analyzeNeuralAIDataset(samples, { splitAudit });
+
+    assert.equal(report.readiness.stages.policy.status, 'blocked');
+    assert.equal(report.readiness.stages.value.status, 'blocked');
+    assert.equal(report.readiness.stages.joint.status, 'blocked');
+    assert.equal(report.readiness.stages.policy.blockers.some(blocker => blocker.code === 'INVALID_POLICY_LABELS'), true);
+});
+
+test('Joint readiness blocks unsupported feature versions without inventing sample-count thresholds', () => {
+    const samples = Array.from({ length: 3 }, (_, index) => {
+        const sample = createSample(index);
+        sample.featureVersion = 'future-unknown-feature-v9';
+        return sample;
+    });
+    const preliminary = analyzeNeuralAIDataset(samples);
+    const report = analyzeNeuralAIDataset(samples, {
+        splitAudit: {
+            auditVersion: 'dataset-split-audit-v1',
+            manifestVersion: 2,
+            valid: true,
+            datasetContentSha256: preliminary.datasetContentSha256,
+            errors: []
+        }
+    });
+
+    assert.equal(report.readiness.stages.policy.status, 'ready');
+    assert.equal(report.readiness.stages.value.status, 'ready');
+    assert.equal(report.readiness.stages.joint.status, 'blocked');
+    assert.equal(report.readiness.stages.joint.blockers.some(blocker => blocker.code === 'FEATURE_VERSION_INCOMPATIBLE'), true);
+});
