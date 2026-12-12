@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { GameState } from '../js/game/GameState.js';
 import { MatchHistory } from '../js/game/MatchHistory.js';
 import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
-import { buildSaveHistorySamples, summarizeSaveHistorySamples, writeJsonFile } from '../scripts/collect-ai-save-history.js';
+import { buildSaveHistorySamples, collectSaveHistoryFiles, summarizeSaveHistorySamples, writeJsonFile } from '../scripts/collect-ai-save-history.js';
 
 function createFixture({ includeHistory = true, mapGeneratorVersion = 1, completed = false } = {}) {
     const seeds = Array.from({ length: 50 }, (_, i) => [
@@ -169,4 +169,66 @@ test('summarizes label coverage, independent groups and teacher search completio
     assert.equal(summary.labelCoverage.outcome, 0);
     assert.equal(Object.values(summary.searchCompletion.tacticalDecisionComplete).reduce((sum, count) => sum + count, 0), 1);
     assert.equal(Object.values(summary.searchCompletion.completedDepth).reduce((sum, count) => sum + count, 0), 1);
+});
+
+
+test('save-history collector imports only saves approved by the compatibility gate', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-compatibility-gate-'));
+    try {
+        const eligible = createFixture();
+        const unknownSchema = createFixture();
+        delete unknownSchema.schemaVersion;
+        const incomplete = createFixture({ includeHistory: false });
+        const conflictingRules = createFixture();
+        conflictingRules.rulesetVersion = 1;
+        conflictingRules.matchHistory.rulesetVersion = 2;
+
+        const cases = [
+            ['eligible.json', eligible],
+            ['unknown-schema.json', unknownSchema],
+            ['incomplete-history.json', incomplete],
+            ['conflicting-rules.json', conflictingRules]
+        ];
+        const paths = cases.map(([name, data]) => {
+            const path = join(directory, name);
+            writeFileSync(path, JSON.stringify(data), 'utf8');
+            return path;
+        });
+
+        const result = collectSaveHistoryFiles(paths, { difficulty: 'beginner' });
+        assert.equal(result.report.importedFileCount, 1);
+        assert.equal(result.report.compatibilityRejectedFileCount, 3);
+        assert.equal(result.report.failures.length, 0);
+        assert.equal(result.samples.length, 1);
+        assert.equal(result.report.files[0].compatibility.schemaVersion, 2);
+        assert.equal(result.report.files[0].compatibility.rulesetVersion, 1);
+        assert.deepEqual(
+            result.report.compatibilityRejected.map(item => item.fileName).sort(),
+            ['conflicting-rules.json', 'incomplete-history.json', 'unknown-schema.json']
+        );
+        const conflict = result.report.compatibilityRejected.find(item => item.fileName === 'conflicting-rules.json');
+        assert.ok(conflict.reasons.some(reason => reason.code === 'source-history-ruleset-version-conflict'));
+        const unknown = result.report.compatibilityRejected.find(item => item.fileName === 'unknown-schema.json');
+        assert.ok(unknown.reasons.some(reason => reason.code === 'schema-version-unknown'));
+        const incompleteResult = result.report.compatibilityRejected.find(item => item.fileName === 'incomplete-history.json');
+        assert.ok(incompleteResult.reasons.some(reason => reason.code === 'history-incomplete'));
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('save-history collector reports unreadable files separately from compatibility rejections', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-save-read-error-'));
+    try {
+        const invalid = join(directory, 'broken.json');
+        writeFileSync(invalid, '{not-json', 'utf8');
+        const missing = join(directory, 'missing.sav');
+        const result = collectSaveHistoryFiles([invalid, missing], { difficulty: 'beginner' });
+        assert.equal(result.report.importedFileCount, 0);
+        assert.equal(result.report.compatibilityRejectedFileCount, 0);
+        assert.equal(result.report.failures.length, 2);
+        assert.equal(result.report.failures.some(item => item.error === 'file-not-found'), true);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
 });
