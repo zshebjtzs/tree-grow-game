@@ -42,6 +42,7 @@ export function assessHistoricalSaveCompatibility(rawData, {
             source: null,
             migration: null,
             history: null,
+            validated: null,
             reasons
         };
     }
@@ -56,7 +57,7 @@ export function assessHistoricalSaveCompatibility(rawData, {
 
     let validated;
     try {
-        validated = ReplaySaveValidator.validate(migration.data);
+        validated = ReplaySaveValidator.validate(rawData);
         status.positionRestorable = true;
     } catch (error) {
         addReason(reasons, 'replay-validation-failed', error.message);
