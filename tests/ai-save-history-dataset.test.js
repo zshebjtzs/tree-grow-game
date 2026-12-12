@@ -232,3 +232,26 @@ test('save-history collector reports unreadable files separately from compatibil
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+test('keeps the checked-in v1.7.0 snapshot example out of the training dataset', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-v17-compatibility-'));
+    try {
+        const example = JSON.parse(readFileSync(
+            new URL('../docs/examples/tree-grow-v1.7.0-save-example.json', import.meta.url),
+            'utf8'
+        ));
+        const input = join(directory, 'tree-grow-v1.7.0-save-example.json');
+        writeFileSync(input, JSON.stringify(example), 'utf8');
+
+        const result = collectSaveHistoryFiles([input], { difficulty: 'beginner' });
+        assert.equal(result.samples.length, 0);
+        assert.equal(result.report.importedFileCount, 0);
+        assert.equal(result.report.compatibilityRejectedFileCount, 1);
+        const rejection = result.report.compatibilityRejected[0];
+        assert.equal(rejection.fileName, 'tree-grow-v1.7.0-save-example.json');
+        assert.ok(rejection.reasons.some(reason => reason.code === 'history-incomplete'));
+        assert.ok(rejection.reasons.some(reason => reason.code === 'ruleset-version-unknown'));
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
