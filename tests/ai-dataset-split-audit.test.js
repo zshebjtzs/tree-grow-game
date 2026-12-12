@@ -150,3 +150,18 @@ test('directory audit reports missing split files instead of aborting', () => {
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+
+test('auditor recognizes the rawSaveSha256 provenance field emitted by save-history collection', () => {
+    const result = createExport();
+    const { copy, targetSplit } = cloneAcrossSplits(result);
+    const source = Object.values(copy.splits).flat()[0];
+    const leaked = copy.splits[targetSplit].at(-1);
+    source.source.rawSaveSha256 = 'b'.repeat(64);
+    leaked.source.rawSaveSha256 = 'b'.repeat(64);
+
+    const report = auditNeuralAIDatasetExport(copy);
+    assert.equal(report.errors.some(error =>
+        error.code === 'GROUP_LEAKAGE' && error.dimension === 'provenance-group'
+    ), true);
+});
