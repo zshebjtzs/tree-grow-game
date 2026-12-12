@@ -561,3 +561,16 @@ test('Value readiness blocks semantically inconsistent Outcome labels', () => {
         true
     );
 });
+
+
+test('semantic label findings retain original record indexes when malformed records precede them', () => {
+    const valid = createSample(1);
+    const invalid = createSample(2);
+    invalid.labels.teacherPolicy.perspective = 'blue';
+    const report = analyzeNeuralAIDataset([null, valid, invalid]);
+
+    assert.equal(report.labels.coverageDetails.teacherPolicy.invalidCount, 1);
+    assert.equal(report.labels.coverageDetails.teacherPolicy.validCount, 1);
+    assert.equal(report.validation.errors.some(error => error.recordIndex === 0), true);
+    assert.equal(report.readiness.stages.policy.status, 'blocked');
+});
