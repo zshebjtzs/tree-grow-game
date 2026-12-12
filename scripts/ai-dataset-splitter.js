@@ -4,6 +4,12 @@ import { DATASET_QUALITY_REPORT_VERSION } from './analyze-ai-dataset-quality.js'
 
 export const DATASET_SPLITTER_VERSION = 'dataset-split-v2';
 export const DATASET_MANIFEST_VERSION = 2;
+const LEGACY_DATASET_SPLITTER_VERSION = 'dataset-split-v1';
+const V2_ONLY_MANIFEST_FIELDS = [
+    'datasetId', 'datasetVersionId', 'datasetContentSha256', 'createdAt',
+    'versions', 'inputSummary', 'sourceFiles', 'analyzerVersion',
+    'manifestIdentitySha256'
+];
 export const DATASET_HASH_ALGORITHM = 'sha256';
 const SPLIT_NAMES = ['train', 'validation', 'test'];
 const DEFAULT_RATIOS = { train: 0.8, validation: 0.1, test: 0.1 };
@@ -296,6 +302,16 @@ export function verifyNeuralAIDatasetExport({ splits, manifest }) {
     const errors = [];
     if (!isRecord(splits) || !isRecord(manifest) || ![1, DATASET_MANIFEST_VERSION].includes(manifest.manifestVersion)) {
         return { valid: false, errors: [{ code: 'EXPORT_SHAPE_INVALID' }] };
+    }
+    if (manifest.manifestVersion === 1) {
+        const v2Fields = V2_ONLY_MANIFEST_FIELDS.filter(field => Object.hasOwn(manifest, field));
+        if (manifest.splitterVersion !== LEGACY_DATASET_SPLITTER_VERSION || v2Fields.length) {
+            errors.push({
+                code: 'MANIFEST_VERSION_DOWNGRADE_DETECTED',
+                observedSplitterVersion: manifest.splitterVersion ?? null,
+                v2Fields
+            });
+        }
     }
     for (const name of SPLIT_NAMES) {
         const samples = splits[name];
