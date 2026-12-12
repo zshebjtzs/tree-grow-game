@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameState } from '../js/game/GameState.js';
 import { MatchHistory } from '../js/game/MatchHistory.js';
+import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
+import { migrateSaveData } from '../js/storage/SaveMigration.js';
 import { assessHistoricalSaveCompatibility } from '../js/storage/HistoricalSaveCompatibility.js';
 
 function createSave({ includeHistory = true, schemaVersion = 2, mapGeneratorVersion = 1, rulesetVersion = 1 } = {}) {
@@ -167,4 +169,29 @@ test('reports malformed replay data separately from readable payload metadata', 
     assert.equal(result.status.replayable, false);
     assert.equal(result.status.trainingEligible, false);
     assert.equal(result.reasons[0].code, 'replay-validation-failed');
+});
+
+test('replay validation can reuse a previously computed migration result', () => {
+    const raw = createSave();
+    const migration = migrateSaveData(raw);
+    const validated = ReplaySaveValidator.validate(raw, { migration });
+    assert.equal(validated.history.actionCount, 1);
+    assert.equal(validated.metadata.migration.targetSchemaVersion, migration.report.targetSchemaVersion);
+});
+
+test('returns the validated replay representation only when explicitly requested', () => {
+    const raw = createSave();
+    const withoutInternalResult = assessHistoricalSaveCompatibility(raw, {
+        expectedMapGeneratorVersion: 1,
+        expectedRulesetVersion: 1
+    });
+    const withInternalResult = assessHistoricalSaveCompatibility(raw, {
+        expectedMapGeneratorVersion: 1,
+        expectedRulesetVersion: 1,
+        includeValidated: true
+    });
+
+    assert.equal(withoutInternalResult.validated, null);
+    assert.equal(withInternalResult.status.trainingEligible, true);
+    assert.equal(withInternalResult.validated.history.actionCount, 1);
 });
