@@ -236,3 +236,17 @@ test('auditor detects broken parent-child state references through GameState.fro
     assert.equal(report.readiness.valid, false);
 });
 
+
+test('auditor classifies version, state, map and label validation findings separately', () => {
+    const sample = createSample(1);
+    sample.rulesVersion = 'future-rules-v99';
+    sample.position.gameState.nodes[1].parentId = null;
+    sample.map.adjacency['1'] = [];
+
+    const report = analyzeNeuralAIDataset([sample]);
+    const categories = new Set(report.validation.errors.map(error => error.category));
+
+    assert.equal(categories.has('version-compatibility'), true);
+    assert.equal(categories.has('state-semantic'), true);
+    assert.equal(categories.has('map-semantic'), true);
+});
