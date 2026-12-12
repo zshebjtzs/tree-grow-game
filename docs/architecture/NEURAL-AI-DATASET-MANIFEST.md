@@ -73,3 +73,10 @@ npm run audit:ai-dataset-split -- \
 ## Manifest version downgrade protection
 
 Manifest v1 compatibility is limited to genuine legacy exports: the manifest must identify the legacy `dataset-split-v1` splitter and must not contain v2-only identity, provenance, or integrity fields. A v2 manifest relabeled as v1 is rejected, including when its v2-only metadata is stripped but its splitter identity remains v2.
+
+
+## Provenance grouping contract
+
+Manifest v2 uses the same provenance grouping dimensions as the independent split auditor. In addition to game ID, explicit split-group ID, and map-generator/seed, the splitter groups records sharing any explicit source archive identity: `source.archiveId`, `source.sourceArchiveId`, `source.archiveSha256`, or `source.sourceArchiveSha256`. Generic `source.sourceId` is deliberately excluded because it is not guaranteed to identify an archive.
+
+Per-split `splitGroupCount` and total `totalGroups` count connected provenance components, not merely distinct `splitGroupId` strings. Genuine Manifest v1 verification retains its historical grouping contract.
