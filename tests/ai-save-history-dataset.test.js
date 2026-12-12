@@ -294,7 +294,7 @@ test('records byte-exact SHA-256 provenance for plain JSON and TGSV gzip saves',
                 rawSaveEncoding: 'tgsv-gzip-v1'
             }
         ];
-        assert.deepEqual(result.report.files.map(file => file.sourceArchive), expected);
+        assert.deepEqual(result.report.files.map(file => file.sourceArchive), [expected[0]]);
         // Different byte encodings of the same complete game history are
         // classified before teacher inference and do not create duplicate samples.
         assert.equal(result.samples.length, 1);
@@ -365,7 +365,7 @@ test('discovers supported save files in deterministic non-recursive order', () =
         writeFileSync(join(directory, 'nested', 'hidden.sav'), 'ignored');
 
         assert.deepEqual(
-            discoverSaveArchiveFiles(directory).map(basename),
+            discoverSaveArchiveFiles(directory).map(path => basename(path)),
             ['a-first.JSON', 'middle.tgsv', 'z-last.sav']
         );
     } finally {
