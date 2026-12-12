@@ -515,3 +515,49 @@ test('Value readiness blocks mixed Teacher Value scales and reports target-path 
         'raw-evaluator': 1
     });
 });
+
+
+test('Policy readiness blocks semantic perspective and probability inconsistencies', () => {
+    const perspectiveMismatch = Array.from({ length: 3 }, (_, index) => createSample(index));
+    perspectiveMismatch[0].labels.teacherPolicy.perspective = 'blue';
+    const perspectiveReport = analyzeNeuralAIDataset(perspectiveMismatch);
+
+    assert.equal(perspectiveReport.readiness.stages.policy.status, 'blocked');
+    assert.equal(perspectiveReport.labels.coverageDetails.teacherPolicy.invalidCount, 1);
+    assert.equal(
+        perspectiveReport.readiness.stages.policy.blockers.some(blocker => blocker.code === 'INVALID_POLICY_LABELS'),
+        true
+    );
+
+    const probabilityMismatch = Array.from({ length: 3 }, (_, index) => createSample(index));
+    probabilityMismatch[0].labels.teacherPolicy.actions[0].probability = 0.5;
+    const probabilityReport = analyzeNeuralAIDataset(probabilityMismatch);
+
+    assert.equal(probabilityReport.readiness.stages.policy.status, 'blocked');
+    assert.equal(probabilityReport.labels.coverageDetails.teacherPolicy.invalidCount, 1);
+});
+
+test('Value readiness blocks semantically inconsistent Outcome labels', () => {
+    const samples = Array.from({ length: 3 }, (_, index) => {
+        const sample = createSample(index);
+        sample.labels.teacherValue = null;
+        return sample;
+    });
+    samples[0].labels.outcome = {
+        gameComplete: true,
+        winner: 'red',
+        result: 'draw',
+        perspective: 'red',
+        value: 0,
+        termination: 'ruleset-terminal'
+    };
+
+    const report = analyzeNeuralAIDataset(samples);
+
+    assert.equal(report.readiness.stages.value.status, 'blocked');
+    assert.equal(report.labels.coverageDetails.outcome.invalidCount, 1);
+    assert.equal(
+        report.readiness.stages.value.blockers.some(blocker => blocker.code === 'INVALID_OUTCOME_LABELS'),
+        true
+    );
+});
