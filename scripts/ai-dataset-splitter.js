@@ -75,7 +75,7 @@ function getProvenanceGroupKeys(sample, { includeSourceArchive = true } = {}) {
     }
     if (includeSourceArchive && isRecord(sample.source)) {
         // sourceId remains a generic traceability ID, not an archive identity.
-        for (const field of ['archiveId', 'sourceArchiveId', 'archiveSha256', 'sourceArchiveSha256']) {
+        for (const field of ['archiveId', 'sourceArchiveId', 'archiveSha256', 'sourceArchiveSha256', 'rawSaveSha256']) {
             const value = sample.source[field];
             if (typeof value === 'string' && value.trim()) {
                 keys.push(`source.${field}:${value.trim()}`);
@@ -305,7 +305,7 @@ export function splitNeuralAIDataset(samples, {
             ...stats[name],
             sha256: sha256(splits[name])
         }])),
-        leakageCheck: { passed: true, checkedKeys: ['gameId', 'splitGroupId', 'mapGeneratorVersion+map.seed', 'source.archiveId', 'source.sourceArchiveId', 'source.archiveSha256', 'source.sourceArchiveSha256'] },
+        leakageCheck: { passed: true, checkedKeys: ['gameId', 'splitGroupId', 'mapGeneratorVersion+map.seed', 'source.archiveId', 'source.sourceArchiveId', 'source.archiveSha256', 'source.sourceArchiveSha256', 'source.rawSaveSha256'] },
         sampleSetSha256
     };
     manifest.manifestIdentitySha256 = sha256(manifestIdentityPayload(manifest));
