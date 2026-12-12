@@ -206,6 +206,7 @@ test('Manifest v1 exports remain verifiable during the migration window', () => 
     const result = splitNeuralAIDataset(allSamples(), { seed: 'legacy-manifest' });
     const legacy = structuredClone(result);
     legacy.manifest.manifestVersion = 1;
+    legacy.manifest.splitterVersion = 'dataset-split-v1';
     for (const key of [
         'datasetId', 'datasetVersionId', 'datasetContentSha256', 'createdAt',
         'versions', 'inputSummary', 'sourceFiles', 'analyzerVersion',
@@ -232,4 +233,30 @@ test('split CLI refuses to overwrite a frozen export directory', () => {
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }
+});
+
+
+test('Manifest v2 cannot be downgraded to v1 while retaining v2 metadata', () => {
+    const result = splitNeuralAIDataset(allSamples(), { seed: 'manifest-downgrade-retained-fields' });
+    const downgraded = structuredClone(result);
+    downgraded.manifest.manifestVersion = 1;
+
+    const report = verifyNeuralAIDatasetExport(downgraded);
+    assert.equal(report.valid, false);
+    assert.equal(report.errors.some(error => error.code === 'MANIFEST_VERSION_DOWNGRADE_DETECTED'), true);
+});
+
+test('Manifest v2 cannot bypass v2 verification by stripping metadata but retaining the v2 splitter version', () => {
+    const result = splitNeuralAIDataset(allSamples(), { seed: 'manifest-downgrade-stripped-fields' });
+    const downgraded = structuredClone(result);
+    downgraded.manifest.manifestVersion = 1;
+    for (const key of [
+        'datasetId', 'datasetVersionId', 'datasetContentSha256', 'createdAt',
+        'versions', 'inputSummary', 'sourceFiles', 'analyzerVersion',
+        'manifestIdentitySha256'
+    ]) delete downgraded.manifest[key];
+
+    const report = verifyNeuralAIDatasetExport(downgraded);
+    assert.equal(report.valid, false);
+    assert.equal(report.errors.some(error => error.code === 'MANIFEST_VERSION_DOWNGRADE_DETECTED'), true);
 });
