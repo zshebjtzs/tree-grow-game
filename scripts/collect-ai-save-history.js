@@ -26,12 +26,27 @@ function sha256(value) {
     return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
-function readSave(path) {
+function readSaveWithMetadata(path) {
     const bytes = readFileSync(path);
-    const jsonBytes = bytes.subarray(0, SAVE_MAGIC.length).equals(SAVE_MAGIC)
-        ? gunzipSync(bytes.subarray(SAVE_MAGIC.length))
-        : bytes;
-    return JSON.parse(jsonBytes.toString('utf8'));
+    const isCompressedSave = bytes.subarray(0, SAVE_MAGIC.length).equals(SAVE_MAGIC);
+    const sourceArchive = {
+        fileName: basename(path),
+        rawSaveSha256: createHash('sha256').update(bytes).digest('hex'),
+        rawSaveSizeBytes: bytes.length,
+        rawSaveEncoding: isCompressedSave ? 'tgsv-gzip-v1' : 'plain-json-utf8'
+    };
+    try {
+        const jsonBytes = isCompressedSave
+            ? gunzipSync(bytes.subarray(SAVE_MAGIC.length))
+            : bytes;
+        return {
+            rawData: JSON.parse(jsonBytes.toString('utf8')),
+            sourceArchive
+        };
+    } catch (error) {
+        error.sourceArchive = sourceArchive;
+        throw error;
+    }
 }
 
 function confirmedOutcome(validated) {
@@ -300,11 +315,14 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
     for (const inputPath of inputPaths) {
         const fileName = basename(inputPath);
         if (!existsSync(inputPath)) {
-            failures.push({ fileName, error: 'file-not-found' });
+            failures.push({ fileName, sourceArchive: null, error: 'file-not-found' });
             continue;
         }
+        let sourceArchive = null;
         try {
-            const rawData = readSave(inputPath);
+            const decoded = readSaveWithMetadata(inputPath);
+            const rawData = decoded.rawData;
+            sourceArchive = decoded.sourceArchive;
             const compatibility = assessHistoricalSaveCompatibility(rawData, {
                 expectedMapGeneratorVersion: MAP_GENERATOR_VERSION,
                 expectedRulesetVersion: RULES_VERSION,
@@ -313,6 +331,7 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
             if (!compatibility.status.trainingEligible) {
                 compatibilityRejected.push({
                     fileName,
+                    sourceArchive,
                     status: compatibility.status,
                     source: compatibility.source,
                     history: compatibility.history,
@@ -326,9 +345,18 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
                 throw new Error('Compatibility gate approved the save without returning its validated representation.');
             }
             const result = buildSaveHistorySamples(rawData, validated, { difficulty });
-            samples.push(...result.samples);
+            const provenance = {
+                rawSaveSha256: sourceArchive.rawSaveSha256,
+                rawSaveSizeBytes: sourceArchive.rawSaveSizeBytes,
+                rawSaveEncoding: sourceArchive.rawSaveEncoding
+            };
+            samples.push(...result.samples.map(sample => ({
+                ...sample,
+                source: { ...sample.source, ...provenance }
+            })));
             files.push({
                 fileName,
+                sourceArchive,
                 gameId: result.gameId,
                 historyActionCount: result.historyActionCount,
                 sampleCount: result.samples.length,
@@ -342,7 +370,11 @@ export function collectSaveHistoryFiles(inputPaths, { difficulty = 'hard' } = {}
                 }
             });
         } catch (error) {
-            failures.push({ fileName, error: error.message });
+            failures.push({
+                fileName,
+                sourceArchive: error.sourceArchive ?? sourceArchive,
+                error: error.message
+            });
         }
     }
     const collection = collectNeuralAIDataset(samples, { batchId: 'verified-save-history-import' });
