@@ -1,0 +1,118 @@
+name: Develop Offline Preview
+
+on:
+  push:
+    branches:
+      - develop-2.0
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: develop-offline-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-offline-preview:
+    name: Build Windows offline preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out develop source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Build offline frontend
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /
+
+      - name: Verify offline build output
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          test -d dist/assets
+          find dist/assets -maxdepth 1 -type f -name '*.js' | grep -q .
+          find dist/assets -maxdepth 1 -type f -name '*.css' | grep -q .
+          find dist/assets -maxdepth 1 -type f -iname '*AIWorker*.js' | grep -q .
+          if grep -Eq '(/tree-grow-game/)' dist/index.html; then
+            echo "Offline build unexpectedly contains the GitHub Pages base path." >&2
+            exit 1
+          fi
+
+      - name: Assemble Windows offline package
+        shell: bash
+        env:
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          PACKAGE_DIR="release/tree-grow-game"
+          mkdir -p "$PACKAGE_DIR"
+          cp -R dist "$PACKAGE_DIR/"
+          cp scripts/Start-Game.ps1 "$PACKAGE_DIR/"
+          cp README-OFFLINE.txt LICENSE LICENSE-DOCUMENTATION THIRD_PARTY_NOTICES.md GAME-RULES.md README.md "$PACKAGE_DIR/"
+          {
+            echo "TreeGrow 2.0 offline preview build"
+            echo "Branch: $SOURCE_BRANCH"
+            echo "Commit: $SOURCE_COMMIT"
+            echo "Workflow run: $RUN_NUMBER (attempt $RUN_ATTEMPT)"
+            echo "Workflow URL: $RUN_URL"
+            echo "Built at (UTC): $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            echo
+            echo "This is a development preview, not a stable release."
+          } > "$PACKAGE_DIR/BUILD-INFO.txt"
+          (
+            cd release
+            zip -qr "../tree-grow-game-develop-offline.zip" tree-grow-game
+          )
+          sha256sum tree-grow-game-develop-offline.zip | tee tree-grow-game-develop-offline.zip.sha256
+
+      - name: Upload offline preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tree-grow-game-develop-2.0-${{ github.sha }}
+          path: |
+            tree-grow-game-develop-offline.zip
+            tree-grow-game-develop-offline.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Write build summary
+        shell: bash
+        env:
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "## Windows offline preview is ready"
+            echo
+            echo "- Branch: `$SOURCE_BRANCH`"
+            echo "- Commit: `$SOURCE_COMMIT`"
+            echo "- Workflow: $RUN_URL"
+            echo "- Artifact: `tree-grow-game-develop-2.0-$SOURCE_COMMIT`"
+            echo "- Retention: 14 days"
+            echo
+            echo "Download the ZIP from this workflow run's Artifacts section, extract it, and run `Start-Game.ps1`."
+            echo "This artifact is built with the root base path and does not use or update GitHub Pages."
+          } >> "$GITHUB_STEP_SUMMARY"
