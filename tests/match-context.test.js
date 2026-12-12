@@ -49,8 +49,8 @@ test('accepts an explicit session id and rejects invalid identity fields', () =>
     assert.throws(() => createContext({ config: { callback() {} } }), /plain data/);
 });
 
-test('completion preserves the context and does not release resources', () => {
-    const context = createContext();
+test('completion preserves context metadata and does not release resources', () => {
+    const context = createContext({ config: { mapSeed: 42 } });
     const released = [];
 
     context.registerCleanup(() => released.push('resource'));
@@ -61,12 +61,8 @@ test('completion preserves the context and does not release resources', () => {
     assert.equal(context.isDisposed, false);
     assert.equal(context.complete(), false);
     assert.deepEqual(released, []);
-
-    // Match results and history remain owned by the runtime and can still be
-    // accessed by its caller while the completed context has not been disposed.
-    const result = { winner: 'red' };
-    assert.equal(result.winner, 'red');
     assert.equal(context.modeId, 'classic');
+    assert.equal(context.config.mapSeed, 42);
 });
 
 test('disposes active and completed contexts exactly once', () => {
