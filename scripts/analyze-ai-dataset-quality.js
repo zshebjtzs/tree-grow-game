@@ -7,6 +7,7 @@ import { validateNeuralAISample } from './ai-dataset-collector.js';
 export const DATASET_QUALITY_REPORT_VERSION = 'neural-ai-data-quality-v2';
 
 const SPLIT_NAMES = ['train', 'validation', 'test'];
+const SUPPORTED_SPLIT_AUDIT_VERSION = 'dataset-split-audit-v1';
 
 function isRecord(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -548,6 +549,12 @@ function buildTrainingReadiness({
     } else {
         if (typeof splitAudit.auditVersion !== 'string' || !splitAudit.auditVersion.trim()) {
             jointGaps.push({ code: 'SPLIT_AUDITOR_VERSION_MISSING' });
+        } else if (splitAudit.auditVersion !== SUPPORTED_SPLIT_AUDIT_VERSION) {
+            jointBlockers.push({
+                code: 'SPLIT_AUDITOR_VERSION_UNSUPPORTED',
+                observed: splitAudit.auditVersion,
+                supported: SUPPORTED_SPLIT_AUDIT_VERSION
+            });
         }
         if (splitAudit.valid !== true) {
             jointBlockers.push({
