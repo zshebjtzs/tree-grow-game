@@ -179,7 +179,7 @@ function inspectLabels(samples) {
     let policyActionCount = 0;
     let legalPolicyActionCount = 0;
 
-    for (const sample of samples) {
+    for (const [recordIndex, sample] of samples.entries()) {
         const labels = isRecord(sample.labels) ? sample.labels : {};
         const policy = labels.teacherPolicy;
         if (policy) {
@@ -189,7 +189,7 @@ function inspectLabels(samples) {
             const legal = new Set((Array.isArray(sample.legalActions) ? sample.legalActions : []).map(actionKey).filter(Boolean));
             const actions = Array.isArray(policy.actions) ? policy.actions : [];
             if (policy.kind === 'chosen-action' && actions.length !== 1) {
-                errors.push({ code: 'CHOSEN_ACTION_COUNT_INVALID', sampleId: sample.sampleId, actionCount: actions.length });
+                errors.push({ code: 'CHOSEN_ACTION_COUNT_INVALID', category: 'policy-label', sampleId: sample.sampleId, recordIndex, actionCount: actions.length });
             }
             const liveNodes = getLiveNodes(sample);
             const nodesById = new Map(liveNodes.map(node => [node.id, node]));
@@ -199,19 +199,19 @@ function inspectLabels(samples) {
             for (const item of actions) {
                 const key = actionKey(item?.action);
                 if (key && legal.has(key)) legalPolicyActionCount++;
-                else errors.push({ code: 'POLICY_ACTION_NOT_LEGAL', sampleId: sample.sampleId, action: item?.action ?? null });
+                else errors.push({ code: 'POLICY_ACTION_NOT_LEGAL', category: 'policy-label', sampleId: sample.sampleId, recordIndex, action: item?.action ?? null });
                 const parent = nodesById.get(item?.action?.parentNodeId);
                 selectedParentKinds.push(parent ? (parent.isRoot === true ? 'root' : 'non-root') : 'unknown');
                 selectedParentDepths.push(parent ? depths.get(parent.id) : null);
                 if (!Number.isFinite(item?.probability) || item.probability < 0) {
-                    errors.push({ code: 'POLICY_PROBABILITY_INVALID', sampleId: sample.sampleId });
+                    errors.push({ code: 'POLICY_PROBABILITY_INVALID', category: 'policy-label', sampleId: sample.sampleId, recordIndex });
                 }
             }
             if (actions.length && Math.abs(probabilitySum - 1) > 1e-6) {
-                errors.push({ code: 'POLICY_PROBABILITY_SUM_INVALID', sampleId: sample.sampleId, probabilitySum });
+                errors.push({ code: 'POLICY_PROBABILITY_SUM_INVALID', category: 'policy-label', sampleId: sample.sampleId, recordIndex, probabilitySum });
             }
             if (policy.perspective !== sample.position?.sideToMove) {
-                errors.push({ code: 'POLICY_PERSPECTIVE_MISMATCH', sampleId: sample.sampleId });
+                errors.push({ code: 'POLICY_PERSPECTIVE_MISMATCH', category: 'policy-label', sampleId: sample.sampleId, recordIndex });
             }
             const config = isRecord(policy.searchConfig) ? policy.searchConfig : {};
             decisionReasons.push(config.decisionReason);
@@ -239,20 +239,20 @@ function inspectLabels(samples) {
             outcomeCount++;
             outcomes.push(outcome.result ?? 'unknown');
             if (outcome.gameComplete !== true) {
-                errors.push({ code: 'OUTCOME_NOT_COMPLETE', sampleId: sample.sampleId });
+                errors.push({ code: 'OUTCOME_NOT_COMPLETE', category: 'outcome-label', sampleId: sample.sampleId, recordIndex });
             } else if (outcome.result === 'draw') {
                 if (outcome.winner !== null || outcome.value !== 0) {
-                    errors.push({ code: 'OUTCOME_DRAW_INCONSISTENT', sampleId: sample.sampleId });
+                    errors.push({ code: 'OUTCOME_DRAW_INCONSISTENT', category: 'outcome-label', sampleId: sample.sampleId, recordIndex });
                 }
             } else if (outcome.result === 'win') {
                 const expected = outcome.winner === outcome.perspective ? 1 : -1;
                 if (!['red', 'blue'].includes(outcome.winner) ||
                     !['red', 'blue'].includes(outcome.perspective) ||
                     outcome.value !== expected) {
-                    errors.push({ code: 'OUTCOME_WIN_INCONSISTENT', sampleId: sample.sampleId });
+                    errors.push({ code: 'OUTCOME_WIN_INCONSISTENT', category: 'outcome-label', sampleId: sample.sampleId, recordIndex });
                 }
             } else {
-                errors.push({ code: 'OUTCOME_RESULT_UNKNOWN', sampleId: sample.sampleId });
+                errors.push({ code: 'OUTCOME_RESULT_UNKNOWN', category: 'outcome-label', sampleId: sample.sampleId, recordIndex });
             }
         }
         if (Array.isArray(labels.tactical) && labels.tactical.length) {
@@ -313,7 +313,7 @@ function classifyValidationError(code) {
     return 'schema-structure';
 }
 
-function buildLabelCoverageDetails(samples, validationReport) {
+function buildLabelCoverageDetails(samples, validationReport, semanticErrors = []) {
     const definitions = {
         teacherPolicy: ['policy-label', 'legal-action'],
         teacherValue: ['value-label'],
@@ -321,7 +321,7 @@ function buildLabelCoverageDetails(samples, validationReport) {
         tactical: ['tactical-label']
     };
     const invalidByCategory = Object.fromEntries(Object.keys(definitions).map(key => [key, new Set()]));
-    for (const error of validationReport.errors) {
+    for (const error of [...validationReport.errors, ...semanticErrors]) {
         for (const [label, categories] of Object.entries(definitions)) {
             if (categories.includes(error.category) && Number.isInteger(error.recordIndex)) {
                 invalidByCategory[label].add(error.recordIndex);
@@ -692,7 +692,7 @@ export function analyzeNeuralAIDataset(samples, { batchId = null, splitAudit = n
     const recordSamples = samples.filter(isRecord);
     const labelReport = inspectLabels(recordSamples);
     errors.push(...labelReport.errors);
-    const coverageDetails = buildLabelCoverageDetails(samples, validationReport);
+    const coverageDetails = buildLabelCoverageDetails(samples, validationReport, labelReport.errors);
     const sideToMoveCounts = countBy(recordSamples.map(sample => sample.position?.sideToMove));
     const teacherValueCounts = countBy(recordSamples.filter(sample => sample.labels?.teacherValue !== null && sample.labels?.teacherValue !== undefined).map(sample => sample.labels.teacherValue.teacherId));
     const tacticalVerifiers = [];
