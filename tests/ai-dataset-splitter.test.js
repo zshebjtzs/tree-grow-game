@@ -63,7 +63,8 @@ test('split CLI writes and reload-verifies all four export files', () => {
     try {
         const input = join(directory, 'samples.json');
         const outputDir = join(directory, 'export');
-        writeFileSync(input, JSON.stringify({ samples: allSamples() }));
+        const samples = allSamples();
+        writeFileSync(input, JSON.stringify({ samples }));
         const cli = fileURLToPath(new URL('../scripts/split-ai-dataset.js', import.meta.url));
         const result = spawnSync(process.execPath, [cli, '--input', input, '--output-dir', outputDir, '--seed', 'cli-test'], {
             encoding: 'utf8'
