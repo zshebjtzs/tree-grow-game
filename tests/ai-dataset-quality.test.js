@@ -307,3 +307,81 @@ test('auditor explicitly rejects unsupported dataset schema and rules versions',
     );
 });
 
+
+test('reports side-to-move distributions and explicit teacher concentration denominators', () => {
+    const red = createSample(1);
+    const blue = createSample(2, {
+        position: {
+            ...createSample(2).position,
+            sideToMove: 'blue',
+            gameState: { ...createSample(2).position.gameState, currentTurn: 'blue' }
+        }
+    });
+    const report = analyzeNeuralAIDataset([red, blue]);
+
+    assert.deepEqual(report.diversity.sideToMoveCounts, { blue: 1, red: 1 });
+    assert.deepEqual(report.summary.concentration.sideToMove, {
+        topKey: 'blue', count: 1, denominator: 2, share: 0.5
+    });
+    assert.equal(report.summary.concentration.policyTeacher.denominator, 2);
+    assert.equal(report.summary.concentration.independentGroup.denominator, 2);
+});
+
+test('reports per-label valid, invalid, missing counts and denominators', () => {
+    const valid = createSample(1);
+    const invalid = createSample(2);
+    invalid.labels.teacherPolicy.actions[0].probability = -0.5;
+    invalid.labels.teacherValue = {
+        teacherId: 'teacher-value',
+        perspective: 'red',
+        value: Number.POSITIVE_INFINITY,
+        scale: 'raw'
+    };
+    invalid.labels.outcome = {
+        gameComplete: true,
+        winner: 'red',
+        result: 'draw',
+        perspective: 'red',
+        value: 0,
+        termination: 'ruleset-terminal'
+    };
+    const missing = createSample(3);
+    missing.labels.teacherPolicy = null;
+    missing.labels.teacherValue = null;
+    missing.labels.outcome = null;
+    missing.labels.tactical = [];
+
+    const report = analyzeNeuralAIDataset([valid, invalid, missing]);
+
+    assert.deepEqual(report.labels.coverageDetails.teacherPolicy, {
+        denominator: 3,
+        presentCount: 2,
+        missingCount: 1,
+        validCount: 1,
+        invalidCount: 1,
+        coverageRate: 2 / 3,
+        validCoverageRate: 1 / 3
+    });
+    assert.equal(report.labels.coverageDetails.teacherValue.invalidCount, 1);
+    assert.equal(report.labels.coverageDetails.outcome.invalidCount, 1);
+    assert.equal(report.labels.coverageDetails.tactical.denominator, 3);
+    assert.deepEqual(report.labels.teacherValue.teachers, { 'teacher-value': 1 });
+});
+
+test('reports tactical verifier, value and perspective without inferring missing labels', () => {
+    const sample = createSample(1);
+    sample.labels.tactical = [
+        { name: 'mandatory-defense', value: true, perspective: 'red', verifier: 'rule-check' },
+        { name: 'root-threat', value: 'unknown', perspective: 'blue', verifier: 'manual-review' }
+    ];
+    const report = analyzeNeuralAIDataset([sample]);
+
+    assert.deepEqual(report.labels.tactical.verifiers, {
+        'manual-review': 1,
+        'rule-check': 1
+    });
+    assert.deepEqual(report.labels.tactical.values, { true: 1, unknown: 1 });
+    assert.deepEqual(report.labels.tactical.perspectives, { blue: 1, red: 1 });
+    assert.equal(report.labels.coverageDetails.tactical.presentCount, 1);
+    assert.equal(report.labels.coverageDetails.tactical.denominator, 1);
+});
