@@ -768,15 +768,14 @@ export function analyzeNeuralAIDataset(samples, { batchId = null, splitAudit = n
             groups.length >= SPLIT_NAMES.length &&
             labelReport.coverage.teacherPolicy > 0 &&
             labelReport.coverage.teacherValue + labelReport.coverage.outcome > 0,
+        stages: trainingReadiness,
         notes: [
+            'Legacy canTrain retains its previous structural meaning; use stages.policy, stages.value and stages.joint for explicit experiment gating.',
             'Readiness is a structural gate, not a claim that the teacher is strong or that the dataset is representative.',
             'No minimum sample count, tactical coverage target, or model-quality threshold is inferred by this analyzer.'
         ]
     };
 
-    const datasetContentSha256 = hash(
-        [...samples].sort((a, b) => String(a?.sampleId ?? '').localeCompare(String(b?.sampleId ?? '')))
-    );
     return {
         reportVersion: DATASET_QUALITY_REPORT_VERSION,
         analyzerVersion: DATASET_QUALITY_REPORT_VERSION,
