@@ -16,6 +16,10 @@ import { collectNeuralAIDataset, DATASET_COLLECTOR_VERSION } from './ai-dataset-
 const SAVE_MAGIC = Buffer.from([0x54, 0x47, 0x53, 0x56, 0x01, 0x0a]);
 export const SAVE_HISTORY_IMPORTER_VERSION = 'save-history-import-v1';
 
+function isRecord(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 function canonicalize(value) {
     if (Array.isArray(value)) return value.map(canonicalize);
     if (!value || typeof value !== 'object') return value;
@@ -329,10 +333,14 @@ export function summarizeSaveHistorySamples(samples) {
     };
 }
 
+function serializeJson(value) {
+    return JSON.stringify(value, null, 2) + '\n';
+}
+
 export function writeJsonFile(path, value) {
     const outputPath = resolve(path);
     mkdirSync(dirname(outputPath), { recursive: true });
-    writeFileSync(outputPath, JSON.stringify(value, null, 2) + '\n', 'utf8');
+    writeFileSync(outputPath, serializeJson(value), 'utf8');
     return outputPath;
 }
 function inspectArchiveFile(path) {
@@ -374,15 +382,36 @@ export function findPreviouslyImportedSaveArchives(batchRoot, { difficulty = 'ha
         } catch (error) {
             throw new Error(`Cannot read existing batch manifest ${entry.name}: ${error.message}`);
         }
-        if (manifest.batchManifestVersion !== 1 || !Array.isArray(manifest.sourceArchives)) {
-            throw new Error(`Existing batch manifest ${entry.name} has an unsupported or incomplete format.`);
+        if (manifest.batchManifestVersion !== 1 || !Array.isArray(manifest.sourceArchives) ||
+            !isRecord(manifest.configuration) || !isRecord(manifest.identity) ||
+            !isRecord(manifest.identity.configuration) ||
+            typeof manifest.configurationSha256 !== 'string' ||
+            typeof manifest.batchIdentitySha256 !== 'string' ||
+            manifest.configurationSha256 !== sha256(manifest.configuration) ||
+            sha256(manifest.identity.configuration) !== manifest.configurationSha256 ||
+            sha256(manifest.identity) !== manifest.batchIdentitySha256 ||
+            manifest.batchId !== `tg-save-batch-${manifest.batchIdentitySha256.slice(0, 24)}`) {
+            throw new Error(`Existing batch manifest ${entry.name} has an unsupported or incomplete identity.`);
+        }
+        const manifestHashes = manifest.sourceArchives.map(archive => archive?.rawSaveSha256);
+        const identityHashes = manifest.identity.sourceArchiveHashes;
+        if (!Array.isArray(identityHashes) ||
+            JSON.stringify([...manifestHashes].sort()) !== JSON.stringify([...identityHashes].sort()) ||
+            manifestHashes.some(hash => typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash))) {
+            throw new Error(`Existing batch manifest ${entry.name} has inconsistent source archive hashes.`);
+        }
+        const samplesPath = join(root, entry.name, 'samples.json');
+        const reportPath = join(root, entry.name, 'report.json');
+        if (!existsSync(samplesPath) || !existsSync(reportPath) ||
+            typeof manifest.samplesFileSha256 !== 'string' ||
+            typeof manifest.reportFileSha256 !== 'string' ||
+            createHash('sha256').update(readFileSync(samplesPath)).digest('hex') !== manifest.samplesFileSha256 ||
+            createHash('sha256').update(readFileSync(reportPath)).digest('hex') !== manifest.reportFileSha256) {
+            throw new Error(`Existing batch ${entry.name} is incomplete or its exported files were modified.`);
         }
         // Re-import is skipped only for the exact same importer/teacher/runtime configuration.
         if (manifest.configurationSha256 !== currentConfigurationSha256) continue;
         for (const archive of manifest.sourceArchives) {
-            if (typeof archive?.rawSaveSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(archive.rawSaveSha256)) {
-                throw new Error(`Existing batch manifest ${entry.name} contains invalid source archive metadata.`);
-            }
             if (!imported.has(archive.rawSaveSha256)) imported.set(archive.rawSaveSha256, manifest.batchId);
         }
     }
@@ -420,6 +449,12 @@ export function createSaveHistoryBatchManifest({
         configuration
     };
     const identitySha256 = sha256(identity);
+    const samplesFileSha256 = createHash('sha256')
+        .update(serializeJson({ schemaVersion: 1, samples }), 'utf8')
+        .digest('hex');
+    const reportFileSha256 = createHash('sha256')
+        .update(serializeJson(report), 'utf8')
+        .digest('hex');
     const duplicateArchiveFiles = (report.duplicateArchiveCount || 0) +
         preSkipped.filter(item => item.reason === 'duplicate-archive-in-input').length;
     const alreadyImportedFiles = preSkipped.filter(item => item.reason === 'already-imported').length;
@@ -431,6 +466,8 @@ export function createSaveHistoryBatchManifest({
         configuration,
         configurationSha256,
         identity,
+        samplesFileSha256,
+        reportFileSha256,
         versions: configuration,
         sourceArchives: normalizedArchives,
         inputSummary: {
