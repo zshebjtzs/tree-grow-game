@@ -19,6 +19,7 @@ A save can be readable and position-restorable without being replayable or train
 - `source`: original schema, game release, map-generator and ruleset version metadata.
 - `migration`: the shared SaveMigration report.
 - `history`: validated action count, completeness and ruleset version when replay validation succeeds.
+- `validated`: null by default; when `includeValidated: true`, the validated replay representation is returned for trusted internal consumers such as the dataset collector, avoiding a second full validation pass.
 - `reasons`: stable reason codes explaining every failed gate.
 
 The function does not mutate or rewrite the source payload. It delegates schema normalization to `SaveMigration` and structural/semantic replay checks to `ReplaySaveValidator`; it does not duplicate either implementation.
@@ -30,7 +31,8 @@ A save is eligible only when all of the following hold:
 - Its payload schema version is explicitly supported (currently 1 or 2).
 - Its history is complete and contains at least one validated action.
 - Its map-generator version is known and equals the explicitly selected target version.
-- Its ruleset version is known and equals the explicitly selected target version.
+- Its save-level and history-level ruleset versions are both known and equal the explicitly selected target version.
+- Save-level and history-level ruleset metadata do not conflict.
 
 The caller must provide `expectedRulesetVersion`. The current map-generator version is the default target, but callers may override it for controlled compatibility checks.
 
