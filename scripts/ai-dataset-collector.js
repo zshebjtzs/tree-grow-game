@@ -169,12 +169,24 @@ export function validateNeuralAISample(sample) {
         try {
             const state = GameState.fromJSON(position.gameState);
             const alive = state.getAliveNodes();
-            const areaOwners = new Map();
+            const areaOwnerCounts = new Map();
+            const reportedDuplicateOwnerAreas = new Set();
             for (const node of alive) {
-                if (node.areaId > map.areaCount) errors.push(issue('NODE_AREA_OUT_OF_RANGE', 'position.gameState.nodes', `node ${node.id} references an unknown area`));
-                const owners = areaOwners.get(node.areaId) || new Set();
-                owners.add(node.owner);
-                areaOwners.set(node.areaId, owners);
+                if (node.areaId > map.areaCount) {
+                    errors.push(issue('NODE_AREA_OUT_OF_RANGE', 'position.gameState.nodes', `node ${node.id} references an unknown area`));
+                }
+                const ownerCounts = areaOwnerCounts.get(node.areaId) || new Map();
+                const ownerCount = (ownerCounts.get(node.owner) || 0) + 1;
+                ownerCounts.set(node.owner, ownerCount);
+                areaOwnerCounts.set(node.areaId, ownerCounts);
+                if (ownerCount > 1 && !reportedDuplicateOwnerAreas.has(node.areaId)) {
+                    reportedDuplicateOwnerAreas.add(node.areaId);
+                    errors.push(issue(
+                        'AREA_OWNER_OCCUPANCY_DUPLICATE',
+                        'position.gameState.nodes',
+                        `multiple live ${node.owner} nodes occupy area ${node.areaId}`
+                    ));
+                }
             }
             if (!alive.some(node => node.isRoot && node.owner === 'red' && node.areaId === position.redBaseId)) {
                 errors.push(issue('RED_BASE_ROOT_MISSING', 'position.redBaseId', 'red base must be occupied by a live red root'));
