@@ -19,7 +19,9 @@ try {
 $BaseUrl = "http://127.0.0.1:$Port/"
 Write-Host "游戏服务已启动：$BaseUrl" -ForegroundColor Green
 Write-Host "关闭此窗口即可停止服务。"
-Start-Process $BaseUrl
+if ($env:TREEGROW_NO_BROWSER -ne '1') {
+    Start-Process $BaseUrl
+}
 
 $Mime = @{
     '.html' = 'text/html; charset=utf-8'
