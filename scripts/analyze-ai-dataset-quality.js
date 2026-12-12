@@ -462,7 +462,7 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
     errors.push(...labelReport.errors);
     const coverageDetails = buildLabelCoverageDetails(samples, validationReport);
     const sideToMoveCounts = countBy(recordSamples.map(sample => sample.position?.sideToMove));
-    const teacherValueCounts = countBy(recordSamples.map(sample => sample.labels?.teacherValue?.teacherId));
+    const teacherValueCounts = countBy(recordSamples.filter(sample => sample.labels?.teacherValue !== null && sample.labels?.teacherValue !== undefined).map(sample => sample.labels.teacherValue.teacherId));
     const tacticalVerifiers = [];
     const tacticalValues = [];
     const tacticalPerspectives = [];
@@ -597,7 +597,7 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
             policy: labelReport.policy,
             teacherValue: {
                 teachers: teacherValueCounts,
-                scaleDistribution: countBy(recordSamples.map(sample => sample.labels?.teacherValue?.scale))
+                scaleDistribution: countBy(recordSamples.filter(sample => sample.labels?.teacherValue !== null && sample.labels?.teacherValue !== undefined).map(sample => sample.labels.teacherValue.scale))
             },
             tactical: {
                 verifiers: countBy(tacticalVerifiers),
