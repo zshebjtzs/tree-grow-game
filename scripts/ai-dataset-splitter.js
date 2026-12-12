@@ -209,7 +209,9 @@ export function verifyNeuralAIDatasetExport({ splits, manifest }) {
         }
         const expected = manifest.splits?.[name];
         if (!expected || expected.sampleCount !== samples.length) errors.push({ code: 'SAMPLE_COUNT_MISMATCH', split: name });
-        if (expected?.sha256 !== sha256([...samples].sort((a, b) => String(a?.sampleId ?? '').localeCompare(String(b?.sampleId ?? ''))))) {\n            errors.push({ code: 'SPLIT_HASH_MISMATCH', split: name });\n        }
+        if (expected?.sha256 !== sha256([...samples].sort((a, b) => String(a?.sampleId ?? '').localeCompare(String(b?.sampleId ?? ''))))) {
+            errors.push({ code: 'SPLIT_HASH_MISMATCH', split: name });
+        }
         if (expected?.splitGroupCount !== new Set(samples.map(sample => sample.splitGroupId)).size) {
             errors.push({ code: 'GROUP_COUNT_MISMATCH', split: name });
         }
