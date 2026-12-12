@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { GameState } from '../js/game/GameState.js';
 import { MatchHistory } from '../js/game/MatchHistory.js';
 import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
-import { buildSaveHistorySamples, collectSaveHistoryFiles, createSaveHistoryBatchManifest, discoverSaveArchiveFiles, summarizeSaveHistorySamples, writeJsonFile } from '../scripts/collect-ai-save-history.js';
+import { buildSaveHistorySamples, collectSaveHistoryFiles, createSaveHistoryBatchManifest, discoverSaveArchiveFiles, findPreviouslyImportedSaveArchives, summarizeSaveHistorySamples, writeJsonFile } from '../scripts/collect-ai-save-history.js';
 
 function createFixture({ includeHistory = true, mapGeneratorVersion = 1, completed = false } = {}) {
     const seeds = Array.from({ length: 50 }, (_, i) => [
@@ -438,6 +438,15 @@ test('batch CLI imports an inbox incrementally and skips previously imported arc
         const firstManifest = JSON.parse(readFileSync(join(batchRoot, firstDirectories[0], 'batch-manifest.json'), 'utf8'));
         assert.equal(firstManifest.inputSummary.importedFiles, 1);
         assert.equal(firstManifest.inputSummary.acceptedSamples, 1);
+        assert.match(firstManifest.configurationSha256, /^[a-f0-9]{64}$/);
+        assert.equal(
+            firstManifest.samplesFileSha256,
+            createHash('sha256').update(readFileSync(join(batchRoot, firstDirectories[0], 'samples.json'))).digest('hex')
+        );
+        assert.equal(
+            firstManifest.reportFileSha256,
+            createHash('sha256').update(readFileSync(join(batchRoot, firstDirectories[0], 'report.json'))).digest('hex')
+        );
 
         const secondData = createFixture();
         secondData.generationSeed = 54321;
@@ -486,3 +495,29 @@ test('batch CLI imports an inbox incrementally and skips previously imported arc
 function mkdirSyncForTest(path) {
     mkdirSync(path, { recursive: true });
 }
+
+
+test('batch registry rejects modified evidence instead of silently skipping source archives', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-batch-registry-integrity-'));
+    try {
+        const inbox = join(directory, 'inbox');
+        const batchRoot = join(directory, 'batches');
+        mkdirSyncForTest(inbox);
+        writeFileSync(join(inbox, 'save.json'), JSON.stringify(createFixture()), 'utf8');
+        const cli = fileURLToPath(new URL('../scripts/collect-ai-save-history.js', import.meta.url));
+        const result = spawnSync(process.execPath, [
+            cli, '--input-dir', inbox, '--batch-root', batchRoot, '--difficulty', 'beginner'
+        ], { encoding: 'utf8' });
+        assert.equal(result.status, 0, result.stderr);
+
+        const batchDirectory = readdirSync(batchRoot)[0];
+        const reportPath = join(batchRoot, batchDirectory, 'report.json');
+        writeFileSync(reportPath, '{}', 'utf8');
+        assert.throws(
+            () => findPreviouslyImportedSaveArchives(batchRoot, { difficulty: 'beginner' }),
+            /exported files were modified/
+        );
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
