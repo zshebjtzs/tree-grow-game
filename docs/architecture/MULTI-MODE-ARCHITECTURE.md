@@ -347,10 +347,16 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - 范围边界：Phase 1 只建立运行时基础并接入 Classic，不包含 Ruleset Provider、AI Provider、存档/回放解耦或新模式实现；这些仍属于后续阶段。
 - 验收说明：本阶段自动化测试与构建门槛已通过。当前记录不声称完成了人工浏览器交互检查；该检查可作为发布前额外 smoke test，不改变本阶段既定代码范围。
 
-### Phase 2 — Ruleset Integration
-- 让 Classic 以 Provider 方式接入状态和规则。
-- 逐步明确行动验证、执行、结算、回合和胜负边界。
-- 验收：玩家行动、战斗、连锁摧毁、胜负和回合推进通过回归。
+### Phase 2 — Ruleset Integration <完成：2026-12-12>
+- [x] 引入独立的 `RulesetRegistry`，按 `rulesetId` 注册/创建运行时；重复 ID 和未知规则集明确拒绝。
+- [x] 引入 `ClassicRuleset` 作为首个规则运行时，封装 Classic 状态创建/恢复、合法生长查询、行动验证与执行、战斗计算与结果应用、根节点部署、胜负判定、回合推进/冻结解除和终局标记。
+- [x] 将活动 Classic 对局主路径迁入 Provider；`main.js` 不再直接实例化 `RuleEngine`、调用 `GrowthActionService`/`CombatResolver`，也不再直接执行根节点部署、战斗删除/冻结和终局状态写入。
+- [x] 保留现有 Classic 算法与数据模型；Provider 是边界适配层，不是规则重写。动画、音效、历史记录、AI 调度和 UI 仍由应用层协调。
+- 验收结果：PR #56、#58 已合并至 `develop-2.0`；Provider 单元测试覆盖注册、状态创建/恢复、生长、战斗、胜负、回合/冻结、根节点部署、战斗结果应用和终局标记；端到端 Provider 测试覆盖生长—回合推进—攻击—摧毁—胜利流程。
+- 自动化验证：PR #56、#58 的 `npm test`、AI 决策比较、Replay 性能基线、AI 决策时间基线、Web build 和 GitHub Pages build 均通过。
+- 分支同步：PR #57、#59 已通过普通 merge commit 将 develop 更新同步到长期 `feature/neural-ai`；同步 CI 通过。PR #45 仍保持 Open Draft。
+- 范围边界：AI 决策实现/Worker Provider 选择留在 Phase 3；存档与 Replay 语义验证留在 Phase 4；Presentation/Tutorial 的规则事件解释与 UI 解耦留在 Phase 5。当前 Provider 不把这些职责提前纳入。
+- 验收说明：Phase 2 自动化回归与构建门槛通过；本阶段未声称完成人工浏览器交互 smoke test。
 
 ### Phase 3 — AI Decoupling
 - 引入/扩展 AIProviderRegistry。
