@@ -95,6 +95,14 @@ Tactical Labels：
 - 不从 \`tacticalDecisionComplete\`、搜索深度或局面外观推断某种战术存在或不存在。
 - 没有战术标签会产生覆盖不足警告，但不会单独阻止结构性切分或训练。
 
+标签覆盖明细使用 `coverageDetails`，每类标签均报告：
+- `denominator`：全部输入样本数。
+- `presentCount` / `missingCount`：显式存在与缺失的样本数。
+- `validCount` / `invalidCount`：正式 Validator 判定有效与无效的标签样本数。
+- `coverageRate` / `validCoverageRate`：分别以全部样本为分母计算的比例。
+
+缺失标签不自动视为错误，也不会伪装成零值。另提供 Teacher Value 的 teacherId / scale 分布，以及 Tactical Label 的 verifier / value / perspective 分布。
+
 ### 3.5 正式样本 Validator 复核（v2）
 
 `validation` 对每条样本调用 `validateNeuralAISample()`，并提供：
