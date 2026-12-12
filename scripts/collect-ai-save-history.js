@@ -385,7 +385,8 @@ export function readVerifiedSaveHistoryBatch(batchDirectory) {
         manifest.configurationSha256 !== sha256(manifest.configuration) ||
         sha256(manifest.identity.configuration) !== manifest.configurationSha256 ||
         sha256(manifest.identity) !== manifest.batchIdentitySha256 ||
-        manifest.batchId !== `tg-save-batch-${manifest.batchIdentitySha256.slice(0, 24)}`) {
+        manifest.batchId !== `tg-save-batch-${manifest.batchIdentitySha256.slice(0, 24)}` ||
+        manifest.batchId !== batchName) {
         throw new Error(`Batch manifest ${batchName} has an unsupported or incomplete identity.`);
     }
     const manifestHashes = manifest.sourceArchives.map(archive => archive?.rawSaveSha256);
