@@ -195,9 +195,10 @@ function splitStats(samples, ratio) {
 }
 
 export function splitNeuralAIDataset(samples, {
-    seed = 'treegrow-dataset-split-v1',
+    seed = 'treegrow-dataset-split-v2',
     ratios = DEFAULT_RATIOS,
-    batchId = 'dataset-split'
+    batchId = 'dataset-split',
+    sourceFiles = []
 } = {}) {
     if (typeof seed !== 'string' || !seed.trim()) throw new TypeError('seed must be a non-empty string');
     const normalizedRatios = normalizeRatios(ratios);
