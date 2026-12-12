@@ -358,11 +358,17 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - 范围边界：AI 决策实现/Worker Provider 选择留在 Phase 3；存档与 Replay 语义验证留在 Phase 4；Presentation/Tutorial 的规则事件解释与 UI 解耦留在 Phase 5。当前 Provider 不把这些职责提前纳入。
 - 验收说明：Phase 2 自动化回归与构建门槛通过；本阶段未声称完成人工浏览器交互 smoke test。
 
-### Phase 3 — AI Decoupling
-- 引入/扩展 AIProviderRegistry。
-- Worker 请求携带模式、规则、Provider、requestId 和 sessionId。
-- Classic AI 作为首个 Provider。
-- 验收：Worker 隔离、取消、旧响应丢弃和主线程规则复验正确。
+### Phase 3 — AI Decoupling <进行中>
+- [x] 引入 `AIProviderRegistry`，按 `aiProviderId` 选择决策 Provider；重复/未知 ID 明确拒绝。
+- [x] 引入 `ClassicSearchAIProvider`，封装现有 `AIController`、搜索、战术分析和 TreeGrow 适配器；不重写现有 AI 算法。
+- [x] Classic Mode 显式声明默认 `aiProviderId: classic-search`，并将 Provider 身份写入 `MatchContext.config`。
+- [x] Worker 协议版本化；请求、进度、决策和错误响应均携带 `requestId`、`sessionId`、`modeId`、`rulesetId`、`aiProviderId`。
+- [x] 主线程逐字段验证响应身份，并继续通过 `ClassicRuleset.executeGrowthAction()` 进行权威行动复验。
+- [x] 引入 `AIWorkerClient`，每次决策使用独立 Worker；请求取消、替换、完成或失败时终止 Worker，阻止过期实例消息进入应用层。
+- 自动化验收：PR #62、#64 的 `npm test`、AI 决策比较、Replay 性能基线、AI 决策时间基线、Web build 和 GitHub Pages build 均通过；neural 分支同步 PR #63、#65 的 CI 通过。
+- [ ] 浏览器人工回归：PVE 多回合决策、进度消息、正常决策、无合法行动、Worker 错误、悔棋/新局/返回菜单时的取消与旧响应隔离。
+- [ ] 评估按次创建 Worker 的启动开销，并确认真实浏览器体验满足现有 AI 响应预算。
+- 边界：保留传统搜索与 fallback；不启动神经网络推理、模型加载、训练、自我对弈或锦标赛。
 
 ### Phase 4 — Persistence & Replay
 - 引入明确的存档/回放元数据。
