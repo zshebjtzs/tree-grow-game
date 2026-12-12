@@ -180,6 +180,7 @@ function inspectLabels(samples) {
     let legalPolicyActionCount = 0;
 
     for (const [recordIndex, sample] of samples.entries()) {
+        if (!isRecord(sample)) continue;
         const labels = isRecord(sample.labels) ? sample.labels : {};
         const policy = labels.teacherPolicy;
         if (policy) {
@@ -690,7 +691,7 @@ export function analyzeNeuralAIDataset(samples, { batchId = null, splitAudit = n
         }) : null
     ));
     const recordSamples = samples.filter(isRecord);
-    const labelReport = inspectLabels(recordSamples);
+    const labelReport = inspectLabels(samples);
     errors.push(...labelReport.errors);
     const coverageDetails = buildLabelCoverageDetails(samples, validationReport, labelReport.errors);
     const sideToMoveCounts = countBy(recordSamples.map(sample => sample.position?.sideToMove));
