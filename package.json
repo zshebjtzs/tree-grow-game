@@ -18,6 +18,7 @@
     "split:ai-dataset": "node scripts/split-ai-dataset.js",
     "audit:ai-dataset-split": "node scripts/audit-ai-dataset-split.js",
     "collect:ai-save-history": "node scripts/collect-ai-save-history.js",
+    "assemble:ai-dataset-batches": "node scripts/assemble-ai-dataset-batches.js",
     "analyze:ai-dataset-quality": "node scripts/analyze-ai-dataset-quality.js"
   },
   "dependencies": {
