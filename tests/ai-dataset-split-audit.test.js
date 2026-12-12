@@ -50,11 +50,13 @@ test('auditor detects same canonical position across splits despite changed labe
     const result = createExport();
     const { copy, targetSplit, leaked } = cloneAcrossSplits(result);
     // Keep Manifest internally consistent so this test isolates semantic leakage.
-    copy.manifest.splits[targetSplit].sampleCount = copy.splits[targetSplit].length;\n    copy.manifest.splits[targetSplit].splitGroupCount = new Set(copy.splits[targetSplit].map(sample => sample.splitGroupId)).size;
+    copy.manifest.splits[targetSplit].sampleCount = copy.splits[targetSplit].length;
+    copy.manifest.splits[targetSplit].splitGroupCount = new Set(copy.splits[targetSplit].map(sample => sample.splitGroupId)).size;
     copy.manifest.splits[targetSplit].sha256 = sha256(
         [...copy.splits[targetSplit]].sort((a, b) => a.sampleId.localeCompare(b.sampleId))
     );
-    copy.manifest.totalSamples++;\n    copy.manifest.totalGroups++;
+    copy.manifest.totalSamples++;
+    copy.manifest.totalGroups++;
     const all = Object.values(copy.splits).flat();
     copy.manifest.sampleSetSha256 = sha256(
         [...all].sort((a, b) => a.sampleId.localeCompare(b.sampleId))
