@@ -238,7 +238,7 @@ export function auditNeuralAIDatasetExportDirectory(inputDir, { outputPath = nul
     if (outputPath) {
         const target = resolve(outputPath);
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, `${JSON.stringify(report, null, 2)}\\n`, 'utf8');
+        writeFileSync(target, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
     }
     return report;
 }
