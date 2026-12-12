@@ -15,7 +15,7 @@
     "verify:pages": "node scripts/verify-pages-build.js",
     "analyze:ai-save": "node scripts/analyze-ai-save.js",
     "collect:ai-dataset": "node scripts/collect-ai-dataset.js",
-    "split:ai-dataset": "node scripts/split-ai-dataset.js",
+    "split:ai-dataset": "node scripts/split-ai-dataset.js",\n    "audit:ai-dataset-split": "node scripts/audit-ai-dataset-split.js",
     "collect:ai-save-history": "node scripts/collect-ai-save-history.js",
     "analyze:ai-dataset-quality": "node scripts/analyze-ai-dataset-quality.js"
   },
