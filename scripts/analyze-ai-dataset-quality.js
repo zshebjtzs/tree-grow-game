@@ -554,8 +554,13 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
         ]
     };
 
+    const datasetContentSha256 = hash(
+        [...samples].sort((a, b) => String(a?.sampleId ?? '').localeCompare(String(b?.sampleId ?? '')))
+    );
     return {
         reportVersion: DATASET_QUALITY_REPORT_VERSION,
+        analyzerVersion: DATASET_QUALITY_REPORT_VERSION,
+        datasetContentSha256,
         batchId,
         generatedAt: new Date().toISOString(),
         validation: validationReport,
