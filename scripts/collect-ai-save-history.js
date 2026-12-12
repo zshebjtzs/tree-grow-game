@@ -14,6 +14,7 @@ import { assessHistoricalSaveCompatibility } from '../js/storage/HistoricalSaveC
 import { collectNeuralAIDataset, DATASET_COLLECTOR_VERSION } from './ai-dataset-collector.js';
 
 const SAVE_MAGIC = Buffer.from([0x54, 0x47, 0x53, 0x56, 0x01, 0x0a]);
+export const SAVE_HISTORY_IMPORTER_VERSION = 'save-history-import-v1';
 
 function canonicalize(value) {
     if (Array.isArray(value)) return value.map(canonicalize);
@@ -172,7 +173,7 @@ export function buildSaveHistorySamples(rawData, validated, { difficulty = 'hard
             parentNodeId: move.parentNodeId,
             targetAreaId: move.targetAreaId
         }));
-        const sampleId = `${gameId}-ply-${String(record.sequence).padStart(6, '0')}`;
+        const sampleId = `${gameId}-${teacherId}-ply-${String(record.sequence).padStart(6, '0')}`;
         const sample = {
             schemaVersion: 1,
             sampleId,
@@ -343,9 +344,23 @@ function inspectArchiveFile(path) {
     }
 }
 
-export function findPreviouslyImportedSaveArchives(batchRoot) {
+function createBatchConfiguration(difficulty) {
+    return {
+        saveHistoryImporterVersion: SAVE_HISTORY_IMPORTER_VERSION,
+        collectorVersion: DATASET_COLLECTOR_VERSION,
+        teacherId: `treegrow-search-${difficulty}-classic-v${RULES_VERSION}`,
+        difficulty,
+        rulesetId: RULESET_ID,
+        rulesVersion: `classic-v${RULES_VERSION}`,
+        mapGeneratorVersion: String(MAP_GENERATOR_VERSION),
+        featureVersion: 'raw-state-v1'
+    };
+}
+
+export function findPreviouslyImportedSaveArchives(batchRoot, { difficulty = 'hard' } = {}) {
     const root = resolve(batchRoot);
     const imported = new Map();
+    const currentConfigurationSha256 = sha256(createBatchConfiguration(difficulty));
     if (!existsSync(root)) return imported;
     const entries = readdirSync(root, { withFileTypes: true })
         .filter(entry => entry.isDirectory())
@@ -362,6 +377,8 @@ export function findPreviouslyImportedSaveArchives(batchRoot) {
         if (manifest.batchManifestVersion !== 1 || !Array.isArray(manifest.sourceArchives)) {
             throw new Error(`Existing batch manifest ${entry.name} has an unsupported or incomplete format.`);
         }
+        // Re-import is skipped only for the exact same importer/teacher/runtime configuration.
+        if (manifest.configurationSha256 !== currentConfigurationSha256) continue;
         for (const archive of manifest.sourceArchives) {
             if (typeof archive?.rawSaveSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(archive.rawSaveSha256)) {
                 throw new Error(`Existing batch manifest ${entry.name} contains invalid source archive metadata.`);
@@ -392,20 +409,15 @@ export function createSaveHistoryBatchManifest({
     }
     const normalizedArchives = [...archivesByHash.values()]
         .sort((a, b) => a.rawSaveSha256.localeCompare(b.rawSaveSha256));
-    const teacherId = `treegrow-search-${difficulty}-classic-v${RULES_VERSION}`;
+    const configuration = createBatchConfiguration(difficulty);
+    const configurationSha256 = sha256(configuration);
     const identity = {
         sourceArchiveHashes: normalizedArchives.map(archive => archive.rawSaveSha256),
         failedInputs: (report.failures || [])
             .filter(item => !item.sourceArchive?.rawSaveSha256)
             .map(item => ({ fileName: item.fileName, error: item.error }))
             .sort((a, b) => a.fileName.localeCompare(b.fileName) || a.error.localeCompare(b.error)),
-        collectorVersion: DATASET_COLLECTOR_VERSION,
-        teacherId,
-        difficulty,
-        rulesetId: RULESET_ID,
-        rulesVersion: `classic-v${RULES_VERSION}`,
-        mapGeneratorVersion: String(MAP_GENERATOR_VERSION),
-        featureVersion: 'raw-state-v1'
+        configuration
     };
     const identitySha256 = sha256(identity);
     const duplicateArchiveFiles = (report.duplicateArchiveCount || 0) +
@@ -416,16 +428,10 @@ export function createSaveHistoryBatchManifest({
         batchId: `tg-save-batch-${identitySha256.slice(0, 24)}`,
         createdAt: new Date().toISOString(),
         batchIdentitySha256: identitySha256,
+        configuration,
+        configurationSha256,
         identity,
-        versions: {
-            collectorVersion: DATASET_COLLECTOR_VERSION,
-            teacherId,
-            difficulty,
-            rulesetId: RULESET_ID,
-            rulesVersion: `classic-v${RULES_VERSION}`,
-            mapGeneratorVersion: String(MAP_GENERATOR_VERSION),
-            featureVersion: 'raw-state-v1'
-        },
+        versions: configuration,
         sourceArchives: normalizedArchives,
         inputSummary: {
             receivedFiles: report.inputFileCount,
@@ -444,8 +450,8 @@ export function createSaveHistoryBatchManifest({
     };
 }
 
-function prepareBatchInputs(inputPaths, batchRoot) {
-    const previouslyImported = findPreviouslyImportedSaveArchives(batchRoot);
+function prepareBatchInputs(inputPaths, batchRoot, { difficulty = 'hard' } = {}) {
+    const previouslyImported = findPreviouslyImportedSaveArchives(batchRoot, { difficulty });
     const seenInCurrentInput = new Map();
     const processPaths = [];
     const sourceArchives = [];
@@ -627,7 +633,7 @@ async function main() {
 
     if (options.batchRoot) {
         const batchRoot = resolve(options.batchRoot);
-        const prepared = prepareBatchInputs(inputPaths, batchRoot);
+        const prepared = prepareBatchInputs(inputPaths, batchRoot, { difficulty: options.difficulty });
         if (!prepared.processPaths.length) {
             console.log(`[AI Save History] no new archives; alreadyImported=${prepared.preSkipped.length}`);
             return;
