@@ -25,7 +25,7 @@ dataset/batches/
     batch-manifest.json
 ```
 
-The samples file uses the existing Schema v1 dataset envelope. The report records per-file compatibility decisions, accepted games, duplicate archives, duplicate histories, failures, and label/search coverage. The batch manifest records the stable batch identity, teacher/runtime versions, source archive hashes, sample-set hash, and input counts.
+The samples file uses the existing Schema v1 dataset envelope. The report records per-file compatibility decisions, accepted games, duplicate archives, duplicate histories, failures, and label/search coverage. The batch manifest records the stable batch identity, teacher/runtime versions, source archive hashes, sample-set hash, input counts, and byte hashes for the exported samples/report files. Existing manifests and output-file hashes are checked before their source archives are trusted by the import registry.
 
 ## 2. Incremental and idempotent imports
 
@@ -38,7 +38,7 @@ The collector scans existing batch manifests under `--batch-root` before process
 - If every discovered archive was imported previously under the same teacher/runtime configuration, the command exits successfully without creating another batch. A different difficulty or importer/runtime version creates a distinct batch so the same history can receive a separate teacher label set.
 - Batch directories are never overwritten. A conflicting existing batch directory causes the command to fail.
 
-The batch ID is deterministic for the unique source archive hash set and the save-history importer, collector, teacher, ruleset, rules, map-generator, feature, and difficulty configuration. The configuration fingerprint is also used by the import registry: the same archive may be imported again under a different teacher difficulty or importer version. Sample IDs include the teacher identity so alternate teacher labels do not collide when batches are later assembled. `createdAt` is informational and is not part of the batch identity. The identity hash is a reproducibility identifier, not a cryptographic signature.
+The batch ID is deterministic for the unique source archive hash set and the save-history importer, collector, teacher, ruleset, rules, map-generator, feature, and difficulty configuration. The configuration fingerprint is also used by the import registry: the same archive may be imported again under a different teacher difficulty or importer version. Sample IDs include the teacher identity so alternate teacher labels do not collide when batches are later assembled. `createdAt` is informational and is not part of the batch identity. The identity hash is a reproducibility identifier, not a cryptographic signature. The separate samples/report file hashes detect accidental modification or incomplete batch directories; they are not tamper-proof signatures.
 
 ## 3. Legacy explicit-file workflow
 
