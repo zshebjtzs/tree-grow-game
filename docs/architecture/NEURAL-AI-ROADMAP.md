@@ -1,6 +1,22 @@
 # TreeGrow Neural AI：架构与研究路线
 
-状态：N0 可行性审计与评测设计已完成；尚未引入模型、训练代码或运行时依赖。本文是持续维护的研究基线，不是一次性实现清单。
+状态：N0、N1、N2-A、N2-B、N2-C 已完成；N2-D MLP Baseline 与历史存档教师标签采集管线正在实现和验收。本文是持续维护的研究基线，不是一次性实现清单。
+
+## 当前进度
+
+- [x] N0 — AI 系统审计与路线规划。
+- [x] N1-A — Dataset Schema v1。
+- [x] N1-B — Position Suite v1（25 条固定局面）。
+- [x] N1-C — Collector & Validator。
+- [x] N1-D — Leakage-safe Split & Export。
+- [x] N2-A — Python 3.12 / PyTorch 2.15.0 独立 CPU 环境；专用 CI 已通过。
+- [x] N2-B — Schema v1 Dataset Loader；完成 Schema v1 结构校验、N1-D Manifest/SHA-256 复验、分组泄漏检查，并通过真实 JavaScript Position Suite → Python Loader 跨语言 CI。
+- [x] N2-C — Area/Growth 异构图 Feature Encoder；确定性节点/关系张量、合法行动端点映射、可变尺寸图批处理和真实 Position Suite 全量编码 CI。
+- [ ] N2-D — MLP Baseline。
+- [ ] N2-E — Heterogeneous GNN。
+- [ ] N2-F — 实验报告与可复现对照。
+
+N2-B 的 Python Loader 只负责严格读取 N1-D 导出、结构校验、Manifest 哈希验证和 split 泄漏复验。正式规则和合法行动仍由 JavaScript N1-C Collector 验证；Python 不复制规则引擎。原始样本继续使用 `raw-state-v1`；N2-C 派生张量使用独立的 `treegrow-hetero-graph-v1`，不得回写或覆盖原始样本。
 
 ## 1. 目标与设计原则
 
@@ -272,11 +288,12 @@ L = lambda_policy * L_policy
 ## 7. 阶段路线与验收门槛
 
 - [x] **N0 — Feasibility & Benchmark Audit**：审查现有 AI、确认可复用组件、盘点基准工具、定义神经网络研究边界。
-- [ ] **N1 — Dataset Contract & Position Suite**：样本 schema、固定局面集、标签定义、数据隔离和导出验证。
+- [x] **N1 — Dataset Contract & Position Suite**：Schema、25 条固定局面、Collector/Validator、分组切分、可复现导出与质量分析均已实现。
   - [x] N1-A — Dataset Schema v1：定义样本身份、地图/状态、合法行动、标签来源、切分与校验契约。
-  - [ ] N1-B — Position Suite：建立固定局面集。
-  - [ ] N1-C — Collector & Validator：实现采集器与 Schema 校验器。
-  - [ ] N1-D — Split & Export：实现数据集分组切分与可复现导出。
+  - [x] N1-B — Position Suite：建立 25 条固定局面（4 条既有性能 benchmark、1 条战斗反例、8 条人工设计的中盘/防守/残局/复杂拓扑局面、12 条来自独立 seed 的生产 Voronoi 开局与中盘局面）；全部状态通过正式规则重放，合法行动由 Adapter 生成并验证，地图可由 seeds 重建，Schema v1 样本身份/来源/版本/状态/legalActions/标签占位/splitGroupId 字段齐全。教师标签、通用 Collector/Validator 与数据切分导出仍属于 N1-C/N1-D。
+  - [x] N1-C — Collector & Validator：实现通用 Schema v1 批量采集 API、地图/状态/标签校验、正式 Adapter 合法行动复核、重复身份检测、结构化隔离报告与 JSON CLI。输入限定为已规范化样本；存档/历史和教师搜索适配器尚未实现。
+  - [x] N1-D — Split & Export：以 gameId、splitGroupId 和 mapGeneratorVersion+seed 的传递关联构造不可拆分组；采用固定 seed 的确定性分组切分；生成包含版本、比例、组数、样本数与 SHA-256 的 Manifest；CLI 写出 train/validation/test 并重新读取复验哈希和泄漏约束。独立组不足三个或任何样本未通过 N1-C 校验时拒绝导出。
+  - [x] N1-E — Dataset Quality Analysis：新增独立质量分析器，统计 game/map/topology 与不可拆分组、局面结构分布、Policy/Outcome/Tactical 标签覆盖和一致性、教师搜索与战术信号遥测、重复状态/训练内容及结构性训练准入；只诊断不修改样本，不把教师信号冒充 oracle 真值。
 - [ ] **N2 — Offline Model Baseline**：Python/PyTorch 训练管线；MLP 与异构 GNN 的最小可比实验。
 - [ ] **N3 — Neural Evaluator Prototype**：离线推理与现有固定评估器差分，不接入正式玩家对局。
 - [ ] **N4 — Hybrid Search Integration**：Value / Policy 与现有搜索协作，保留 heuristic fallback。
@@ -295,3 +312,31 @@ L = lambda_policy * L_policy
 6. 当前不修改正式 AI 行为，不引入 Python / ONNX 运行时依赖，不运行自我对弈或锦标赛。
 
 后续进度、实验结论与设计变更统一在 [Issue #44 — 神经网络与混合搜索系统](https://github.com/zshebjtzs/tree-grow-game/issues/44) 维护，并同步更新本文。
+
+
+### N2-D — Saved-History Teacher Label Collection（进行中）
+
+- 新增 `scripts/collect-ai-save-history.js`，支持导入一个或多个既有 `.sav` / JSON 存档。
+- 每个输入先经过 `ReplaySaveValidator`，拒绝无历史、历史不完整、规则版本不匹配或地图生成器版本不匹配的存档。
+- 对每个历史生长行动的行动前局面，使用当前正式 `TreeGrowAIAdapter` 重新生成完整合法行动集合，并离线运行指定难度教师 AI。
+- 教师只对历史局面进行推理，不执行行动、不推进状态、不生成新对局；输出严格标记为 Schema v1 `chosen-action`，不伪装成根访问分布。
+- 终局 Outcome 仅在末端快照为终局、`lastMatchResult` 与已完成 `MatchTracker` 的胜者和胜利事件一致时附加；未完成局面不生成 Outcome。
+- 生成的样本通过既有 N1-C Collector；非法样本进入隔离报告。输出报告不将本地存档路径、玩家昵称或账号写入训练样本。
+- `mapGeneratorVersion` 必须与当前显式版本一致；没有可复现 seed 时使用地图拓扑哈希建立 splitGroupId。
+- CLI：`npm run collect:ai-save-history -- --input ./match.sav --output ./dataset/save-history.json --difficulty hard`；支持重复 `--input`，自动创建输出目录，使用标准 JSON + 实际换行写入，并在报告中汇总标签覆盖、独立分组及教师搜索完成度。
+- 采集和 N1-D 切分分开执行；单局数据不能直接生成 train/validation/test。
+- 当前仍未导入用户真实存档，未运行模型训练；Teacher Value 保持 null。
+- 项目 CI [#46286943464](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286943464) success；Neural AI Python CI [#46286943483](https://github.com/zshebjtzs/tree-grow-game/actions/runs/46286943483) success。新增终局 Outcome 正向测试，AI-vs-AI Tournament steps skipped。
+
+
+### N1-E — Dataset Quality Analysis（已完成）
+
+- 新增 `scripts/analyze-ai-dataset-quality.js`，提供 Node API 与 `npm run analyze:ai-dataset-quality` CLI。
+- 输入限定为已经过 N1-C 验证的 Schema v1 数据集；输出版本化 `neural-ai-data-quality-v1` JSON 报告。
+- 统计独立 game/map/split groups、地图拓扑多样性、来源集中度、完全重复局面，以及存活节点、占据区域、根节点、冻结节点、分支、树深和合法行动数的分布。
+- 分析 Teacher Policy、Teacher Value、Outcome、显式 Tactical Labels 的覆盖率；复核 Policy 合法行动、视角、概率和 chosen-action 数量，以及 Outcome 的终局/胜负视角一致性。
+- 统计教师搜索完成深度、节点数、耗时、预算和 preparation/tactical completion 状态；缺失字段保持未知，不推断搜索失败。
+- 只统计显式 Tactical Labels，不从搜索 telemetry 或普通局面特征推断战术真值；结构性 readiness 不宣称教师棋力或数据代表性。
+- `readiness.canSplit` 复用 N1-D 的至少三个独立组门槛；`canTrain` 还要求 Policy 与 Value/Outcome 标签覆盖，并非棋力或泛化保证。
+- 新增自动化测试覆盖多样性、标签错误、战术标签边界、独立组不足、重复状态和 CLI 报告写出。
+- 不修改正式规则、AI 行为或训练器；不启动模型训练、自我对弈或锦标赛。
