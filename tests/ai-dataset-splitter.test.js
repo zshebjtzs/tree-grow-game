@@ -236,6 +236,27 @@ test('split CLI refuses to overwrite a frozen export directory', () => {
 });
 
 
+test('Manifest v1 keeps its historical splitGroupId-based per-split count contract', () => {
+    const samples = allSamples();
+    samples[0].gameId = 'legacy-shared-game';
+    samples[1].gameId = 'legacy-shared-game';
+    const result = splitNeuralAIDataset(samples, { seed: 'legacy-split-group-counts' });
+    const legacy = structuredClone(result);
+    legacy.manifest.manifestVersion = 1;
+    legacy.manifest.splitterVersion = 'dataset-split-v1';
+    for (const key of [
+        'datasetId', 'datasetVersionId', 'datasetContentSha256', 'createdAt',
+        'versions', 'inputSummary', 'sourceFiles', 'analyzerVersion',
+        'manifestIdentitySha256'
+    ]) delete legacy.manifest[key];
+    for (const split of Object.values(legacy.splits)) {
+        const name = Object.keys(legacy.splits).find(key => legacy.splits[key] === split);
+        legacy.manifest.splits[name].splitGroupCount = new Set(split.map(sample => sample.splitGroupId)).size;
+    }
+
+    assert.deepEqual(verifyNeuralAIDatasetExport(legacy), { valid: true, errors: [] });
+});
+
 test('Manifest v2 cannot be downgraded to v1 while retaining v2 metadata', () => {
     const result = splitNeuralAIDataset(allSamples(), { seed: 'manifest-downgrade-retained-fields' });
     const downgraded = structuredClone(result);
