@@ -24,21 +24,38 @@ function parseArgs(argv) {
 }
 
 function writeJson(path, value) {
-    writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+    writeFileSync(path, `${JSON.stringify(value, null, 2)}
+`);
 }
 
 function main() {
     const options = parseArgs(process.argv.slice(2));
     const inputPath = options.input ? resolve(options.input) : null;
     const outputDir = resolve(options.outputDir);
-    if (existsSync(outputDir) && readdirSync(outputDir).length > 0) {\n        throw new Error('refusing to overwrite an existing dataset export; choose a new output directory');\n    }\n    let samples;\n    let sourceFiles = [];\n    if (options.positionSuite) {\n        samples = createNeuralAIPositionSamples();\n    } else {\n        const inputBytes = readFileSync(inputPath);\n        const parsed = JSON.parse(inputBytes.toString('utf8'));\n        sourceFiles = [{\n            fileName: basename(inputPath),\n            byteSize: inputBytes.length,\n            encoding: 'utf-8',\n            sha256: createHash('sha256').update(inputBytes).digest('hex')\n        }];
+    if (existsSync(outputDir) && readdirSync(outputDir).length > 0) {
+        throw new Error('refusing to overwrite an existing dataset export; choose a new output directory');
+    }
+    let samples;
+    let sourceFiles = [];
+    if (options.positionSuite) {
+        samples = createNeuralAIPositionSamples();
+    } else {
+        const inputBytes = readFileSync(inputPath);
+        const parsed = JSON.parse(inputBytes.toString('utf8'));
+        sourceFiles = [{
+            fileName: basename(inputPath),
+            byteSize: inputBytes.length,
+            encoding: 'utf-8',
+            sha256: createHash('sha256').update(inputBytes).digest('hex')
+        }];
         samples = Array.isArray(parsed) ? parsed : parsed?.samples;
         if (!Array.isArray(samples)) throw new TypeError('Input JSON must be an array or contain a samples array.');
     }
 
     const result = splitNeuralAIDataset(samples, {
         seed: options.seed,
-        batchId: options.positionSuite ? 'position-suite-v1' : basename(inputPath),\n        sourceFiles
+        batchId: options.positionSuite ? 'position-suite-v1' : basename(inputPath),
+        sourceFiles
     });
     mkdirSync(outputDir, { recursive: true });
     for (const name of ['train', 'validation', 'test']) {
