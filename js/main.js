@@ -306,7 +306,6 @@ function applyGlobalSetting(key, value) {
     else if (key === 'soundEnabled') { audio.setMuted(!value); syncAudioControls(); }
     else if (key === 'soundVolume') { audio.setVolume(value); syncAudioControls(); }
 }
-settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
 const matchLifecycle = new MatchLifecycle({
     onDispose: () => {
         invalidateAIRequest();
@@ -358,6 +357,7 @@ document.addEventListener('keydown', event => {
     if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) audio.unlock();
 }, { capture: true });
 syncAudioControls();
+settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
 
 const settingsModal=document.getElementById('global-settings-modal'),settingsDialog=settingsModal?.querySelector('.settings-dialog');
 const settingsTheme=document.getElementById('setting-theme'),settingsAnimation=document.getElementById('setting-animation'),settingsSound=document.getElementById('setting-sound'),settingsVolume=document.getElementById('setting-volume'),settingsVolumeValue=document.getElementById('setting-volume-value'),settingsStatus=document.getElementById('settings-status');
