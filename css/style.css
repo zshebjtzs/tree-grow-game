@@ -523,3 +523,15 @@
 }
 :root[data-theme="light"] .replay-progress-row{color:#71877c}
 :root[data-theme="light"] #replay-progress{accent-color:#4d9a78}
+
+/* Global settings */
+.menu-top-actions,.game-header-settings{display:flex;align-items:center;gap:8px}.menu-top-actions{position:absolute;top:22px;right:24px}.game-header-settings{flex:0 0 auto}
+.settings-open-btn{min-height:34px}.settings-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px}.settings-backdrop{position:absolute;inset:0;background:rgba(3,9,15,.72);backdrop-filter:blur(7px)}
+.settings-dialog{position:relative;width:min(100%,520px);max-height:min(88vh,760px);overflow:auto;border:1px solid rgba(139,211,183,.25);border-radius:14px;background:var(--surface,#182432);color:var(--text,#e8edf3);box-shadow:0 28px 90px rgba(0,0,0,.48);padding:24px}
+.settings-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--line,rgba(169,196,205,.14))}.settings-dialog-header .eyebrow{margin-bottom:6px}.settings-dialog-header h2{margin:0;font-size:24px;letter-spacing:.04em}
+.settings-dialog-body{display:grid;gap:20px;padding-top:20px}.settings-group{display:grid;gap:12px}.settings-group h3{margin:0;color:#8bd3b7;font-size:11px;letter-spacing:.12em}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:52px;padding:10px 12px;border:1px solid var(--line,rgba(169,196,205,.14));border-radius:8px;background:rgba(255,255,255,.025);cursor:pointer}.settings-row span{display:grid;gap:5px}.settings-row strong{font-size:13px;font-weight:650}.settings-row small{color:#91a4af;font-size:10px}
+.settings-row select{min-width:108px;height:34px;padding:0 10px;border:1px solid var(--line,rgba(169,196,205,.2));border-radius:6px;color:inherit;background:rgba(255,255,255,.06)}.settings-checkbox{width:19px;height:19px;accent-color:#8bd3b7}.settings-volume-row input{width:min(48%,220px);accent-color:#8bd3b7}
+.settings-management-actions{display:flex;flex-wrap:wrap;gap:8px}.settings-status{min-height:18px;margin:14px 0 0;color:#8bd3b7;font-size:11px}.settings-status[data-error="true"]{color:#f0a0a0}
+html[data-theme="light"] .settings-dialog{--text:#25343d;--line:rgba(44,72,81,.16);background:#f5f8f7;color:#25343d}html[data-theme="light"] .settings-row{background:rgba(30,60,65,.025)}html[data-theme="light"] .settings-row select{color:#25343d;background:#fff}
+@media(max-width:600px){.menu-top-actions{top:12px;right:12px}.settings-dialog{padding:18px}.settings-dialog-header h2{font-size:21px}.settings-row{gap:10px;padding:9px}.settings-management-actions>*{flex:1 1 calc(50% - 8px)}}
