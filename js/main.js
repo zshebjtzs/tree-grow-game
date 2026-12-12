@@ -435,8 +435,7 @@ function undoMatchAction(side) {
 }
 
 function finishMatch(winner, reason) {
-    if (game.isGameOver) return;
-    ruleset.markGameOver(game);
+    if (!ruleset.markGameOver(game)) return;
     const context = matchLifecycle.current;
     if (context?.isActive) matchLifecycle.complete(context.sessionId);
     lastMatchResult = matchTracker?.finish(winner, reason, game) || null;
@@ -651,7 +650,6 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         }
         const combat = ruleset.resolveCombat(game, newNode, rivalNode);
         const nodesToDelete = [...new Set(combat.nodesToDelete)];
-        const freezeTargetId = combat.freezeTargetId;
         const combatEvent = createCombatEvent(game, newNode, rivalNode, combat);
         matchTracker?.recordCombat(combatEvent, combat);
         showCombatExplanation(combatEvent);
