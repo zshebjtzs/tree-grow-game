@@ -250,3 +250,60 @@ test('auditor classifies version, state, map and label validation findings separ
     assert.equal(categories.has('state-semantic'), true);
     assert.equal(categories.has('map-semantic'), true);
 });
+
+test('auditor detects duplicate same-owner area occupancy', () => {
+    const sample = createSample(1);
+    sample.position.gameState.nodes[1].areaId = 1;
+
+    const report = analyzeNeuralAIDataset([sample]);
+    assert.equal(
+        report.validation.errors.some(error => error.code === 'AREA_OWNER_OCCUPANCY_DUPLICATE'),
+        true
+    );
+    assert.equal(report.validation.errors.some(error => error.category === 'map-semantic'), true);
+    assert.equal(report.validation.summary.invalidSampleCount, 1);
+});
+
+test('auditor reports invalid Policy probability, Value and Outcome labels', () => {
+    const sample = createSample(1);
+    sample.labels.teacherPolicy.actions[0].probability = -0.25;
+    sample.labels.teacherValue = {
+        teacherId: 'test-teacher',
+        perspective: 'red',
+        value: Number.POSITIVE_INFINITY,
+        scale: 'raw-evaluator'
+    };
+    sample.labels.outcome = {
+        gameComplete: true,
+        winner: 'red',
+        result: 'draw',
+        perspective: 'red',
+        value: 0,
+        termination: 'ruleset-terminal'
+    };
+
+    const report = analyzeNeuralAIDataset([sample]);
+    const codes = new Set(report.validation.errors.map(error => error.code));
+
+    assert.equal(codes.has('POLICY_PROBABILITY_INVALID'), true);
+    assert.equal(codes.has('TEACHER_VALUE_INVALID'), true);
+    assert.equal(codes.has('OUTCOME_INVALID'), true);
+    assert.equal(report.validation.summary.invalidSampleCount, 1);
+});
+
+test('auditor explicitly rejects unsupported dataset schema and rules versions', () => {
+    const sample = createSample(1);
+    sample.schemaVersion = 99;
+    sample.rulesVersion = 'classic-v999';
+
+    const report = analyzeNeuralAIDataset([sample]);
+    const codes = new Set(report.validation.errors.map(error => error.code));
+
+    assert.equal(codes.has('SCHEMA_VERSION_UNSUPPORTED'), true);
+    assert.equal(codes.has('RULES_VERSION_UNSUPPORTED'), true);
+    assert.equal(
+        report.validation.errors.filter(error => error.category === 'version-compatibility').length,
+        2
+    );
+});
+
