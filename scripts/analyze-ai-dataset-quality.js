@@ -368,6 +368,214 @@ function concentrationSummary(counts, denominator) {
     };
 }
 
+function createReadinessStage({ hardBlockers = [], evidenceGaps = [], warnings = [], evidence = {}, limitations = [] }) {
+    const status = hardBlockers.length
+        ? 'blocked'
+        : evidenceGaps.length
+            ? 'insufficient-evidence'
+            : 'ready';
+    return {
+        status,
+        blockers: hardBlockers,
+        evidenceGaps,
+        warnings,
+        evidence,
+        limitations
+    };
+}
+
+function buildTrainingReadiness({
+    validationReport,
+    coverageDetails,
+    independentGroupCount,
+    recordSamples,
+    splitAudit,
+    datasetContentSha256
+}) {
+    const sampleValidationBlockers = validationReport.summary.invalidSampleCount > 0
+        ? [{
+            code: 'INVALID_SAMPLES_PRESENT',
+            count: validationReport.summary.invalidSampleCount,
+            message: 'Samples failing the authoritative Schema / state / rules validator must be removed from the training export or corrected at source.'
+        }]
+        : [];
+    const versionErrors = validationReport.errors.filter(error => error.category === 'version-compatibility');
+    const versionBlockers = versionErrors.length
+        ? [{ code: 'VERSION_COMPATIBILITY_ERRORS', count: versionErrors.length }]
+        : [];
+
+    const policyCoverage = coverageDetails.teacherPolicy;
+    const policyBlockers = [
+        ...sampleValidationBlockers,
+        ...versionBlockers,
+        ...(policyCoverage.invalidCount > 0
+            ? [{ code: 'INVALID_POLICY_LABELS', count: policyCoverage.invalidCount }]
+            : [])
+    ];
+    const policyGaps = [];
+    if (policyCoverage.validCount === 0) policyGaps.push({
+        code: 'NO_VALID_POLICY_SUPERVISION',
+        message: 'At least one valid Teacher Policy sample is required.'
+    });
+    if (independentGroupCount < 3) policyGaps.push({
+        code: 'INSUFFICIENT_INDEPENDENT_GROUPS',
+        observed: independentGroupCount,
+        required: 3
+    });
+    const policyTeacherCounts = countBy(recordSamples
+        .filter(sample => sample.labels?.teacherPolicy !== null && sample.labels?.teacherPolicy !== undefined)
+        .map(sample => sample.labels.teacherPolicy.teacherId));
+    const policyTeacherTop = concentrationSummary(policyTeacherCounts, policyCoverage.presentCount);
+    const policyWarnings = policyTeacherTop.share !== null && policyTeacherTop.share > 0.5
+        ? [{ code: 'POLICY_TEACHER_CONCENTRATION', ...policyTeacherTop }]
+        : [];
+    const policy = createReadinessStage({
+        hardBlockers: policyBlockers,
+        evidenceGaps: policyGaps,
+        warnings: policyWarnings,
+        evidence: {
+            policyCoverage,
+            independentGroupCount,
+            teacherDistribution: policyTeacherCounts,
+            teacherConcentration: policyTeacherTop
+        },
+        limitations: [
+            'Policy Ready only confirms valid supervised actions and split-group sufficiency; it does not prove that the Teacher is optimal or representative.'
+        ]
+    });
+
+    const valueCoverage = coverageDetails.teacherValue;
+    const outcomeCoverage = coverageDetails.outcome;
+    const valueBlockers = [
+        ...sampleValidationBlockers,
+        ...versionBlockers,
+        ...(valueCoverage.invalidCount > 0
+            ? [{ code: 'INVALID_VALUE_LABELS', count: valueCoverage.invalidCount }]
+            : []),
+        ...(outcomeCoverage.invalidCount > 0
+            ? [{ code: 'INVALID_OUTCOME_LABELS', count: outcomeCoverage.invalidCount }]
+            : [])
+    ];
+    const valueGaps = [];
+    if (valueCoverage.validCount + outcomeCoverage.validCount === 0) valueGaps.push({
+        code: 'NO_VALID_VALUE_OR_OUTCOME_SUPERVISION',
+        message: 'At least one valid Teacher Value or confirmed Outcome sample is required.'
+    });
+    if (independentGroupCount < 3) valueGaps.push({
+        code: 'INSUFFICIENT_INDEPENDENT_GROUPS',
+        observed: independentGroupCount,
+        required: 3
+    });
+    const valueWarnings = [];
+    if (valueCoverage.validCount > 0 && outcomeCoverage.validCount === 0) {
+        valueWarnings.push({ code: 'VALUE_TEACHER_ONLY', message: 'Current Value supervision comes only from Teacher Value estimates, not confirmed game outcomes.' });
+    } else if (valueCoverage.validCount === 0 && outcomeCoverage.validCount > 0) {
+        valueWarnings.push({ code: 'OUTCOME_ONLY', message: 'Current Value supervision comes only from confirmed Outcome labels.' });
+    }
+    const valueTeacherCounts = countBy(recordSamples
+        .filter(sample => sample.labels?.teacherValue !== null && sample.labels?.teacherValue !== undefined)
+        .map(sample => sample.labels.teacherValue.teacherId));
+    const value = createReadinessStage({
+        hardBlockers: valueBlockers,
+        evidenceGaps: valueGaps,
+        warnings: valueWarnings,
+        evidence: {
+            teacherValueCoverage: valueCoverage,
+            outcomeCoverage,
+            teacherDistribution: valueTeacherCounts,
+            teacherScales: countBy(recordSamples
+                .filter(sample => sample.labels?.teacherValue !== null && sample.labels?.teacherValue !== undefined)
+                .map(sample => sample.labels.teacherValue.scale))
+        },
+        limitations: [
+            'Teacher Value estimates and confirmed Outcome targets are different supervision paths and must remain distinguishable in training configuration.'
+        ]
+    });
+
+    const featureVersions = countBy(recordSamples.map(sample => sample.featureVersion));
+    const rulesetIds = countBy(recordSamples.map(sample => sample.rulesetId));
+    const rulesVersions = countBy(recordSamples.map(sample => String(sample.rulesVersion)));
+    const jointBlockers = [];
+    const jointGaps = [];
+    const jointWarnings = [];
+
+    if (policy.status === 'blocked') jointBlockers.push({ code: 'POLICY_HEAD_BLOCKED' });
+    if (value.status === 'blocked') jointBlockers.push({ code: 'VALUE_HEAD_BLOCKED' });
+    if (policy.status === 'insufficient-evidence') jointGaps.push({ code: 'POLICY_HEAD_INSUFFICIENT_EVIDENCE' });
+    if (value.status === 'insufficient-evidence') jointGaps.push({ code: 'VALUE_HEAD_INSUFFICIENT_EVIDENCE' });
+
+    const supportedFeatureVersions = Object.keys(featureVersions).filter(key => key !== 'unknown');
+    if (supportedFeatureVersions.length !== 1 || supportedFeatureVersions[0] !== 'raw-state-v1') {
+        jointBlockers.push({
+            code: 'FEATURE_VERSION_INCOMPATIBLE',
+            observed: supportedFeatureVersions,
+            supported: ['raw-state-v1']
+        });
+    }
+    if (Object.keys(rulesetIds).filter(key => key !== 'unknown').length !== 1 ||
+        Object.keys(rulesVersions).filter(key => key !== 'unknown').length !== 1) {
+        jointBlockers.push({
+            code: 'RULESET_OR_RULES_VERSION_MIXED',
+            rulesetIds,
+            rulesVersions
+        });
+    }
+
+    if (!splitAudit) {
+        jointGaps.push({ code: 'SPLIT_AUDIT_MISSING' });
+    } else {
+        if (splitAudit.valid !== true) {
+            jointBlockers.push({
+                code: 'SPLIT_AUDIT_FAILED',
+                errors: Array.isArray(splitAudit.errors) ? splitAudit.errors.length : null
+            });
+        }
+        if (splitAudit.datasetContentSha256 !== datasetContentSha256) {
+            jointBlockers.push({
+                code: 'SPLIT_AUDIT_DATASET_MISMATCH',
+                expected: datasetContentSha256,
+                observed: splitAudit.datasetContentSha256 ?? null
+            });
+        }
+        if (![1, 2].includes(splitAudit.manifestVersion)) {
+            jointBlockers.push({
+                code: 'MANIFEST_VERSION_UNSUPPORTED',
+                observed: splitAudit.manifestVersion ?? null
+            });
+        } else if (splitAudit.manifestVersion === 1) {
+            jointWarnings.push({
+                code: 'LEGACY_MANIFEST_V1',
+                message: 'Manifest v1 passed integrity checks but does not carry the expanded v2 provenance identity.'
+            });
+        }
+    }
+
+    const joint = createReadinessStage({
+        hardBlockers: jointBlockers,
+        evidenceGaps: jointGaps,
+        warnings: jointWarnings,
+        evidence: {
+            policyStatus: policy.status,
+            valueStatus: value.status,
+            splitAudit: splitAudit ? {
+                auditVersion: splitAudit.auditVersion ?? null,
+                valid: splitAudit.valid === true,
+                manifestVersion: splitAudit.manifestVersion ?? null,
+                datasetContentSha256: splitAudit.datasetContentSha256 ?? null
+            } : null,
+            datasetContentSha256,
+            featureVersions,
+            rulesetIds,
+            rulesVersions
+        },
+        limitations: [
+            'Joint Training Ready only authorizes consideration of a controlled offline training experiment; it does not authorize self-play, tournaments, deployment, or claim model quality.'
+        ]
+    });
+
+    return { policy, value, joint };
+}
+
 function validateDatasetSamples(samples) {
     const errors = [];
     const errorCodeCounts = {};
@@ -405,7 +613,7 @@ function validateDatasetSamples(samples) {
     };
 }
 
-export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
+export function analyzeNeuralAIDataset(samples, { batchId = null, splitAudit = null } = {}) {
     if (!Array.isArray(samples)) throw new TypeError('samples must be an array');
     const errors = [];
     const warnings = [];
@@ -540,6 +748,18 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
         message: 'Neither teacher Value nor confirmed Outcome labels are available.'
     });
 
+    const datasetContentSha256 = hash(
+        [...samples].sort((a, b) => String(a?.sampleId ?? '').localeCompare(String(b?.sampleId ?? '')))
+    );
+    const trainingReadiness = buildTrainingReadiness({
+        validationReport,
+        coverageDetails,
+        independentGroupCount: groups.length,
+        recordSamples,
+        splitAudit,
+        datasetContentSha256
+    });
+
     const readiness = {
         valid: errors.length === 0,
         independentGroupCount: groups.length,
@@ -621,14 +841,14 @@ export function analyzeNeuralAIDataset(samples, { batchId = null } = {}) {
 }
 
 function parseArgs(argv) {
-    const options = { input: null, output: null, batchId: null };
+    const options = { input: null, output: null, batchId: null, splitAudit: null };
     for (let index = 0; index < argv.length; index++) {
         const arg = argv[index];
         if (arg === '--input') options.input = argv[++index] || null;
         else if (arg === '--output') options.output = argv[++index] || null;
-        else if (arg === '--batch-id') options.batchId = argv[++index] || null;
+        else if (arg === '--batch-id') options.batchId = argv[++index] || null;\n        else if (arg === '--split-audit') options.splitAudit = argv[++index] || null;
         else if (arg === '--help' || arg === '-h') {
-            console.log('Usage: npm run analyze:ai-dataset-quality -- --input ./dataset/save-history.json [--output ./dataset/quality-report.json] [--batch-id import-001]');
+            console.log('Usage: npm run analyze:ai-dataset-quality -- --input ./dataset/save-history.json [--output ./dataset/quality-report.json] [--batch-id import-001] [--split-audit ./dataset-export/audit-report.json]');
             process.exit(0);
         } else throw new Error('Unknown argument: ' + arg);
     }
@@ -636,12 +856,12 @@ function parseArgs(argv) {
     return options;
 }
 
-export function analyzeNeuralAIDatasetFile(inputPath, { outputPath = null, batchId = null } = {}) {
+export function analyzeNeuralAIDatasetFile(inputPath, { outputPath = null, batchId = null, splitAudit = null } = {}) {
     const parsed = JSON.parse(readFileSync(inputPath, 'utf8'));
     if (!isRecord(parsed) || parsed.schemaVersion !== 1 || !Array.isArray(parsed.samples)) {
         throw new TypeError('Input must be a Schema v1 dataset object with a samples array.');
     }
-    const report = analyzeNeuralAIDataset(parsed.samples, { batchId });
+    const splitAuditReport = splitAudit ? JSON.parse(readFileSync(splitAudit, 'utf8')) : null;\n    const report = analyzeNeuralAIDataset(parsed.samples, { batchId, splitAudit: splitAuditReport });
     const target = resolve(outputPath || (resolve(inputPath) + '.quality-report.json'));
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, JSON.stringify(report, null, 2) + '\n', 'utf8');
