@@ -517,15 +517,16 @@ function handleAIWorkerError(error) {
 // 接收 AI 动作并复核后接入主战场逻辑
 function handleAIWorkerMessage(message) {
     const context = matchLifecycle.current;
-    if (!message || !aiRequestIdentity ||
-        !matchesAIRequestIdentity(message, aiRequestIdentity) ||
+    if (!aiRequestIdentity) return;
+    if (!message || !matchesAIRequestIdentity(message, aiRequestIdentity) ||
         message.requestId !== aiRequestId ||
         message.sessionId !== aiRequestSessionId ||
         !context?.isActive || context.sessionId !== message.sessionId ||
         context.modeId !== message.modeId ||
         context.rulesetId !== message.rulesetId ||
         context.config.aiProviderId !== message.aiProviderId) {
-        console.log('【AI 响应丢弃】请求已失效:', message?.requestId);
+        console.warn('【AI 响应拒绝】当前 Worker 返回了不匹配的请求身份:', message?.requestId);
+        failAITurn('AI Worker 响应身份与当前请求不匹配');
         return;
     }
     if (message.type === 'progress') {
