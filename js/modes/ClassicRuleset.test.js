@@ -108,3 +108,46 @@ test('marks a match terminal idempotently through the ruleset', () => {
     assert.equal(ruleset.markGameOver(state), false);
     assert.equal(state.isGameOver, true);
 });
+
+test('runs a complete Classic growth-combat-victory sequence through the ruleset provider', () => {
+    const { ruleset, mapAreas } = fixture();
+    const state = ruleset.createInitialState();
+    state.addNode(null, 0, 0, 1, 'red');
+    state.addNode(null, 20, 0, 3, 'blue');
+
+    const openingGrowth = ruleset.executeGrowthAction({
+        gameState: state,
+        mapAreas,
+        parentNodeId: 1,
+        targetAreaId: 2,
+        owner: 'red',
+        ownBaseId: 1,
+        enemyBaseId: 99
+    });
+    assert.equal(openingGrowth.ok, true);
+
+    assert.equal(ruleset.advanceTurn(state).nextOwner, 'blue');
+    assert.equal(ruleset.advanceTurn(state).nextOwner, 'red');
+
+    const attack = ruleset.executeGrowthAction({
+        gameState: state,
+        mapAreas,
+        parentNodeId: openingGrowth.node.id,
+        targetAreaId: 3,
+        owner: 'red',
+        ownBaseId: 1,
+        enemyBaseId: 99
+    });
+    assert.equal(attack.ok, true);
+    assert.equal(attack.action.isAttack, true);
+
+    const defender = state.getAliveNodes().find(node =>
+        node.owner === 'blue' && node.areaId === 3
+    );
+    const combat = ruleset.resolveCombat(state, attack.node, defender);
+    const mutation = ruleset.applyCombatResult(state, combat);
+    const victory = ruleset.getVictoryResult(state);
+
+    assert.deepEqual(mutation.deletedNodeIds, [defender.id]);
+    assert.deepEqual(victory, { winner: 'red', reason: 'all_roots_destroyed' });
+});
