@@ -535,3 +535,5 @@
 .settings-management-actions{display:flex;flex-wrap:wrap;gap:8px}.settings-status{min-height:18px;margin:14px 0 0;color:#8bd3b7;font-size:11px}.settings-status[data-error="true"]{color:#f0a0a0}
 html[data-theme="light"] .settings-dialog{--text:#25343d;--line:rgba(44,72,81,.16);background:#f5f8f7;color:#25343d}html[data-theme="light"] .settings-row{background:rgba(30,60,65,.025)}html[data-theme="light"] .settings-row select{color:#25343d;background:#fff}
 @media(max-width:600px){.menu-top-actions{top:12px;right:12px}.settings-dialog{padding:18px}.settings-dialog-header h2{font-size:21px}.settings-row{gap:10px;padding:9px}.settings-management-actions>*{flex:1 1 calc(50% - 8px)}}
+
+.menu-top-actions .menu-theme-host{width:auto;margin:0}
