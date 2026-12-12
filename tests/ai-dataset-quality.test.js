@@ -493,3 +493,25 @@ test('Joint readiness blocks unsupported feature versions without inventing samp
     assert.equal(report.readiness.stages.joint.status, 'blocked');
     assert.equal(report.readiness.stages.joint.blockers.some(blocker => blocker.code === 'FEATURE_VERSION_INCOMPATIBLE'), true);
 });
+
+test('Value readiness blocks mixed Teacher Value scales and reports target-path coexistence', () => {
+    const samples = Array.from({ length: 3 }, (_, index) => {
+        const sample = createSample(index);
+        sample.labels.teacherValue = {
+            teacherId: 'teacher-value-v1',
+            perspective: 'red',
+            value: 12 + index,
+            scale: index === 0 ? 'raw-evaluator' : 'normalized-0-1'
+        };
+        return sample;
+    });
+    const report = analyzeNeuralAIDataset(samples);
+
+    assert.equal(report.readiness.stages.value.status, 'blocked');
+    assert.equal(report.readiness.stages.value.blockers.some(blocker => blocker.code === 'VALUE_SCALE_MIXED'), true);
+    assert.equal(report.readiness.stages.value.warnings.some(warning => warning.code === 'MULTIPLE_VALUE_SUPERVISION_PATHS'), true);
+    assert.deepEqual(report.readiness.stages.value.evidence.teacherScales, {
+        'normalized-0-1': 2,
+        'raw-evaluator': 1
+    });
+});
