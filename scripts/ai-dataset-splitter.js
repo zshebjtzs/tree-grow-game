@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { collectNeuralAIDataset } from './ai-dataset-collector.js';
+import { DATASET_QUALITY_REPORT_VERSION } from './analyze-ai-dataset-quality.js';
 
-export const DATASET_SPLITTER_VERSION = 'dataset-split-v1';
+export const DATASET_SPLITTER_VERSION = 'dataset-split-v2';
+export const DATASET_MANIFEST_VERSION = 2;
 export const DATASET_HASH_ALGORITHM = 'sha256';
 const SPLIT_NAMES = ['train', 'validation', 'test'];
 const DEFAULT_RATIOS = { train: 0.8, validation: 0.1, test: 0.1 };
@@ -138,6 +140,51 @@ function inspectLeakage(splits) {
     return errors;
 }
 
+function uniqueSorted(values) {
+    return [...new Set(values.filter(value => typeof value === 'string' && value.trim()))].sort();
+}
+
+function normalizeSourceFiles(sourceFiles) {
+    if (!Array.isArray(sourceFiles)) throw new TypeError('sourceFiles must be an array');
+    return sourceFiles.map(file => {
+        if (!isRecord(file) || typeof file.fileName !== 'string' || !file.fileName.trim() ||
+            !Number.isInteger(file.byteSize) || file.byteSize < 0 ||
+            typeof file.encoding !== 'string' || !file.encoding.trim() ||
+            typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
+            throw new TypeError('each source file requires fileName, byteSize, encoding and a SHA-256 digest');
+        }
+        return {
+            fileName: file.fileName,
+            byteSize: file.byteSize,
+            encoding: file.encoding,
+            sha256: file.sha256.toLowerCase()
+        };
+    }).sort((a, b) => a.fileName.localeCompare(b.fileName) || a.sha256.localeCompare(b.sha256));
+}
+
+function buildVersionMetadata(samples, collectorVersion) {
+    return {
+        datasetSchemaVersion: 1,
+        collectorVersion,
+        splitterVersion: DATASET_SPLITTER_VERSION,
+        analyzerVersion: DATASET_QUALITY_REPORT_VERSION,
+        rulesetIds: uniqueSorted(samples.map(sample => sample.rulesetId)),
+        rulesVersions: uniqueSorted(samples.map(sample => String(sample.rulesVersion))),
+        mapGeneratorVersions: uniqueSorted(samples.map(sample => sample.mapGeneratorVersion)),
+        featureVersions: uniqueSorted(samples.map(sample => sample.featureVersion))
+    };
+}
+
+function createDatasetVersionIdentity({ datasetId, seed, ratios, versions }) {
+    return `tg-version-${sha256({
+        manifestVersion: DATASET_MANIFEST_VERSION,
+        datasetId,
+        seed,
+        ratios,
+        versions
+    }).slice(0, 24)}`;
+}
+
 function splitStats(samples, ratio) {
     return {
         sampleCount: samples.length,
@@ -175,14 +222,37 @@ export function splitNeuralAIDataset(samples, {
         value.actualRatio = total ? value.sampleCount / total : 0;
         return [name, value];
     }));
+    const sourceFileMetadata = normalizeSourceFiles(sourceFiles);
+    const sampleSetSha256 = sha256([...collection.accepted].sort((a, b) => a.sampleId.localeCompare(b.sampleId)));
+    const datasetId = `tg-dataset-${sampleSetSha256.slice(0, 24)}`;
+    const versions = buildVersionMetadata(collection.accepted, collection.collectorVersion);
+    const datasetVersionId = createDatasetVersionIdentity({
+        datasetId,
+        seed,
+        ratios: normalizedRatios,
+        versions
+    });
     const manifest = {
-        manifestVersion: 1,
-        splitterVersion: DATASET_SPLITTER_VERSION,
+        manifestVersion: DATASET_MANIFEST_VERSION,
+        datasetId,
+        datasetVersionId,
+        datasetContentSha256: sampleSetSha256,
+        createdAt: new Date().toISOString(),
         hashAlgorithm: DATASET_HASH_ALGORITHM,
+        versions,
+        inputSummary: {
+            receivedSamples: collection.summary.received,
+            acceptedSamples: collection.summary.accepted,
+            rejectedSamples: 0,
+            quarantinedSamples: collection.summary.quarantined
+        },
+        sourceFiles: sourceFileMetadata,
+        splitterVersion: DATASET_SPLITTER_VERSION,
         seed,
         ratios: normalizedRatios,
         schemaVersion: 1,
         collectorVersion: collection.collectorVersion,
+        analyzerVersion: DATASET_QUALITY_REPORT_VERSION,
         batchId,
         totalSamples: total,
         totalGroups: groups.length,
@@ -191,14 +261,14 @@ export function splitNeuralAIDataset(samples, {
             sha256: sha256(splits[name])
         }])),
         leakageCheck: { passed: true, checkedKeys: ['gameId', 'splitGroupId', 'mapGeneratorVersion+map.seed'] },
-        sampleSetSha256: sha256([...collection.accepted].sort((a, b) => a.sampleId.localeCompare(b.sampleId)))
+        sampleSetSha256
     };
     return { splits, manifest };
 }
 
 export function verifyNeuralAIDatasetExport({ splits, manifest }) {
     const errors = [];
-    if (!isRecord(splits) || !isRecord(manifest) || manifest.manifestVersion !== 1) {
+    if (!isRecord(splits) || !isRecord(manifest) || ![1, DATASET_MANIFEST_VERSION].includes(manifest.manifestVersion)) {
         return { valid: false, errors: [{ code: 'EXPORT_SHAPE_INVALID' }] };
     }
     for (const name of SPLIT_NAMES) {
@@ -224,5 +294,35 @@ export function verifyNeuralAIDatasetExport({ splits, manifest }) {
     errors.push(...inspectLeakage(splits));
     const expectedSetHash = sha256([...allSamples].sort((a, b) => a.sampleId.localeCompare(b.sampleId)));
     if (manifest.sampleSetSha256 !== expectedSetHash) errors.push({ code: 'SAMPLE_SET_HASH_MISMATCH' });
+    if (manifest.manifestVersion === DATASET_MANIFEST_VERSION) {
+        if (manifest.datasetContentSha256 !== expectedSetHash) {
+            errors.push({ code: 'DATASET_CONTENT_HASH_MISMATCH' });
+        }
+        const expectedDatasetId = `tg-dataset-${expectedSetHash.slice(0, 24)}`;
+        if (manifest.datasetId !== expectedDatasetId) errors.push({ code: 'DATASET_ID_MISMATCH' });
+        const expectedVersionId = createDatasetVersionIdentity({
+            datasetId: expectedDatasetId,
+            seed: manifest.seed,
+            ratios: manifest.ratios,
+            versions: manifest.versions
+        });
+        if (manifest.datasetVersionId !== expectedVersionId) errors.push({ code: 'DATASET_VERSION_ID_MISMATCH' });
+        if (!isRecord(manifest.inputSummary) ||
+            manifest.inputSummary.acceptedSamples !== manifest.totalSamples ||
+            manifest.inputSummary.quarantinedSamples !== 0 ||
+            manifest.inputSummary.rejectedSamples !== 0) {
+            errors.push({ code: 'INPUT_SUMMARY_INVALID' });
+        }
+        if (!Array.isArray(manifest.sourceFiles) || manifest.sourceFiles.some(file =>
+            !isRecord(file) || typeof file.fileName !== 'string' ||
+            !Number.isInteger(file.byteSize) || file.byteSize < 0 ||
+            typeof file.encoding !== 'string' || !/^[a-f0-9]{64}$/i.test(file.sha256 ?? '')
+        )) {
+            errors.push({ code: 'SOURCE_FILE_METADATA_INVALID' });
+        }
+        if (typeof manifest.createdAt !== 'string' || !Number.isFinite(Date.parse(manifest.createdAt))) {
+            errors.push({ code: 'MANIFEST_CREATED_AT_INVALID' });
+        }
+    }
     return { valid: errors.length === 0, errors };
 }
