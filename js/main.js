@@ -435,8 +435,7 @@ function undoMatchAction(side) {
 }
 
 function finishMatch(winner, reason) {
-    if (game.isGameOver) return;
-    game.isGameOver = true;
+    if (!ruleset.markGameOver(game)) return;
     const context = matchLifecycle.current;
     if (context?.isActive) matchLifecycle.complete(context.sessionId);
     lastMatchResult = matchTracker?.finish(winner, reason, game) || null;
@@ -499,7 +498,7 @@ function flashTurnIndicator() {
 function failAITurn(message) {
     console.error('AI 对战不可继续:', message);
     invalidateAIRequest();
-    game.isGameOver = true;
+    ruleset.markGameOver(game);
     updateUI();
     renderGame();
     alert('AI 行动发生错误，已停止本局游戏。请检查 Worker 环境或重新配置双方控制方式。');
@@ -651,7 +650,6 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         }
         const combat = ruleset.resolveCombat(game, newNode, rivalNode);
         const nodesToDelete = [...new Set(combat.nodesToDelete)];
-        const freezeTargetId = combat.freezeTargetId;
         const combatEvent = createCombatEvent(game, newNode, rivalNode, combat);
         matchTracker?.recordCombat(combatEvent, combat);
         showCombatExplanation(combatEvent);
@@ -660,14 +658,11 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
 
         const finishCombat = () => {
             if (!isCurrentSession()) return;
-            game.deleteNodes(nodesToDelete);
+            const combatMutation = ruleset.applyCombatResult(game, combat);
             matchTracker?.syncAfterMutation(game);
             dyingNodes = [];
-            if (nodesToDelete.length > 0) audio.play('destroy');
-            if (freezeTargetId) {
-                const targetNode = game.getNode(freezeTargetId);
-                if (targetNode) { targetNode.isFrozen = true; audio.play('freeze'); }
-            }
+            if (combatMutation.deletedNodeIds.length > 0) audio.play('destroy');
+            if (combatMutation.frozenNodeId !== null) audio.play('freeze');
             isAnimating = false;
             const victory = ruleset.getVictoryResult(game);
             if (victory) {
@@ -683,10 +678,8 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         };
 
         if (nodesToDelete.length === 0) {
-            if (freezeTargetId) {
-                const targetNode = game.getNode(freezeTargetId);
-                if (targetNode) { targetNode.isFrozen = true; audio.play('freeze'); }
-            }
+            const combatMutation = ruleset.applyCombatResult(game, combat);
+            if (combatMutation.frozenNodeId !== null) audio.play('freeze');
             matchTracker?.syncAfterMutation(game);
             isAnimating = false;
             performTurnSwitch();
@@ -896,7 +889,7 @@ function generateRootNodesInArea(areaId, owner, count = 3) {
             let tooClose = false;
             for (let n of nodes) { const dist = Math.hypot(n.x - px, n.y - py); if (dist < 15) { tooClose = true; break; } }
             if (!tooClose) {
-                const node = game.addNode(null, px, py, areaId, owner);
+                const node = ruleset.placeRootNode(game, px, py, areaId, owner);
                 if (node) nodes.push(node);
             }
         }
@@ -910,7 +903,7 @@ function generateRootNodesInArea(areaId, owner, count = 3) {
             const py = center[1] + Math.sin(radians) * radius;
             if (mapManager.getAreaAtPoint(px, py) !== areaId) continue;
             if (nodes.some(n => Math.hypot(n.x - px, n.y - py) < 15)) continue;
-            const node = game.addNode(null, px, py, areaId, owner);
+            const node = ruleset.placeRootNode(game, px, py, areaId, owner);
             if (node) nodes.push(node);
         }
     }
