@@ -459,6 +459,25 @@ test('batch CLI imports an inbox incrementally and skips previously imported arc
         assert.equal(third.status, 0, third.stderr);
         assert.match(third.stdout, /no new archives/);
         assert.equal(readdirSync(batchRoot).length, 2);
+
+        const alternateTeacher = spawnSync(process.execPath, [
+            cli,
+            '--input-dir', inbox,
+            '--batch-root', batchRoot,
+            '--difficulty', 'easy'
+        ], { encoding: 'utf8' });
+        assert.equal(alternateTeacher.status, 0, alternateTeacher.stderr);
+        const allBatchDirectories = readdirSync(batchRoot).sort();
+        assert.equal(allBatchDirectories.length, 3);
+        const alternateDirectory = allBatchDirectories.find(name =>
+            name !== firstDirectories[0] && name !== secondBatchDirectory
+        );
+        const alternateSamples = JSON.parse(readFileSync(
+            join(batchRoot, alternateDirectory, 'samples.json'), 'utf8'
+        )).samples;
+        assert.equal(alternateSamples.length, 2);
+        assert.ok(alternateSamples.every(sample => sample.sampleId.includes('treegrow-search-easy')));
+
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }
