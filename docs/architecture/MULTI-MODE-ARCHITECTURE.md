@@ -336,11 +336,16 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - 补充状态所有权、Worker、事件监听器和生命周期的代码审计。
 - 不修改 Classic 行为。
 
-### Phase 1 — Runtime Foundation
-- 引入最小 ModeRegistry。
-- 建立 MatchContext / 生命周期边界。
-- 只注册 Classic。
-- 验收：现有 Classic 可以通过新入口启动、结束和清理；功能行为不变。
+### Phase 1 — Runtime Foundation <完成：2026-12-12>
+- [x] 引入最小 ModeRegistry；仅注册 Classic。
+- [x] 建立 MatchContext 与对局生命周期边界。
+- [x] 将 Classic 接入新运行时入口，覆盖新对局、结束、替换、读档和销毁。
+- [x] 为 AI Worker 请求/响应加入 Session 身份隔离，并为生长/战斗动画回调加入 Session 检查。
+- [x] 保持 Completed Context 可供结果/历史读取；悔棋恢复时重新建立 Active Context。
+- 验收结果：PR #48、#50、#52 已合并至 `develop-2.0`；对应 CI 通过 `npm test`、AI 决策基线、Replay 性能基线、Web build 和 GitHub Pages build。
+- 分支同步：PR #49、#51、#53 已将各阶段的 develop 更新以普通 merge commit 同步到长期 `feature/neural-ai` 分支；同步后的 JavaScript CI 与 Neural AI Python CI 均通过。
+- 范围边界：Phase 1 只建立运行时基础并接入 Classic，不包含 Ruleset Provider、AI Provider、存档/回放解耦或新模式实现；这些仍属于后续阶段。
+- 验收说明：本阶段自动化测试与构建门槛已通过。当前记录不声称完成了人工浏览器交互检查；该检查可作为发布前额外 smoke test，不改变本阶段既定代码范围。
 
 ### Phase 2 — Ruleset Integration
 - 让 Classic 以 Provider 方式接入状态和规则。
