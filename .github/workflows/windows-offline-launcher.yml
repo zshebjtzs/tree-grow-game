@@ -1,0 +1,95 @@
+name: Windows Offline Launcher Smoke Test
+
+on:
+  push:
+    branches:
+      - develop-2.0
+  pull_request:
+    branches:
+      - develop-2.0
+
+permissions:
+  contents: read
+
+jobs:
+  windows-launcher-smoke-test:
+    name: PowerShell 5.1 launcher and HTTP smoke test
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build offline frontend
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /
+
+      - name: Parse and launch with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sourceLauncher = Join-Path $PWD 'scripts/Start-Game.ps1'
+          $packageRoot = Join-Path $env:TEMP 'treegrow-offline-smoke'
+          if (Test-Path $packageRoot) {
+              Remove-Item $packageRoot -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $packageRoot | Out-Null
+          Copy-Item -LiteralPath (Join-Path $PWD 'dist') -Destination $packageRoot -Recurse
+          $launcher = Join-Path $packageRoot 'Start-Game.ps1'
+          Copy-Item -LiteralPath $sourceLauncher -Destination $launcher
+
+          $source = Get-Content -LiteralPath $launcher -Raw
+          [void][scriptblock]::Create($source)
+
+          $stdout = Join-Path $env:TEMP 'treegrow-launcher.stdout.log'
+          $stderr = Join-Path $env:TEMP 'treegrow-launcher.stderr.log'
+          $env:TREEGROW_NO_BROWSER = '1'
+          $process = Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$launcher`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+
+          try {
+              $response = $null
+              for ($attempt = 0; $attempt -lt 30; $attempt++) {
+                  if ($process.HasExited) {
+                      if (Test-Path $stderr) { Get-Content $stderr }
+                      if (Test-Path $stdout) { Get-Content $stdout }
+                      throw "Launcher exited before serving HTTP. Exit code: $($process.ExitCode)"
+                  }
+
+                  try {
+                      $response = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:4173/' -TimeoutSec 2
+                      break
+                  } catch {
+                      Start-Sleep -Milliseconds 500
+                  }
+              }
+
+              if ($null -eq $response) {
+                  if (Test-Path $stderr) { Get-Content $stderr }
+                  if (Test-Path $stdout) { Get-Content $stdout }
+                  throw 'Launcher did not respond on 127.0.0.1:4173 within 15 seconds.'
+              }
+              if ($response.StatusCode -ne 200) {
+                  throw "Unexpected HTTP status: $($response.StatusCode)"
+              }
+              if ($response.Content -notmatch '<html') {
+                  throw 'Launcher response does not contain the built HTML document.'
+              }
+
+              Write-Host 'Windows PowerShell launcher parsed and served the offline app successfully.'
+          } finally {
+              if (-not $process.HasExited) {
+                  Stop-Process -Id $process.Id -Force
+              }
+              Remove-Item Env:TREEGROW_NO_BROWSER -ErrorAction SilentlyContinue
+              Remove-Item $stdout, $stderr -ErrorAction SilentlyContinue
+          }
