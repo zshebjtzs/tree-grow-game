@@ -20,6 +20,7 @@ import { createRematchConfig } from './app/RematchConfig.js';
 import { normalizeMatchConfig, isAIControlled, getAIConfig, getAISides, getMatchMode } from './app/MatchSides.js';
 import { getDifficultyLabel, DIFFICULTY_LEVELS } from './ai/DifficultyProfiles.js';
 import { createAIRequestIdentity, matchesAIRequestIdentity } from './ai/AIRequestIdentity.js';
+import { AIWorkerClient } from './ai/AIWorkerClient.js';
 import { TutorialController } from './tutorial/TutorialController.js';
 import { ReplaySession } from './replay/ReplaySession.js';
 import { ReplayController } from './replay/ReplayController.js';
@@ -132,7 +133,7 @@ let isAIMode = false;
 let isAIThinking = false;
 let aiProgress = null;
 let aiTargetAreaId = null;
-let aiWorker = null;
+let aiWorkerClient = null;
 let aiRequestId = 0;
 let aiRequestSessionId = null;
 let aiRequestIdentity = null;
@@ -507,106 +508,101 @@ function failAITurn(message) {
     alert('AI 行动发生错误，已停止本局游戏。请检查 Worker 环境或重新配置双方控制方式。');
 }
 
-if (window.Worker) {
-    try {
-        aiWorker = new Worker(new URL('./ai/AIWorker.js', import.meta.url), { type: 'module' });
-    } catch (error) {
-        console.error('AI Worker 初始化失败:', error);
-        aiWorker = null;
+function handleAIWorkerError(error) {
+    const context = matchLifecycle.current;
+    if (!aiRequestSessionId || !context?.isActive || context.sessionId !== aiRequestSessionId) return;
+    failAITurn(error?.message || 'Worker 加载或运行失败');
+}
+
+// 接收 AI 动作并复核后接入主战场逻辑
+function handleAIWorkerMessage(message) {
+    const context = matchLifecycle.current;
+    if (!message || !aiRequestIdentity ||
+        !matchesAIRequestIdentity(message, aiRequestIdentity) ||
+        message.requestId !== aiRequestId ||
+        message.sessionId !== aiRequestSessionId ||
+        !context?.isActive || context.sessionId !== message.sessionId ||
+        context.modeId !== message.modeId ||
+        context.rulesetId !== message.rulesetId ||
+        context.config.aiProviderId !== message.aiProviderId) {
+        console.log('【AI 响应丢弃】请求已失效:', message?.requestId);
+        return;
     }
+    if (message.type === 'progress') {
+        if (isAIThinking) {
+            aiProgress = message.progress || null;
+            updateUI();
+        }
+        return;
+    }
+    if (message.type && message.type !== 'decision') {
+        console.warn('忽略未知 AI Worker 消息类型:', message.type);
+        return;
+    }
+
+    // A terminal response consumes this request. Duplicate decisions must
+    // not be able to apply the same action twice within one match session.
+    aiRequestSessionId = null;
+    aiRequestIdentity = null;
+    if (message.error) {
+        console.error('❌ 收到 AI 内部报错:', message.error);
+        failAITurn(message.error);
+        return;
+    }
+
+    console.log('【AI 追踪 4】主线程收到了 Worker 的返回值:', message);
+    const { parentNodeId, targetAreaId } = message;
+    isAIThinking = false;
+    aiProgress = null;
+    updateUI();
+
+    // Null/Null is the only valid representation of "no legal move".
+    if (parentNodeId === null && targetAreaId === null) {
+        showAIExplanation(message.explanation);
+        console.log('【AI 判定】当前无合法落子点，自动跳过回合。');
+        performSkipTurn();
+        return;
+    }
+    if (!Number.isSafeInteger(parentNodeId) || parentNodeId < 1 ||
+        !Number.isSafeInteger(targetAreaId) || targetAreaId < 1) {
+        failAITurn('AI 返回了格式无效的落子结果');
+        return;
+    }
+
+    const beforeActionSnapshot = captureHistorySnapshot();
+    const growthResult = ruleset.executeGrowthAction({
+        gameState: game,
+        mapAreas,
+        parentNodeId,
+        targetAreaId,
+        owner: game.currentTurn,
+        ownBaseId: game.currentTurn === 'red' ? redBaseId : blueBaseId,
+        enemyBaseId: game.currentTurn === 'red' ? blueBaseId : redBaseId
+    });
+    if (!growthResult.ok) {
+        failAITurn(`AI 行动未通过统一规则验证：${growthResult.reason}`);
+        return;
+    }
+    const newNode = growthResult.node;
+
+    console.log(`【AI执行】父节点 ${parentNodeId} -> 新节点 ${newNode.id} (区域 ${targetAreaId})`);
+    showAIExplanation(message.explanation);
+    aiTargetAreaId = targetAreaId;
+    selectedNodeId = null;
+    renderGame();
+    processSuccessfulGrowth(newNode, game.currentTurn, beforeActionSnapshot, growthResult.action);
 }
 
-if (aiWorker) {
-    aiWorker.onerror = function(e) {
-        e.preventDefault();
-        const context = matchLifecycle.current;
-        if (!aiRequestSessionId || !context?.isActive || context.sessionId !== aiRequestSessionId) return;
-        failAITurn(e.message || 'Worker 加载或运行失败');
-    };
+aiWorkerClient = new AIWorkerClient({
+    workerFactory: typeof Worker === 'function'
+        ? () => new Worker(new URL('./ai/AIWorker.js', import.meta.url), { type: 'module' })
+        : null,
+    onMessage: handleAIWorkerMessage,
+    onError: handleAIWorkerError
+});
 
-    // 接收 AI 动作并复核后接入主战场逻辑
-    aiWorker.onmessage = function(e) {
-        const context = matchLifecycle.current;
-        if (!e.data || !aiRequestIdentity ||
-            !matchesAIRequestIdentity(e.data, aiRequestIdentity) ||
-            e.data.requestId !== aiRequestId ||
-            e.data.sessionId !== aiRequestSessionId ||
-            !context?.isActive || context.sessionId !== e.data.sessionId ||
-            context.modeId !== e.data.modeId ||
-            context.rulesetId !== e.data.rulesetId ||
-            context.config.aiProviderId !== e.data.aiProviderId) {
-            console.log('【AI 响应丢弃】请求已失效:', e.data?.requestId);
-            return;
-        }
-        if (e.data.type === 'progress') {
-            if (isAIThinking) {
-                aiProgress = e.data.progress || null;
-                updateUI();
-            }
-            return;
-        }
-        if (e.data.type && e.data.type !== 'decision') {
-            console.warn('忽略未知 AI Worker 消息类型:', e.data.type);
-            return;
-        }
-        // A terminal response consumes this request. Duplicate decisions must
-        // not be able to apply the same action twice within one match session.
-        aiRequestSessionId = null;
-        aiRequestIdentity = null;
-        // 1. 优先判断 AI 有没有抛出致命报错
-        if (e.data.error) {
-            console.error('❌ 收到 AI 内部报错:', e.data.error);
-            failAITurn(e.data.error);
-            return;
-        }
-
-        console.log('【AI 追踪 4】主线程收到了 Worker 的返回值:', e.data);
-        const { parentNodeId, targetAreaId } = e.data;
-        isAIThinking = false;
-        aiProgress = null;
-        updateUI();
-
-        // Null/Null is the only valid representation of "no legal move".
-        if (parentNodeId === null && targetAreaId === null) {
-            showAIExplanation(e.data.explanation);
-            console.log('【AI 判定】当前无合法落子点，自动跳过回合。');
-            performSkipTurn();
-            return;
-        }
-        if (!Number.isSafeInteger(parentNodeId) || parentNodeId < 1 ||
-            !Number.isSafeInteger(targetAreaId) || targetAreaId < 1) {
-            failAITurn('AI 返回了格式无效的落子结果');
-            return;
-        }
-
-        const beforeActionSnapshot = captureHistorySnapshot();
-        const growthResult = ruleset.executeGrowthAction({
-            gameState: game,
-            mapAreas,
-            parentNodeId,
-            targetAreaId,
-            owner: game.currentTurn,
-            ownBaseId: game.currentTurn === 'red' ? redBaseId : blueBaseId,
-            enemyBaseId: game.currentTurn === 'red' ? blueBaseId : redBaseId
-        });
-        if (!growthResult.ok) {
-            failAITurn(`AI 行动未通过统一规则验证：${growthResult.reason}`);
-            return;
-        }
-        const newNode = growthResult.node;
-
-        console.log(`【AI执行】父节点 ${parentNodeId} -> 新节点 ${newNode.id} (区域 ${targetAreaId})`);
-        showAIExplanation(e.data.explanation);
-        aiTargetAreaId = targetAreaId;
-        selectedNodeId = null;
-        renderGame();
-        processSuccessfulGrowth(newNode, game.currentTurn, beforeActionSnapshot, growthResult.action);
-    };
-} else {
+if (!aiWorkerClient.available) {
     console.warn('浏览器不支持 Web Worker，AI 模式无法运行。');
-}
-
-if (!aiWorker) {
     redControlSelect.querySelector('option[value="ai"]').disabled = true;
     blueControlSelect.querySelector('option[value="ai"]').disabled = true;
 }
@@ -762,6 +758,7 @@ function invalidateAIRequest() {
     aiRequestId++;
     aiRequestSessionId = null;
     aiRequestIdentity = null;
+    aiWorkerClient?.cancel();
     isAIThinking = false;
     aiProgress = null;
 }
@@ -774,7 +771,7 @@ function triggerAITurn() {
     const sessionId = context.sessionId;
     const aiSide = game.currentTurn;
     if (isPaused || !isAIPlayer(aiSide) || isAIThinking || game.isGameOver) return;
-    if (!aiWorker) {
+    if (!aiWorkerClient?.available) {
         failAITurn('当前环境不支持 AI Worker');
         return;
     }
@@ -802,7 +799,7 @@ function triggerAITurn() {
     aiRequestIdentity = identity;
     aiRequestSessionId = sessionId;
     try {
-        aiWorker.postMessage({
+        aiWorkerClient.request({
             ...identity,
             gameStateData: gameStateData,
             adjacency: adjacency,
@@ -2166,4 +2163,4 @@ if ('ResizeObserver' in window && canvasContainer) {
 updateViewportModeUI();
 updateZoomUI();
 document.documentElement.dataset.treeGrowAppReady = 'true';
-document.documentElement.dataset.treeGrowAiWorkerAvailable = String(!!aiWorker);
+document.documentElement.dataset.treeGrowAiWorkerAvailable = String(Boolean(aiWorkerClient?.available));
