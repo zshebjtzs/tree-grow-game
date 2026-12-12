@@ -264,8 +264,8 @@ test('Manifest v2 cannot bypass v2 verification by stripping metadata but retain
 
 test('source archive identities are grouped before splitting and cannot cross splits', () => {
     const samples = allSamples();
-    samples[0].source.archiveSha256 = 'a'.repeat(64);
-    samples[1].source.archiveSha256 = 'a'.repeat(64);
+    samples[0].source.rawSaveSha256 = 'a'.repeat(64);
+    samples[1].source.rawSaveSha256 = 'a'.repeat(64);
     samples[2].source.archiveId = 'shared-archive-42';
     samples[3].source.sourceArchiveId = 'shared-archive-42';
 
@@ -278,7 +278,7 @@ test('source archive identities are grouped before splitting and cannot cross sp
     assert.equal(splitOf.get(samples[0].sampleId), splitOf.get(samples[1].sampleId));
     assert.equal(splitOf.get(samples[2].sampleId), splitOf.get(samples[3].sampleId));
     assert.deepEqual(verifyNeuralAIDatasetExport(result), { valid: true, errors: [] });
-    assert.ok(result.manifest.leakageCheck.checkedKeys.includes('source.archiveSha256'));
+    assert.ok(result.manifest.leakageCheck.checkedKeys.includes('source.rawSaveSha256'));
 });
 
 test('Manifest splitGroupCount reports connected provenance groups, not raw splitGroupId count', () => {
