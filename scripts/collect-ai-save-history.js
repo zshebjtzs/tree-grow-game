@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 
@@ -409,6 +409,13 @@ export function findPreviouslyImportedSaveArchives(batchRoot, { difficulty = 'ha
             createHash('sha256').update(readFileSync(reportPath)).digest('hex') !== manifest.reportFileSha256) {
             throw new Error(`Existing batch ${entry.name} is incomplete or its exported files were modified.`);
         }
+        const samplesPayload = JSON.parse(readFileSync(samplesPath, 'utf8'));
+        if (!isRecord(samplesPayload) || samplesPayload.schemaVersion !== 1 ||
+            !Array.isArray(samplesPayload.samples) ||
+            samplesPayload.samples.length !== manifest.sampleCount ||
+            sha256([...samplesPayload.samples].sort((a, b) => String(a?.sampleId ?? '').localeCompare(String(b?.sampleId ?? '')))) !== manifest.sampleSetSha256) {
+            throw new Error(`Existing batch ${entry.name} has inconsistent sample-set metadata.`);
+        }
         // Re-import is skipped only for the exact same importer/teacher/runtime configuration.
         if (manifest.configurationSha256 !== currentConfigurationSha256) continue;
         for (const archive of manifest.sourceArchives) {
@@ -670,6 +677,12 @@ async function main() {
 
     if (options.batchRoot) {
         const batchRoot = resolve(options.batchRoot);
+        if (options.inputDir) {
+            const inputDirectory = resolve(options.inputDir);
+            if (batchRoot === inputDirectory || batchRoot.startsWith(`${inputDirectory}${sep}`)) {
+                throw new Error('The batch root must be outside the input directory; keep inbox files separate from generated batch JSON.');
+            }
+        }
         const prepared = prepareBatchInputs(inputPaths, batchRoot, { difficulty: options.difficulty });
         if (!prepared.processPaths.length) {
             console.log(`[AI Save History] no new archives; alreadyImported=${prepared.preSkipped.length}`);
