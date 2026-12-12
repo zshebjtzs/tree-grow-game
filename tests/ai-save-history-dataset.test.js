@@ -521,3 +521,25 @@ test('batch registry rejects modified evidence instead of silently skipping sour
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+
+test('batch CLI rejects an output root nested inside the save inbox', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-inbox-output-overlap-'));
+    try {
+        const inbox = join(directory, 'inbox');
+        mkdirSyncForTest(inbox);
+        writeFileSync(join(inbox, 'save.json'), JSON.stringify(createFixture()), 'utf8');
+        const cli = fileURLToPath(new URL('../scripts/collect-ai-save-history.js', import.meta.url));
+        const result = spawnSync(process.execPath, [
+            cli,
+            '--input-dir', inbox,
+            '--batch-root', join(inbox, 'batches'),
+            '--difficulty', 'beginner'
+        ], { encoding: 'utf8' });
+
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /batch root must be outside the input directory/);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
