@@ -19,6 +19,7 @@ import { UndoManager } from './game/UndoManager.js';
 import { createRematchConfig } from './app/RematchConfig.js';
 import { normalizeMatchConfig, isAIControlled, getAIConfig, getAISides, getMatchMode } from './app/MatchSides.js';
 import { getDifficultyLabel, DIFFICULTY_LEVELS } from './ai/DifficultyProfiles.js';
+import { createAIRequestIdentity, matchesAIRequestIdentity } from './ai/AIRequestIdentity.js';
 import { TutorialController } from './tutorial/TutorialController.js';
 import { ReplaySession } from './replay/ReplaySession.js';
 import { ReplayController } from './replay/ReplayController.js';
@@ -134,6 +135,7 @@ let aiTargetAreaId = null;
 let aiWorker = null;
 let aiRequestId = 0;
 let aiRequestSessionId = null;
+let aiRequestIdentity = null;
 let loadRequestId = 0;         
 
 // 3. 获取 UI 控件
@@ -321,7 +323,8 @@ function startClassicMatchContext(config, mapConfig) {
                 seed: mapConfig.seed,
                 generatorVersion: MAP_GENERATOR_VERSION
             },
-            rulesVersion: mode.rulesVersion
+            rulesVersion: mode.rulesVersion,
+            aiProviderId: mode.aiProviderId
         }
     });
 }
@@ -524,9 +527,14 @@ if (aiWorker) {
     // 接收 AI 动作并复核后接入主战场逻辑
     aiWorker.onmessage = function(e) {
         const context = matchLifecycle.current;
-        if (!e.data || e.data.requestId !== aiRequestId ||
+        if (!e.data || !aiRequestIdentity ||
+            !matchesAIRequestIdentity(e.data, aiRequestIdentity) ||
+            e.data.requestId !== aiRequestId ||
             e.data.sessionId !== aiRequestSessionId ||
-            !context?.isActive || context.sessionId !== e.data.sessionId) {
+            !context?.isActive || context.sessionId !== e.data.sessionId ||
+            context.modeId !== e.data.modeId ||
+            context.rulesetId !== e.data.rulesetId ||
+            context.config.aiProviderId !== e.data.aiProviderId) {
             console.log('【AI 响应丢弃】请求已失效:', e.data?.requestId);
             return;
         }
@@ -544,6 +552,7 @@ if (aiWorker) {
         // A terminal response consumes this request. Duplicate decisions must
         // not be able to apply the same action twice within one match session.
         aiRequestSessionId = null;
+        aiRequestIdentity = null;
         // 1. 优先判断 AI 有没有抛出致命报错
         if (e.data.error) {
             console.error('❌ 收到 AI 内部报错:', e.data.error);
@@ -752,6 +761,7 @@ function performSkipTurn() {
 function invalidateAIRequest() {
     aiRequestId++;
     aiRequestSessionId = null;
+    aiRequestIdentity = null;
     isAIThinking = false;
     aiProgress = null;
 }
@@ -779,12 +789,21 @@ function triggerAITurn() {
     const adjacency = ruleset.adjacency;
     const areaCenters = mapAreas.map(area => area.center);
 
+    const aiProviderId = context.config.aiProviderId;
+    if (typeof aiProviderId !== 'string' || aiProviderId.length === 0) {
+        failAITurn('当前对局未配置有效的 AI Provider');
+        return;
+    }
     const requestId = ++aiRequestId;
+    const identity = createAIRequestIdentity({
+        requestId, sessionId, modeId: context.modeId,
+        rulesetId: context.rulesetId, aiProviderId
+    });
+    aiRequestIdentity = identity;
     aiRequestSessionId = sessionId;
     try {
         aiWorker.postMessage({
-            requestId,
-            sessionId,
+            ...identity,
             gameStateData: gameStateData,
             adjacency: adjacency,
             areaCenters: areaCenters,
