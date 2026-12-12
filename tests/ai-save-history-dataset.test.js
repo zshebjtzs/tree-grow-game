@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
 import { GameState } from '../js/game/GameState.js';
@@ -251,6 +253,80 @@ test('keeps the checked-in v1.7.0 snapshot example out of the training dataset',
         assert.equal(rejection.fileName, 'tree-grow-v1.7.0-save-example.json');
         assert.ok(rejection.reasons.some(reason => reason.code === 'history-incomplete'));
         assert.ok(rejection.reasons.some(reason => reason.code === 'ruleset-version-unknown'));
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('records byte-exact SHA-256 provenance for plain JSON and TGSV gzip saves', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-save-provenance-'));
+    try {
+        const data = createFixture();
+        const jsonBytes = Buffer.from(JSON.stringify(data), 'utf8');
+        const tgsvMagic = Buffer.from([0x54, 0x47, 0x53, 0x56, 0x01, 0x0a]);
+        const compressedBytes = Buffer.concat([tgsvMagic, gzipSync(jsonBytes)]);
+        const plainPath = join(directory, 'plain-save.json');
+        const compressedPath = join(directory, 'compressed-save.sav');
+        writeFileSync(plainPath, jsonBytes);
+        writeFileSync(compressedPath, compressedBytes);
+
+        const result = collectSaveHistoryFiles([plainPath, compressedPath], { difficulty: 'beginner' });
+        assert.equal(result.report.importedFileCount, 2);
+        assert.equal(result.report.failures.length, 0);
+        assert.equal(result.report.compatibilityRejectedFileCount, 0);
+        assert.equal(result.report.files[0].gameId, result.report.files[1].gameId);
+
+        const expected = [
+            {
+                fileName: 'plain-save.json',
+                rawSaveSha256: createHash('sha256').update(jsonBytes).digest('hex'),
+                rawSaveSizeBytes: jsonBytes.length,
+                rawSaveEncoding: 'plain-json-utf8'
+            },
+            {
+                fileName: 'compressed-save.sav',
+                rawSaveSha256: createHash('sha256').update(compressedBytes).digest('hex'),
+                rawSaveSizeBytes: compressedBytes.length,
+                rawSaveEncoding: 'tgsv-gzip-v1'
+            }
+        ];
+        assert.deepEqual(result.report.files.map(file => file.sourceArchive), expected);
+        // Dataset validation quarantines duplicate sample IDs, while the
+        // per-file report retains provenance for every source representation.
+        assert.equal(result.samples.length, 1);
+        assert.equal(result.samples[0].source.rawSaveSha256, expected[0].rawSaveSha256);
+        assert.ok(Number.isInteger(result.samples[0].source.rawSaveSizeBytes));
+        assert.equal(result.samples[0].source.rawSaveEncoding, 'plain-json-utf8');
+        assert.equal(result.report.quarantined.length, 1);
+        assert.ok(result.report.quarantined[0].errors.some(error => error.code === 'DUPLICATE_SAMPLE_ID'));
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('preserves raw file hash for compatibility-rejected and malformed archives', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'treegrow-save-provenance-rejected-'));
+    try {
+        const incomplete = createFixture({ includeHistory: false });
+        const rejectedBytes = Buffer.from(JSON.stringify(incomplete), 'utf8');
+        const rejectedPath = join(directory, 'snapshot-only.json');
+        writeFileSync(rejectedPath, rejectedBytes);
+
+        const malformedBytes = Buffer.from('{broken-json', 'utf8');
+        const malformedPath = join(directory, 'malformed.json');
+        writeFileSync(malformedPath, malformedBytes);
+
+        const result = collectSaveHistoryFiles([rejectedPath, malformedPath], { difficulty: 'beginner' });
+        assert.equal(result.report.compatibilityRejected.length, 1);
+        assert.equal(result.report.failures.length, 1);
+        assert.equal(
+            result.report.compatibilityRejected[0].sourceArchive.rawSaveSha256,
+            createHash('sha256').update(rejectedBytes).digest('hex')
+        );
+        assert.equal(
+            result.report.failures[0].sourceArchive.rawSaveSha256,
+            createHash('sha256').update(malformedBytes).digest('hex')
+        );
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }
