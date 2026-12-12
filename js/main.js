@@ -1,6 +1,9 @@
 // js/main.js
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
+import { MatchLifecycle } from './app/MatchLifecycle.js';
+import { ModeRegistry } from './modes/ModeRegistry.js';
+import { CLASSIC_MODE } from './modes/ClassicMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
@@ -30,6 +33,8 @@ import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 
 // 1. 初始化各模块
 const appState = new AppState();
+const modeRegistry = new ModeRegistry();
+modeRegistry.register(CLASSIC_MODE);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
 function applyTheme(theme, persist = true) {
@@ -122,7 +127,9 @@ let isAIThinking = false;
 let aiProgress = null;
 let aiTargetAreaId = null;
 let aiWorker = null;
-let aiRequestId = 0;         
+let aiRequestId = 0;
+let aiRequestSessionId = null;
+let loadRequestId = 0;         
 
 // 3. 获取 UI 控件
 const turnIndicator = document.getElementById('turnIndicator');
@@ -280,6 +287,39 @@ const aiExplanationStats = document.getElementById('ai-explanation-stats');
 
 presentation = new PresentationController({ render: () => renderGame() });
 const audio = new AudioController();
+const matchLifecycle = new MatchLifecycle({
+    onDispose: () => {
+        invalidateAIRequest();
+        try { presentation.cancel(); } catch (error) { console.error('清理对局动画失败：', error); }
+        if (combatTimeoutId !== null) { clearTimeout(combatTimeoutId); combatTimeoutId = null; }
+        if (feedbackTimeoutId !== null) { clearTimeout(feedbackTimeoutId); feedbackTimeoutId = null; }
+        if (actionFeedback) actionFeedback.hidden = true;
+        try { audio.stopAll(); } catch (error) { console.error('停止对局音效失败：', error); }
+        clearCombatExplanation();
+        clearAIExplanation();
+        aiTargetAreaId = null;
+        dyingNodes = [];
+        isAnimating = false;
+        isAIThinking = false;
+        isPaused = false;
+    }
+});
+function startClassicMatchContext(config, mapConfig) {
+    const mode = modeRegistry.get('classic');
+    return matchLifecycle.start({
+        modeId: mode.id,
+        rulesetId: mode.rulesetId,
+        config: {
+            players: config.players,
+            map: {
+                areaCount: mapConfig.areaCount,
+                seed: mapConfig.seed,
+                generatorVersion: MAP_GENERATOR_VERSION
+            },
+            rulesVersion: mode.rulesVersion
+        }
+    });
+}
 const audioMuteBtn = document.getElementById('audio-mute-btn');
 const audioVolume = document.getElementById('audio-volume');
 function syncAudioControls() {
@@ -303,7 +343,12 @@ function showFeedback(message, type = 'info', duration = 1900) {
     actionFeedback.dataset.type = type;
     actionFeedback.hidden = false;
     if (feedbackTimeoutId !== null) window.clearTimeout(feedbackTimeoutId);
-    feedbackTimeoutId = window.setTimeout(() => { actionFeedback.hidden = true; feedbackTimeoutId = null; }, duration);
+    const sessionId = matchLifecycle.current?.sessionId ?? null;
+    feedbackTimeoutId = window.setTimeout(() => {
+        if ((matchLifecycle.current?.sessionId ?? null) !== sessionId) return;
+        actionFeedback.hidden = true;
+        feedbackTimeoutId = null;
+    }, duration);
 }
 function showCombatExplanation(event) {
     if (!combatExplanation) return;
@@ -369,6 +414,14 @@ function undoMatchAction(side) {
     game = GameState.fromJSON(result.snapshot.gameState);
     matchTracker = result.snapshot.matchTracker ? MatchTracker.fromJSON(result.snapshot.matchTracker) : null;
     lastMatchResult = result.snapshot.lastMatchResult || null;
+    if (matchLifecycle.current?.isCompleted) {
+        const completedContext = matchLifecycle.current;
+        matchLifecycle.start({
+            modeId: completedContext.modeId,
+            rulesetId: completedContext.rulesetId,
+            config: completedContext.config
+        });
+    }
     if (game.isGameOver || appState.screen === 'result') showAppScreen('game');
     updateUI(); renderGame();
     if (isAIMode && gamePhase === 'playing' && !game.isGameOver &&
@@ -379,6 +432,8 @@ function undoMatchAction(side) {
 function finishMatch(winner, reason) {
     if (game.isGameOver) return;
     game.isGameOver = true;
+    const context = matchLifecycle.current;
+    if (context?.isActive) matchLifecycle.complete(context.sessionId);
     lastMatchResult = matchTracker?.finish(winner, reason, game) || null;
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
     if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); }
@@ -457,12 +512,17 @@ if (window.Worker) {
 if (aiWorker) {
     aiWorker.onerror = function(e) {
         e.preventDefault();
+        const context = matchLifecycle.current;
+        if (!aiRequestSessionId || !context?.isActive || context.sessionId !== aiRequestSessionId) return;
         failAITurn(e.message || 'Worker 加载或运行失败');
     };
 
     // 接收 AI 动作并复核后接入主战场逻辑
     aiWorker.onmessage = function(e) {
-        if (!e.data || e.data.requestId !== aiRequestId) {
+        const context = matchLifecycle.current;
+        if (!e.data || e.data.requestId !== aiRequestId ||
+            e.data.sessionId !== aiRequestSessionId ||
+            !context?.isActive || context.sessionId !== e.data.sessionId) {
             console.log('【AI 响应丢弃】请求已失效:', e.data?.requestId);
             return;
         }
@@ -477,6 +537,9 @@ if (aiWorker) {
             console.warn('忽略未知 AI Worker 消息类型:', e.data.type);
             return;
         }
+        // A terminal response consumes this request. Duplicate decisions must
+        // not be able to apply the same action twice within one match session.
+        aiRequestSessionId = null;
         // 1. 优先判断 AI 有没有抛出致命报错
         if (e.data.error) {
             console.error('❌ 收到 AI 内部报错:', e.data.error);
@@ -538,6 +601,11 @@ if (!aiWorker) {
 
 // --- 【核心提取】通用成长后处理函数（人类和 AI 共用） ---
 function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
+    const context = matchLifecycle.current;
+    if (!context?.isActive) return;
+    const sessionId = context.sessionId;
+    const isCurrentSession = () => matchLifecycle.isCurrent(sessionId) &&
+        matchLifecycle.current?.isActive === true;
     const enemyBaseId = owner === 'red' ? blueBaseId : redBaseId;
     const isAttack = newNode.areaId !== enemyBaseId && game.getAliveNodes().some(node => node.id !== newNode.id && node.owner !== owner && node.areaId === newNode.areaId);
     matchTracker?.recordGrowth(game, newNode, { isAttack });
@@ -548,6 +616,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
     updateUI();
 
     const finishGrowth = () => {
+        if (!isCurrentSession()) return;
         isAnimating = false;
         if (isAIPlayer(owner)) {
             aiTargetAreaId = null;
@@ -581,6 +650,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         audio.play('combat');
 
         const finishCombat = () => {
+            if (!isCurrentSession()) return;
             game.deleteNodes(nodesToDelete);
             matchTracker?.syncAfterMutation(game);
             dyingNodes = [];
@@ -692,6 +762,7 @@ function performSkipTurn() {
 
 function invalidateAIRequest() {
     aiRequestId++;
+    aiRequestSessionId = null;
     isAIThinking = false;
     aiProgress = null;
 }
@@ -699,6 +770,9 @@ function invalidateAIRequest() {
 // --- 触发 AI 运算 ---
 function triggerAITurn() {
     console.log('【AI 追踪 1】检测到 AI 回合，准备发送消息给 Worker');
+    const context = matchLifecycle.current;
+    if (!context?.isActive) return;
+    const sessionId = context.sessionId;
     const aiSide = game.currentTurn;
     if (isPaused || !isAIPlayer(aiSide) || isAIThinking || game.isGameOver) return;
     if (!aiWorker) {
@@ -717,9 +791,11 @@ function triggerAITurn() {
     const areaCenters = mapAreas.map(area => area.center);
 
     const requestId = ++aiRequestId;
+    aiRequestSessionId = sessionId;
     try {
         aiWorker.postMessage({
             requestId,
+            sessionId,
             gameStateData: gameStateData,
             adjacency: adjacency,
             areaCenters: areaCenters,
@@ -929,6 +1005,7 @@ function fallbackDownload(blob) {
 }
 
 async function loadGame() {
+    const requestId = ++loadRequestId;
     try {
         let file;
         if ('showOpenFilePicker' in window) {
@@ -949,7 +1026,9 @@ async function loadGame() {
             file = await filePromise;
             if (!file) return;
         }
-        applyLoadedGameData(await decodeSaveFile(file), file.name);
+        const decoded = await decodeSaveFile(file);
+        if (requestId !== loadRequestId) return;
+        applyLoadedGameData(decoded, file.name);
     } catch (err) {
         if (err.name !== 'AbortError') {
             console.error('读档出错：', err);
@@ -959,7 +1038,7 @@ async function loadGame() {
 }
 
 function applyLoadedGameData(data, sourceName = '存档') {
-        lastMatchResult = null;
+        loadRequestId++;
         // 先在临时对象中完整验证存档，失败时不触碰当前游戏。
         if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length < 20 || data.mapSeeds.length > 100 ||
             (data.areaCount != null && data.areaCount !== data.mapSeeds.length) ||
@@ -1017,8 +1096,10 @@ function applyLoadedGameData(data, sourceName = '存档') {
             throw new TypeError('存档悔棋配置与对局模式不一致');
         }
 
-        invalidateAIRequest();
-        presentation.cancel();
+        startClassicMatchContext(restoredConfig, {
+            areaCount: restoredMapAreas.length,
+            seed: data.generationSeed ?? null
+        });
         if (combatTimeoutId !== null) {
             clearTimeout(combatTimeoutId);
             combatTimeoutId = null;
@@ -1063,6 +1144,9 @@ function applyLoadedGameData(data, sourceName = '存档') {
         matchHistory = restoredHistory;
         undoManager = restoredUndo;
         appState.startMatch(activeMatchConfig);
+        if (restoredGame.isGameOver && matchLifecycle.current?.isActive) {
+            matchLifecycle.complete(matchLifecycle.current.sessionId);
+        }
         renderGame();
         updateUI();
         if (game.isGameOver && lastMatchResult) {
@@ -1623,10 +1707,14 @@ function persistLastMatch() {
 
 function beginNewMatch(configOverride = null, mapConfigOverride = null) {
     lastMatchResult = null;
+    loadRequestId++;
     const config = createRematchConfig(configOverride || readSetupConfig());
     const selectedMapConfig = mapConfigOverride || readMapSetupConfig();
-    mapAreaCount = selectedMapConfig.areaCount;
-    generationSeed = selectedMapConfig.seed == null ? createRandomSeed() : normalizeSeed(selectedMapConfig.seed);
+    const nextAreaCount = selectedMapConfig.areaCount;
+    const nextGenerationSeed = selectedMapConfig.seed == null ? createRandomSeed() : normalizeSeed(selectedMapConfig.seed);
+    startClassicMatchContext(config, { areaCount: nextAreaCount, seed: nextGenerationSeed });
+    mapAreaCount = nextAreaCount;
+    generationSeed = nextGenerationSeed;
     applyMapSetupConfig({ areaCount: mapAreaCount, seed: selectedMapConfig.seed });
     openingRandom = createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
     updateMapSeedIndicator();
@@ -1634,17 +1722,10 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null) {
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理上一局自动恢复记录失败：', error); }
     if (feedbackTimeoutId !== null) { clearTimeout(feedbackTimeoutId); feedbackTimeoutId = null; }
     if (actionFeedback) actionFeedback.hidden = true;
-    audio.stopAll();
     activeMatchConfig = config;
     appState.startMatch(config);
     isAIMode = getAISides(config).length > 0;
-    invalidateAIRequest();
-    presentation.cancel();
     clearCombatExplanation();
-    if (combatTimeoutId !== null) {
-        clearTimeout(combatTimeoutId);
-        combatTimeoutId = null;
-    }
 
     // 重置整个游戏到开局状态
     game = new GameState();

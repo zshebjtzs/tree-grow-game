@@ -6,6 +6,7 @@ import { AI_MODES, createAIAdapter } from './AIAdapterRegistry.js';
 console.log('【AI 追踪 0】AIWorker 脚本已被浏览器成功加载！');
 
 let activeRequestId = null;
+let activeSessionId = null;
 
 function postWorkerMessage(payload) {
     try {
@@ -19,6 +20,7 @@ self.onerror = function(message, source, lineno) {
     console.error('❌【AI Worker 致命报错】:', message, '行号:', lineno);
     postWorkerMessage({
         requestId: activeRequestId,
+        sessionId: activeSessionId,
         error: String(message || 'AI Worker 发生未捕获错误')
     });
 };
@@ -26,10 +28,13 @@ self.onerror = function(message, source, lineno) {
 self.onmessage = function(event) {
     const request = event.data;
     const requestId = request?.requestId ?? null;
+    const sessionId = request?.sessionId ?? null;
     activeRequestId = requestId;
+    activeSessionId = sessionId;
 
     try {
-        if (!request || !Number.isSafeInteger(requestId) || requestId < 1) {
+        if (!request || !Number.isSafeInteger(requestId) || requestId < 1 ||
+            typeof sessionId !== 'string' || sessionId.length === 0) {
             throw new TypeError('AI 请求编号无效');
         }
         const {
@@ -58,11 +63,13 @@ self.onmessage = function(event) {
         const ai = new AIController(difficulty, adjacency, areaCenters, adapter);
         ai.onProgress = progress => postWorkerMessage({
             requestId,
+            sessionId,
             type: 'progress',
             progress
         });
         postWorkerMessage({
             requestId,
+            sessionId,
             type: 'progress',
             progress: { phase: 'starting' }
         });
@@ -70,6 +77,7 @@ self.onmessage = function(event) {
 
         postWorkerMessage({
             requestId,
+            sessionId,
             type: 'decision',
             parentNodeId: decision?.parentNodeId ?? null,
             targetAreaId: decision?.targetAreaId ?? null,
@@ -80,6 +88,7 @@ self.onmessage = function(event) {
         console.error('❌【AI 计算过程报错】:', error);
         postWorkerMessage({
             requestId,
+            sessionId,
             error: error?.message || String(error)
         });
     }
