@@ -16,10 +16,10 @@ test('status HUD has a persisted manual height and accessible resize control', a
     assert.match(main, /ArrowUp', 'ArrowDown/);
     assert.match(layout, /statusbarHeight: 76/);
 });
-test('compact layouts use overlay drawers and actual workspace dimensions', async () => {
+test('compact layouts keep sidebars in the same in-flow side columns', async () => {
     const css = await read('../css/style.css'), main = await read('../js/main.js');
-    assert.match(css, /\.game-workspace\[data-layout-mode="compact"\]>.match-sidebar\{[\s\S]*?position:absolute/);
-    assert.match(css, /\.replay-content\[data-layout-mode="compact"\]>.replay-sidebar\{[\s\S]*?position:absolute/);
+    assert.match(css, /\.game-workspace\[data-layout-mode="compact"\]\{[\s\S]*?grid-template-columns:auto 8px minmax\(0,1fr\) 8px auto/);
+    assert.match(css, /\.replay-content\[data-layout-mode="compact"\]\{[\s\S]*?grid-template-columns:auto 8px minmax\(0,1fr\) 8px auto/);
     assert.match(main, /rect\.width < 1040 \|\| rect\.height < 620/);
     assert.match(main, /workspace\.dataset\.layoutMode = nextMode/);
 });
@@ -31,19 +31,19 @@ test('game and replay canvases support two-pointer pan and pinch zoom', async ()
     assert.match(main, /pointerType !== 'touch'/);
 });
 
-test('compact sidebars remain full-height edge rails and expand as side drawers', async () => {
+test('compact sidebars remain in-flow edge rails and never float over map controls', async () => {
     const css = await read('../css/style.css');
     assert.ok(css.includes('.game-workspace[data-layout-mode="compact"]>.match-sidebar:not([open]){'));
     assert.ok(css.includes('width:44px;height:auto;min-height:0;max-height:none;flex:0 0 44px'));
-    assert.ok(css.includes('.game-workspace[data-layout-mode="compact"]>.match-sidebar-left{left:8px;right:auto}'));
-    assert.ok(css.includes('.game-workspace[data-layout-mode="compact"]>.match-sidebar-right{right:8px;left:auto}'));
-    assert.ok(css.includes('.replay-content[data-layout-mode="compact"]>.replay-sidebar:not([open]){'));
-    assert.ok(!css.includes('Use a bottom sheet for the live status panel'));
+    assert.ok(css.includes('.game-workspace[data-layout-mode="compact"]>.match-sidebar{\n    position:relative;z-index:auto;top:auto;right:auto;bottom:auto;left:auto;'));
+    assert.ok(css.includes('.game-workspace[data-layout-mode="compact"]>.sidebar-resize-handle{display:block!important}'));
+    assert.ok(css.includes('.replay-content[data-layout-mode="compact"]>.replay-sidebar{\n    position:relative;z-index:auto;top:auto;right:auto;bottom:auto;left:auto;'));
+    assert.ok(!css.includes('position:absolute;z-index:10;top:8px;bottom:8px;width:min(360px'));
 });
 test('match HUD height is fixed to its manual preference and cannot flex with map zoom', async () => {
     const css = await read('../css/style.css');
     assert.ok(css.includes('flex:0 0 var(--statusbar-height,76px);flex-shrink:0'));
-    assert.ok(css.includes('max-height:var(--statusbar-height,76px)'));
+    assert.ok(css.includes('max-height:var(--statusbar-height,76px)'));\n    assert.ok(css.includes('max-height:160px'));\n    assert.match(main, /Math\.min\(160, Math\.round\(value\)\)/);
     assert.ok(css.includes('.game-screen{height:100vh;height:100dvh;min-height:0;overflow:hidden}'));
 });
 
