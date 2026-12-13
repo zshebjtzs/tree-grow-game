@@ -768,10 +768,10 @@ html[data-theme="light"] .replay-playback-status{color:#397e68!important;backgro
 .settings-select-row select{min-width:min(220px,48%);max-width:52%;padding:9px 10px;border:1px solid var(--border-color);border-radius:9px;background:var(--panel-bg);color:var(--text-color);font:inherit}
 .settings-description{margin:0 0 4px;color:var(--muted-text);font-size:11px;line-height:1.65}
 #result-screen:not([hidden]) .result-shell{transform-origin:50% 35%;animation:treegrow-result-enter var(--result-enter-duration,340ms) cubic-bezier(.2,.75,.25,1) both}
-html[data-animation-style="A"] #result-screen:not([hidden]){--result-enter-duration:160ms}
+html[data-animation-style="A"] #result-screen:not([hidden]){--result-enter-duration:340ms}
 html[data-animation-style="B"] #result-screen:not([hidden]){--result-enter-duration:340ms}
-html[data-animation-style="C"] #result-screen:not([hidden]){--result-enter-duration:680ms}
+html[data-animation-style="C"] #result-screen:not([hidden]){--result-enter-duration:340ms}
 @keyframes treegrow-result-enter{from{opacity:0;transform:translateY(12px) scale(.985);filter:blur(2px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
-html[data-animation-style="C"] #result-screen:not([hidden]) .result-hero h1{animation:treegrow-victory-title 680ms cubic-bezier(.16,1,.3,1) both}
+html[data-animation-style="C"] #result-screen:not([hidden]) .result-hero h1{animation:treegrow-victory-title 340ms cubic-bezier(.16,1,.3,1) both}
 @keyframes treegrow-victory-title{0%{opacity:0;transform:translateY(12px) scale(.94);text-shadow:0 0 0 transparent}55%{opacity:1;transform:translateY(-2px) scale(1.025);text-shadow:0 0 28px rgba(139,211,183,.38)}100%{opacity:1;transform:translateY(0) scale(1);text-shadow:0 0 12px rgba(139,211,183,.16)}}
 @media(prefers-reduced-motion:reduce){#result-screen:not([hidden]) .result-shell,html[data-animation-style="C"] #result-screen:not([hidden]) .result-hero h1{animation:none!important}}
