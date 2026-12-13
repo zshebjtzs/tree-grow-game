@@ -5,7 +5,13 @@ export class PresentationController {
     constructor({render=()=>{},animationController=new AnimationController()}={}) {
         this.render=render;this.animations=animationController;this.animationState=null;this.combatState=null;this.style='B';
     }
-    setStyle(style) { this.style = normalizeAnimationStyle(style); return this.style; }
+    setStyle(style) {
+        this.style = normalizeAnimationStyle(style);
+        if (this.animationState) this.animationState.style = this.style;
+        if (this.combatState) this.combatState.style = this.style;
+        if (this.animationState || this.combatState) this.render();
+        return this.style;
+    }
     playCombat({ event, duration = getCombatAnimationDurationMs(event?.affectedNodes?.length ?? 0), onComplete = () => {} }) {
         if (!event || !Array.isArray(event.affectedNodes)) throw new TypeError('Combat presentation requires a complete combat event');
         this.cancel();
