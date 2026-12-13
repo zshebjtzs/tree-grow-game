@@ -56,3 +56,9 @@ test('unknown persisted undo policies are rejected instead of defaulting to Clas
     data.policyId = 'unknown-policy';
     assert.throws(() => UndoManager.fromJSON(data), /Unknown undo policy/);
 });
+
+test('schema v3 undo saves require an explicit policy identity', () => {
+    const data = new UndoManager().toJSON();
+    delete data.policyId;
+    assert.throws(() => UndoManager.fromJSON(data), /缺少 policyId/);
+});
