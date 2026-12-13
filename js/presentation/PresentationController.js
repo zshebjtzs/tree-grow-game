@@ -1,5 +1,5 @@
 import { AnimationController } from './AnimationController.js';
-import { GROWTH_ANIMATION_DURATION_MS, getCombatAnimationDurationMs } from './AnimationDurations.js';
+import { FREEZE_ANIMATION_DURATION_MS, GROWTH_ANIMATION_DURATION_MS, getCombatAnimationDurationMs } from './AnimationDurations.js';
 import { getStyledAnimationDurationMs, normalizeAnimationStyle } from './AnimationStyle.js';
 export class PresentationController {
     constructor({render=()=>{},animationController=new AnimationController()}={}) {
@@ -14,6 +14,16 @@ export class PresentationController {
             duration: getStyledAnimationDurationMs(duration, this.style),
             onUpdate: progress => { if (this.combatState) { this.combatState.progress = progress; this.render(); } },
             onComplete: () => { this.combatState = null; this.render(); onComplete(); }
+        });
+    }
+    playFreeze({node,duration=FREEZE_ANIMATION_DURATION_MS,onComplete=()=>{}}) {
+        if(!node||![node.x,node.y].every(Number.isFinite))throw new TypeError('Freeze presentation requires a valid node snapshot');
+        this.cancel();
+        this.animationState={type:'freeze',nodeId:node.id,node:{...node},progress:0,style:this.style};
+        this.animations.play({
+            duration:getStyledAnimationDurationMs(duration,this.style),
+            onUpdate:progress=>{if(this.animationState){this.animationState.progress=progress;this.render();}},
+            onComplete:()=>{this.animationState=null;this.render();onComplete();}
         });
     }
     playGrowth({node,parent,duration=GROWTH_ANIMATION_DURATION_MS,onComplete=()=>{}}) {
