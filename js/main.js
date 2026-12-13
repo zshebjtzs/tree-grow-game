@@ -2716,6 +2716,7 @@ gameCanvas.addEventListener('pointermove', event => {
     if (points.some(point => !point)) return;
     const [a, b] = points, center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    drawer.setPan(gamePinchGesture.startOffsetX, gamePinchGesture.startOffsetY);
     drawer.setZoom(gamePinchGesture.startZoom * distance / gamePinchGesture.startDistance,
         gamePinchGesture.anchorX, gamePinchGesture.anchorY);
     drawer.setPan(drawer.offsetX + center.x - gamePinchGesture.startCenter.x,
@@ -2768,6 +2769,7 @@ replayCanvas?.addEventListener('pointermove', event => {
     if (points.some(point => !point)) return;
     const [a, b] = points, center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    replayDrawer.setPan(replayPinchGesture.startOffsetX, replayPinchGesture.startOffsetY);
     replayDrawer.setZoom(replayPinchGesture.startZoom * distance / replayPinchGesture.startDistance,
         replayPinchGesture.anchorX, replayPinchGesture.anchorY);
     replayDrawer.setPan(replayDrawer.offsetX + center.x - replayPinchGesture.startCenter.x,
