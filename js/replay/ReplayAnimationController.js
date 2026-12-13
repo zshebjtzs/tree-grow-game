@@ -89,7 +89,7 @@ export class ReplayAnimationController {
                 this.renderFrame({
                     step,
                     nodes: segment.nodes,
-                    animationState: segment.type === 'growth'
+                    animationState: segment.animationState
                         ? { ...segment.animationState, progress }
                         : null,
                     combatState: segment.type === 'combat'
