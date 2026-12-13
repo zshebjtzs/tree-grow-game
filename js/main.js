@@ -993,7 +993,11 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
 
         if (nodesToDelete.length === 0) {
             const combatMutation = ruleset.applyCombatResult(game, combat);
-            if (combatMutation.frozenNodeId !== null) audio.play('freeze');
+            if (combatMutation.frozenNodeId !== null) {
+                audio.play('freeze');
+                const frozenNode = game.getAliveNodes().find(node => node.id === combatMutation.frozenNodeId);
+                if (frozenNode) presentation.playFreeze({ node: { id: frozenNode.id, x: frozenNode.x, y: frozenNode.y } });
+            }
             matchTracker?.syncAfterMutation(game);
             isAnimating = false;
             performTurnSwitch();
