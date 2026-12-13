@@ -1,7 +1,7 @@
 export const ANIMATION_STYLES = Object.freeze({
-    A: Object.freeze({ label: '极简即时型', durationScale: 0.45, growthGlow: 0.25, combatGlow: 0.3, terminalDurationMs: 160 }),
+    A: Object.freeze({ label: '极简即时型', durationScale: 1, growthGlow: 0.25, combatGlow: 0.3, terminalDurationMs: 340 }),
     B: Object.freeze({ label: '策略表现型', durationScale: 1, growthGlow: 1, combatGlow: 1, terminalDurationMs: 340 }),
-    C: Object.freeze({ label: '沉浸表现型', durationScale: 1.35, growthGlow: 1.55, combatGlow: 1.65, terminalDurationMs: 680 })
+    C: Object.freeze({ label: '沉浸表现型', durationScale: 1, growthGlow: 1.55, combatGlow: 1.65, terminalDurationMs: 340 })
 });
 export function normalizeAnimationStyle(style) {
     if (!Object.hasOwn(ANIMATION_STYLES, style)) throw new TypeError('动效风格必须是 A、B 或 C');
