@@ -25,6 +25,21 @@ function normalizeModeDefinition(definition) {
         normalized.aiProviderId = requireNonEmptyString(definition.aiProviderId, 'aiProviderId');
     }
 
+    const capabilities = definition.capabilities === undefined ? {} : definition.capabilities;
+    if (!capabilities || typeof capabilities !== 'object' || Array.isArray(capabilities)) {
+        throw new TypeError('Invalid mode definition: capabilities must be an object');
+    }
+    const capabilitiesPrototype = Object.getPrototypeOf(capabilities);
+    if (capabilitiesPrototype !== Object.prototype && capabilitiesPrototype !== null) {
+        throw new TypeError('Invalid mode definition: capabilities must be a plain object');
+    }
+    if (capabilities.clock !== undefined && typeof capabilities.clock !== 'boolean') {
+        throw new TypeError('Invalid mode definition: capabilities.clock must be a boolean');
+    }
+    normalized.capabilities = Object.freeze({
+        clock: capabilities.clock === true
+    });
+
     return Object.freeze(normalized);
 }
 

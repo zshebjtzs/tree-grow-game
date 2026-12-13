@@ -33,6 +33,8 @@ import { migrateSaveData } from './storage/SaveMigration.js';
 import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.js';
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 import { SettingsManager } from './settings/SettingsManager.js';
+import { MatchClock } from './clock/MatchClock.js';
+import { normalizeClockConfig } from './clock/ClockConfig.js';
 
 // 1. 初始化各模块
 const appState = new AppState();
@@ -86,6 +88,7 @@ mountThemeToggle();
 let activeMatchConfig = null;
 let matchTracker = null;
 let matchHistory = null;
+let matchClock = null;
 let undoManager = null;
 let lastMatchResult = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
@@ -323,9 +326,12 @@ const matchLifecycle = new MatchLifecycle({
         isPaused = false;
     }
 });
-function startClassicMatchContext(config, mapConfig) {
+function startClassicMatchContext(config, mapConfig, clockConfig = null) {
     const mode = modeRegistry.get('classic');
-    return matchLifecycle.start({
+    const normalizedClockConfig = clockConfig == null
+        ? null
+        : normalizeClockConfig(clockConfig);
+    const context = matchLifecycle.start({
         modeId: mode.id,
         rulesetId: mode.rulesetId,
         config: {
@@ -336,9 +342,24 @@ function startClassicMatchContext(config, mapConfig) {
                 generatorVersion: MAP_GENERATOR_VERSION
             },
             rulesVersion: mode.rulesVersion,
-            aiProviderId: mode.aiProviderId
+            aiProviderId: mode.aiProviderId,
+            clock: mode.capabilities.clock ? normalizedClockConfig : null
         }
     });
+
+    matchClock = null;
+    if (normalizedClockConfig && mode.capabilities.clock) {
+        const clock = new MatchClock(normalizedClockConfig, {
+            onTimeout: loser => finishMatch(loser === 'red' ? 'blue' : 'red', 'timeout'),
+            onChange: () => {}
+        });
+        matchClock = clock;
+        context.registerCleanup(() => {
+            clock.dispose();
+            if (matchClock === clock) matchClock = null;
+        });
+    }
+    return context;
 }
 const audioMuteBtn = document.getElementById('audio-mute-btn');
 const audioVolume = document.getElementById('audio-volume');
@@ -441,6 +462,10 @@ function recordCompletedGrowth(owner, action, beforeSnapshot) {
 }
 
 function undoMatchAction(side) {
+    // Timed undo would require restoring both clocks from the same action
+    // snapshot; until clock history is part of the save/history contract,
+    // disallow it rather than allowing free time or turn desynchronization.
+    if (matchClock) return false;
     if (!undoManager?.canUndo(side, { history: matchHistory, gamePhase, isAnimating, isAIThinking, isPaused })) return false;
     const result = matchHistory.undoLatestAction(side);
     if (!result) return false;
@@ -471,6 +496,7 @@ function undoMatchAction(side) {
 
 function finishMatch(winner, reason) {
     if (!ruleset.markGameOver(game)) return;
+    matchClock?.finish();
     const context = matchLifecycle.current;
     if (context?.isActive) matchLifecycle.complete(context.sessionId);
     lastMatchResult = matchTracker?.finish(winner, reason, game) || null;
@@ -641,6 +667,7 @@ if (!aiWorkerClient.available) {
 
 // --- 【核心提取】通用成长后处理函数（人类和 AI 共用） ---
 function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
+    if (matchClock && !matchClock.completeAction(owner)) return;
     const context = matchLifecycle.current;
     if (!context?.isActive) return;
     const sessionId = context.sessionId;
@@ -752,6 +779,7 @@ function performTurnSwitch() {
     // 以 GameState.currentTurn 为唯一权威来源，避免调用方传错属主。
     // 这里清理的是刚结束行动的玩家；防守方被冻结节点仍保留到其行动结束。
     const turnResult = ruleset.advanceTurn(game);
+    matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
     if (turnResult.unfrozenNodeIds.length > 0) {
         console.log(`【解冻】${turnResult.endingOwner} 完成行动，解除 ${turnResult.unfrozenNodeIds.length} 个冻结节点。`);
     }
@@ -769,6 +797,7 @@ function performTurnSwitch() {
 // --- 主动跳过回合（针对玩家或 AI 无棋可走） ---
 function performSkipTurn() {
     const skippingSide = game.currentTurn;
+    if (matchClock && !matchClock.completeAction(skippingSide)) return;
     const beforeSkipSnapshot = matchHistory ? captureHistorySnapshot() : null;
     matchTracker?.recordSkip(skippingSide);
     // Skipping is a turn completion, not a separate state transition.
@@ -1741,14 +1770,14 @@ function persistLastMatch() {
     } catch (error) { console.warn('最近对局自动保存失败：', error); }
 }
 
-function beginNewMatch(configOverride = null, mapConfigOverride = null) {
+function beginNewMatch(configOverride = null, mapConfigOverride = null, clockConfigOverride = null) {
     lastMatchResult = null;
     loadRequestId++;
     const config = createRematchConfig(configOverride || readSetupConfig());
     const selectedMapConfig = mapConfigOverride || readMapSetupConfig();
     const nextAreaCount = selectedMapConfig.areaCount;
     const nextGenerationSeed = selectedMapConfig.seed == null ? createRandomSeed() : normalizeSeed(selectedMapConfig.seed);
-    startClassicMatchContext(config, { areaCount: nextAreaCount, seed: nextGenerationSeed });
+    startClassicMatchContext(config, { areaCount: nextAreaCount, seed: nextGenerationSeed }, clockConfigOverride);
     mapAreaCount = nextAreaCount;
     generationSeed = nextGenerationSeed;
     applyMapSetupConfig({ areaCount: mapAreaCount, seed: selectedMapConfig.seed });
@@ -1875,6 +1904,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         gamePhase = 'playing';
         generateRootNodesInArea(redBaseId, 'red', 3);
         generateRootNodesInArea(blueBaseId, 'blue', 3);
+        matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
         matchTracker = MatchTracker.start(game, activeMatchConfig || readSetupConfig());
         matchHistory = MatchHistory.start(captureHistorySnapshot());
         undoManager = new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
@@ -1946,6 +1976,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         return;
     }
 
+    if (matchClock && !matchClock.refresh()) return;
     const owner = game.currentTurn;
     const ownBaseId = owner === 'red' ? redBaseId : blueBaseId;
     const enemyBaseId = owner === 'red' ? blueBaseId : redBaseId;
@@ -1972,6 +2003,8 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
 pauseBtn.addEventListener('click', () => {
     if (gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking) return;
     isPaused = !isPaused;
+    if (isPaused) matchClock?.pause();
+    else matchClock?.resume();
     audio.play(isPaused ? 'pause' : 'resume');
     selectedNodeId = null; updateUI(); renderGame();
 });
