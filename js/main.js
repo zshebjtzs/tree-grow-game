@@ -2327,7 +2327,7 @@ function updateViewportModeUI() {
     if (gameScreen) gameScreen.dataset.viewportMode = drawer.mode;
     if (viewportModeHint) viewportModeHint.textContent = drawer.isLocked
         ? '锁定状态：点击地图进行游戏操作'
-        : '解锁状态：按住鼠标左键拖动地图；游戏操作暂时禁用';
+        : '解锁状态：按住鼠标左键拖动地图；也可使用中键或空格 + 左键平移';
 }
 function fitGameCanvas() {
     if (!canvasContainer || gameScreen.hidden) return;
@@ -2374,8 +2374,48 @@ gameCanvas.addEventListener('mouseleave', () => {
     if (hoverAreaId !== null) { hoverAreaId = null; renderGame(); }
 });
 
+function updateZoomAnchor(clientX, clientY) {
+    if (!canvasContainer) return;
+    const rect = canvasContainer.getBoundingClientRect();
+    zoomAnchorX = clientX - (rect.left + rect.width / 2);
+    zoomAnchorY = clientY - (rect.top + rect.height / 2);
+}
+function isKeyboardTextTarget(target) {
+    return Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]'));
+}
+let spacePanActive = false;
+document.addEventListener('keydown', event => {
+    if (event.code !== 'Space' || event.repeat || isKeyboardTextTarget(event.target) || gameScreen.hidden) return;
+    spacePanActive = true;
+    gameCanvas.classList.add('is-pan-mode');
+    if (!isKeyboardTextTarget(event.target)) event.preventDefault();
+});
+document.addEventListener('keyup', event => {
+    if (event.code !== 'Space') return;
+    spacePanActive = false;
+    gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked);
+});
+window.addEventListener('blur', () => {
+    spacePanActive = false;
+    if (gameCanvas) gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked);
+    finishPanGesture();
+});
+gameCanvas.addEventListener('contextmenu', event => {
+    if (event.button === 1 || !drawer.isLocked || spacePanActive) event.preventDefault();
+});
+gameCanvas.addEventListener('wheel', event => {
+    if (!canvasContainer || gameScreen.hidden) return;
+    event.preventDefault();
+    updateZoomAnchor(event.clientX, event.clientY);
+    const factor = Math.exp(-event.deltaY * 0.0015);
+    drawer.setZoom(drawer.zoom * factor, zoomAnchorX, zoomAnchorY);
+    updateZoomUI();
+}, { passive: false });
 gameCanvas.addEventListener('pointerdown', event => {
-    if (drawer.isLocked || event.button !== 0 || !canvasContainer) return;
+    const isMiddlePan = event.button === 1;
+    const isSpacePan = event.button === 0 && spacePanActive;
+    const isUnlockedPan = event.button === 0 && !drawer.isLocked;
+    if ((!isMiddlePan && !isSpacePan && !isUnlockedPan) || !canvasContainer) return;
     event.preventDefault();
     panGesture = {
         pointerId: event.pointerId,
@@ -2383,17 +2423,14 @@ gameCanvas.addEventListener('pointerdown', event => {
         startY: event.clientY,
         originX: drawer.offsetX,
         originY: drawer.offsetY,
-        moved: false
+        moved: false,
+        suppressClick: true
     };
     gameCanvas.setPointerCapture?.(event.pointerId);
     gameCanvas.classList.add('is-panning');
 });
 gameCanvas.addEventListener('pointermove', event => {
-    if (canvasContainer) {
-        const rect = canvasContainer.getBoundingClientRect();
-        zoomAnchorX = event.clientX - (rect.left + rect.width / 2);
-        zoomAnchorY = event.clientY - (rect.top + rect.height / 2);
-    }
+    updateZoomAnchor(event.clientX, event.clientY);
     if (!panGesture || panGesture.pointerId !== event.pointerId) return;
     const dx = event.clientX - panGesture.startX;
     const dy = event.clientY - panGesture.startY;
@@ -2406,9 +2443,11 @@ gameCanvas.addEventListener('pointermove', event => {
 function finishPanGesture(event) {
     if (!panGesture || (event && panGesture.pointerId !== event.pointerId)) return;
     const moved = panGesture.moved;
+    const suppressClick = panGesture.suppressClick;
     panGesture = null;
+    gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked || spacePanActive);
     gameCanvas.classList.remove('is-panning');
-    if (moved) {
+    if (moved || suppressClick) {
         suppressNextCanvasClick = true;
         window.setTimeout(() => { suppressNextCanvasClick = false; }, 0);
     }
