@@ -1,33 +1,49 @@
 import { normalizeMatchConfig } from '../app/MatchSides.js';
 import { DIFFICULTY_LEVELS } from '../ai/DifficultyProfiles.js';
 
-export const CURRENT_SAVE_SCHEMA_VERSION = 2;
-const SUPPORTED_SAVE_SCHEMA_VERSIONS = new Set([1, 2]);
+export const CURRENT_SAVE_SCHEMA_VERSION = 3;
+export const CURRENT_ENGINE_VERSION = '1.7.0';
+const SUPPORTED_SAVE_SCHEMA_VERSIONS = new Set([1, 2, 3]);
+const LEGACY_SAVE_SCHEMA_VERSIONS = new Set([null, 1, 2]);
 const SIDES = ['red', 'blue'];
 
 function isRecord(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function requireIdentifier(value, field) {
+    if (typeof value !== 'string' || value.trim().length === 0) {
+        throw new TypeError(`存档身份字段 ${field} 无效`);
+    }
+    return value;
+}
+
 function readSourceVersion(data) {
-    return Object.freeze({
-        schemaVersion: data.schemaVersion ?? null,
-        gameVersion: typeof data.gameVersion === 'string' ? data.gameVersion : null,
-        mapGeneratorVersion: Number.isInteger(data.mapGeneratorVersion) ? data.mapGeneratorVersion : null,
-        rulesetVersion: Number.isInteger(data.rulesetVersion)
+    const rulesVersion = Number.isInteger(data.rulesVersion)
+        ? data.rulesVersion
+        : Number.isInteger(data.rulesetVersion)
             ? data.rulesetVersion
             : Number.isInteger(data.matchHistory?.rulesetVersion)
                 ? data.matchHistory.rulesetVersion
-                : null
+                : null;
+    return Object.freeze({
+        schemaVersion: data.schemaVersion ?? null,
+        gameVersion: typeof data.gameVersion === 'string' ? data.gameVersion : null,
+        engineVersion: typeof data.engineVersion === 'string' ? data.engineVersion : null,
+        modeId: typeof data.modeId === 'string' ? data.modeId : null,
+        rulesetId: typeof data.rulesetId === 'string' ? data.rulesetId : null,
+        mapGeneratorVersion: Number.isInteger(data.mapGeneratorVersion) ? data.mapGeneratorVersion : null,
+        rulesVersion,
+        rulesetVersion: rulesVersion
     });
 }
 
 /**
  * Convert historical save metadata into the canonical in-memory shape.
- *
- * Raw input is never mutated or rewritten. The report keeps source versions
- * separate because payload schema, game release, map generator and ruleset
- * versions describe different compatibility dimensions.
+ * Schema migrations and ruleset identity are separate compatibility axes.
+ * Only known pre-v3 payloads may receive the documented legacy Classic
+ * identity. A v3 payload must carry an explicit complete identity tuple.
+ * Raw input is never mutated.
  */
 export function migrateSaveData(rawData) {
     if (!isRecord(rawData)) throw new TypeError('存档必须是 JSON 对象');
@@ -46,6 +62,34 @@ export function migrateSaveData(rawData) {
     }
     if (rawData.difficulty != null && !DIFFICULTY_LEVELS.includes(rawData.difficulty)) {
         throw new TypeError('存档 AI 难度字段无效');
+    }
+
+    const hasIdentityFields = ['modeId', 'rulesetId', 'rulesVersion'].some(key =>
+        Object.hasOwn(rawData, key)
+    );
+    let identity;
+    if (hasIdentityFields) {
+        identity = {
+            modeId: requireIdentifier(rawData.modeId, 'modeId'),
+            rulesetId: requireIdentifier(rawData.rulesetId, 'rulesetId'),
+            rulesVersion: rawData.rulesVersion
+        };
+        if (!Number.isSafeInteger(identity.rulesVersion) || identity.rulesVersion < 1) {
+            throw new TypeError('存档规则版本无效');
+        }
+        if (rawData.schemaVersion === 3 &&
+            (typeof rawData.engineVersion !== 'string' || rawData.engineVersion.trim().length === 0)) {
+            throw new TypeError('新格式存档缺少有效的 engineVersion');
+        }
+    } else {
+        if (!LEGACY_SAVE_SCHEMA_VERSIONS.has(source.schemaVersion)) {
+            throw new TypeError('新格式存档缺少明确的模式与规则身份');
+        }
+        identity = {
+            modeId: 'classic',
+            rulesetId: 'classic',
+            rulesVersion: source.rulesVersion ?? 1
+        };
     }
 
     const migrations = [];
@@ -76,26 +120,33 @@ export function migrateSaveData(rawData) {
             id: 'derive-player-configuration-from-legacy-fields',
             fromSchemaVersion: source.schemaVersion,
             toSchemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
-            sourceFields: {
-                isAIModeKnown: modeKnown,
-                playerSideKnown,
-                difficultyKnown
-            }
+            sourceFields: { isAIModeKnown: modeKnown, playerSideKnown, difficultyKnown }
+        });
+    }
+
+    const legacyMetadata = !hasIdentityFields;
+    if (legacyMetadata) {
+        migrations.push({
+            id: 'assign-legacy-classic-identity',
+            fromSchemaVersion: source.schemaVersion,
+            toSchemaVersion: CURRENT_SAVE_SCHEMA_VERSION
         });
     }
 
     const unknownSourceFields = [];
-    if (source.gameVersion === null) unknownSourceFields.push('gameVersion');
+    if (source.gameVersion === null && source.engineVersion === null) unknownSourceFields.push('engineVersion');
     if (source.mapGeneratorVersion === null) unknownSourceFields.push('mapGeneratorVersion');
-    if (source.rulesetVersion === null) unknownSourceFields.push('rulesetVersion');
+    if (source.rulesVersion === null) unknownSourceFields.push('rulesVersion');
 
     return {
-        data: { ...rawData, playersConfig },
-        report: {
-            source,
-            targetSchemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
-            migrations,
-            unknownSourceFields
-        }
+        data: {
+            ...rawData,
+            schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
+            ...identity,
+            engineVersion: source.engineVersion ?? source.gameVersion ?? null,
+            legacyMetadata,
+            playersConfig
+        },
+        report: { source, targetSchemaVersion: CURRENT_SAVE_SCHEMA_VERSION, migrations, unknownSourceFields }
     };
 }
