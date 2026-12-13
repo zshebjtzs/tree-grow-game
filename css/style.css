@@ -746,3 +746,19 @@ html[data-theme="light"] .replay-playback-status{color:#397e68!important;backgro
 .replay-content[data-layout-mode="compact"]>.sidebar-resize-handle{display:none!important}
 @media(max-width:900px){.game-screen{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}.game-statusbar{align-items:center;flex-wrap:nowrap}.game-statusbar .status-row{flex:1 1 0}.game-statusbar .clock-hud{flex:0 0 auto}.game-statusbar .turn-indicator{min-width:112px;margin-left:0}.replay-screen{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}.replay-content[data-layout-mode="compact"]{min-height:64vh}.replay-content[data-layout-mode="compact"]>.replay-board-column{height:64vh;min-height:360px}}
 @media(max-width:560px){.game-statusbar{gap:6px;padding:5px 7px}.game-statusbar .status-chip{font-size:8px;padding:4px 6px}.game-statusbar .turn-indicator{min-width:94px;font-size:9px;padding:5px}.game-statusbar .clock-hud{min-width:112px}.statusbar-resize-handle::after{left:8px;right:8px}.replay-content[data-layout-mode="compact"]{min-height:58vh}.replay-content[data-layout-mode="compact"]>.replay-board-column{height:58vh;min-height:320px;padding:7px}}
+
+/* Use a bottom sheet for the live status panel and replay timeline on compact layouts. */
+.game-workspace[data-layout-mode="compact"]>.match-sidebar-right{
+    top:auto;bottom:8px;left:8px;right:8px;width:auto;height:min(48%,340px);
+    max-width:none;max-height:60%;
+}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar-right:not([open]){
+    left:auto;right:8px;bottom:8px;top:auto;width:42px;height:42px;max-height:42px;
+}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar-right{
+    top:auto;bottom:8px;left:8px;right:8px;width:auto;height:min(48%,340px);
+    max-width:none;max-height:60%;
+}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar-right:not([open]){
+    left:auto;right:8px;bottom:8px;top:auto;width:42px;height:42px;max-height:42px;
+}

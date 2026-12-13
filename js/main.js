@@ -2687,6 +2687,7 @@ document.documentElement.dataset.treeGrowAiWorkerAvailable = String(Boolean(aiWo
 // fingers pan and pinch-zoom the live or replay map.
 const gameTouchPoints = new Map();
 let gamePinchGesture = null;
+let gameTouchGestureSuppressed = false;
 gameCanvas.addEventListener('pointerdown', event => {
     if (event.pointerType !== 'touch') return;
     gameTouchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -2704,7 +2705,7 @@ gameCanvas.addEventListener('pointerdown', event => {
         anchorY: center.y - (rect.top + rect.height / 2)
     };
     for (const [id] of entries) { try { gameCanvas.setPointerCapture(id); } catch {} }
-    suppressNextCanvasClick = true;
+    gameTouchGestureSuppressed = true;
     event.preventDefault();
 });
 gameCanvas.addEventListener('pointermove', event => {
@@ -2724,12 +2725,15 @@ gameCanvas.addEventListener('pointermove', event => {
 });
 function finishGameTouchGesture(event) {
     if (event.pointerType !== 'touch' || !gameTouchPoints.has(event.pointerId)) return;
-    if (gamePinchGesture?.pointerIds.includes(event.pointerId)) {
-        gamePinchGesture = null;
-        suppressNextCanvasClick = true;
-        window.setTimeout(() => { suppressNextCanvasClick = false; }, 0);
-    }
+    if (gamePinchGesture?.pointerIds.includes(event.pointerId)) gamePinchGesture = null;
     gameTouchPoints.delete(event.pointerId);
+    if (gameTouchPoints.size === 0 && gameTouchGestureSuppressed) {
+        suppressNextCanvasClick = true;
+        window.setTimeout(() => {
+            suppressNextCanvasClick = false;
+            gameTouchGestureSuppressed = false;
+        }, 0);
+    }
 }
 gameCanvas.addEventListener('pointerup', finishGameTouchGesture);
 gameCanvas.addEventListener('pointercancel', finishGameTouchGesture);
