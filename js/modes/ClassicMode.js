@@ -9,5 +9,6 @@ export const CLASSIC_MODE = Object.freeze({
     name: '经典模式',
     rulesetId: 'classic',
     rulesVersion: 1,
-    aiProviderId: 'classic-search'
+    aiProviderId: 'classic-search',
+    capabilities: Object.freeze({ clock: true })
 });

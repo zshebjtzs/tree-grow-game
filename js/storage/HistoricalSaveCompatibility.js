@@ -2,7 +2,7 @@ import { MAP_GENERATOR_VERSION } from '../core/MapManager.js';
 import { migrateSaveData } from './SaveMigration.js';
 import { ReplaySaveValidator } from '../replay/ReplaySaveValidator.js';
 
-const SUPPORTED_SCHEMA_VERSIONS = new Set([1, 2]);
+const SUPPORTED_SCHEMA_VERSIONS = new Set([1, 2, 3]);
 
 function addReason(reasons, code, message) {
     reasons.push({ code, message });
@@ -57,7 +57,10 @@ export function assessHistoricalSaveCompatibility(rawData, {
 
     let validated;
     try {
-        validated = ReplaySaveValidator.validate(rawData, { migration });
+        validated = ReplaySaveValidator.validate(rawData, {
+            migration,
+            allowUnsupportedRulesVersion: true
+        });
         status.positionRestorable = true;
     } catch (error) {
         addReason(reasons, 'replay-validation-failed', error.message);

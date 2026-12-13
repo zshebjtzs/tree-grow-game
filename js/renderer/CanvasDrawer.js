@@ -213,9 +213,20 @@ export class CanvasDrawer {
         return null;
     }
 
-    _drawFrozenEffect(node) {
+    _drawFrozenEffect(node, animationProgress = null, animationStyle = 'B') {
         const ctx = this.ctx;
         ctx.save();
+        if (Number.isFinite(animationProgress)) {
+            const progress = Math.max(0, Math.min(1, animationProgress));
+            const rings = animationStyle === 'C' ? 2 : 1;
+            for (let ring = 0; ring < rings; ring++) {
+                const phase = Math.max(0, Math.min(1, progress - ring * 0.16));
+                ctx.globalAlpha = (1 - phase) * (animationStyle === 'A' ? 0.45 : 0.72);
+                ctx.beginPath(); ctx.arc(node.x, node.y, 18 + phase * (animationStyle === 'C' ? 44 : 30) + ring * 5, 0, Math.PI * 2);
+                ctx.strokeStyle = '#80dfff'; ctx.lineWidth = animationStyle === 'A' ? 1.5 : 2.5; ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+        }
 
         // Frost halo: translucent fill keeps the original red/blue owner color visible.
         ctx.beginPath();
@@ -320,10 +331,11 @@ export class CanvasDrawer {
                     }
                     const growing = animationState?.type === 'growth' && animationState.nodeId === node.id;
                     const progress = growing ? Math.max(0, Math.min(1, animationState.progress)) : 1;
+                    const style = animationState?.style || 'B';
                     ctx.lineTo(parent.x + (node.x - parent.x) * progress, parent.y + (node.y - parent.y) * progress);
                     ctx.strokeStyle = node.owner === 'red' ? '#ff9999' : '#99bbff';
                     ctx.lineWidth = growing ? 4 : 3;
-                    if (growing) { ctx.shadowColor = node.owner === 'red' ? '#ff7777' : '#7da4ff'; ctx.shadowBlur = 14; }
+                    if (growing && style !== 'A') { ctx.shadowColor = node.owner === 'red' ? '#ff7777' : '#7da4ff'; ctx.shadowBlur = style === 'C' ? 24 : 14; }
                     ctx.stroke();
                     if (growing) ctx.shadowBlur = 0;
                 }
@@ -341,9 +353,11 @@ export class CanvasDrawer {
 
             const growing = animationState?.type === 'growth' && animationState.nodeId === node.id;
             const progress = growing ? Math.max(0, Math.min(1, animationState.progress)) : 1;
-            const eased = 1 - Math.pow(1 - progress, 3);
+            const style = animationState?.style || 'B';
+            const eased = style === 'A' ? progress : 1 - Math.pow(1 - progress, style === 'C' ? 4 : 3);
             ctx.save();
-            if (growing) { ctx.globalAlpha = Math.max(0.15, progress); ctx.shadowColor = node.owner === 'red' ? '#ff7777' : '#7da4ff'; ctx.shadowBlur = 16; }
+            if (growing) { ctx.globalAlpha = Math.max(style === 'A' ? 0.45 : 0.15, progress); if (style !== 'A') { ctx.shadowColor = node.owner === 'red' ? '#ff7777' : '#7da4ff'; ctx.shadowBlur = style === 'C' ? 28 : 16; } }
+            if (growing && style === 'C') { ctx.beginPath(); ctx.arc(node.x, node.y, 12 + (1 - progress) * 20, 0, Math.PI * 2); ctx.strokeStyle = node.owner === 'red' ? 'rgba(255,119,119,.65)' : 'rgba(125,164,255,.65)'; ctx.lineWidth = 2.5 * (1 - progress); ctx.stroke(); }
             ctx.beginPath();
             ctx.arc(node.x, node.y, growing ? 12 * eased : 12, 0, Math.PI * 2);
             ctx.fillStyle = node.owner === 'red' ? '#ff4d4d' : '#4d79ff';
@@ -365,7 +379,9 @@ export class CanvasDrawer {
                     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('堡', node.x, node.y); ctx.restore();
                 }
             }
-            if (node.isFrozen) this._drawFrozenEffect(node);
+            if (node.isFrozen) this._drawFrozenEffect(node,
+                animationState?.type === 'freeze' && animationState.nodeId === node.id ? animationState.progress : null,
+                animationState?.style || 'B');
         });
         if (combatState?.type === 'combat' && combatState.event) this._drawCombatEffect(combatState);
     }
@@ -374,16 +390,17 @@ export class CanvasDrawer {
         const ctx = this.ctx;
         const event = combatState.event;
         const progress = Math.max(0, Math.min(1, combatState.progress));
-        const pulse = 0.5 + 0.5 * Math.sin(progress * Math.PI * 5);
+        const style = combatState.style || 'B';
+        const pulse = style === 'A' ? 0.15 : 0.5 + 0.5 * Math.sin(progress * Math.PI * (style === 'C' ? 7 : 5));
         const byId = new Map(event.allNodes.map(node => [node.id, node]));
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.globalAlpha = 0.92 - progress * 0.42;
+        ctx.globalAlpha = style === 'A' ? 0.72 - progress * 0.2 : 0.92 - progress * 0.42;
         ctx.shadowColor = '#ff624f';
-        ctx.shadowBlur = 12 + pulse * 10;
+        ctx.shadowBlur = style === 'A' ? 0 : (style === 'C' ? 22 + pulse * 18 : 12 + pulse * 10);
         ctx.strokeStyle = '#e84c45';
-        ctx.lineWidth = 7 - progress * 2;
+        ctx.lineWidth = (style === 'A' ? 4 : style === 'C' ? 9 : 7) - progress * 2;
         for (const node of event.affectedNodes) {
             if (node.parentId === null) continue;
             const parent = byId.get(node.parentId);
@@ -391,15 +408,16 @@ export class CanvasDrawer {
             ctx.beginPath(); ctx.moveTo(parent.x, parent.y); ctx.lineTo(node.x, node.y); ctx.stroke();
         }
         for (const node of event.affectedNodes) {
-            const radius = Math.max(5, 15 - progress * 5) + pulse * 2;
+            const radius = Math.max(5, 15 - progress * 5) + (style === 'A' ? 0 : pulse * (style === 'C' ? 4 : 2));
             ctx.beginPath(); ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(220,65,55,.72)'; ctx.fill();
-            ctx.strokeStyle = '#fff0e8'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = style === 'A' ? 'rgba(220,65,55,.52)' : 'rgba(220,65,55,.72)'; ctx.fill();
+            ctx.strokeStyle = '#fff0e8'; ctx.lineWidth = style === 'A' ? 1.5 : 2; ctx.stroke();
+            if (style === 'C') { ctx.globalAlpha = Math.max(0, 0.72 * (1 - progress)); ctx.beginPath(); ctx.arc(node.x, node.y, 18 + progress * 42, 0, Math.PI * 2); ctx.strokeStyle = '#ff9b77'; ctx.lineWidth = 3 * (1 - progress); ctx.stroke(); ctx.globalAlpha = 0.92 - progress * 0.42; }
         }
         const drawTarget = (node, color, baseRadius) => {
             if (!node) return;
-            ctx.globalAlpha = 0.45 + pulse * 0.5;
-            ctx.shadowColor = color; ctx.shadowBlur = 18;
+            ctx.globalAlpha = style === 'A' ? 0.68 : 0.45 + pulse * 0.5;
+            ctx.shadowColor = color; ctx.shadowBlur = style === 'A' ? 0 : (style === 'C' ? 28 : 18);
             ctx.beginPath(); ctx.arc(node.x, node.y, baseRadius + pulse * 5, 0, Math.PI * 2);
             ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
         };

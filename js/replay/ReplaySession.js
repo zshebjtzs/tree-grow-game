@@ -51,6 +51,11 @@ export class ReplaySession {
         }));
         this.metadata = copy({
             schemaVersion: saveData.schemaVersion ?? null,
+            modeId: saveData.modeId ?? null,
+            rulesetId: saveData.rulesetId ?? null,
+            rulesVersion: saveData.rulesVersion ?? null,
+            engineVersion: saveData.engineVersion ?? null,
+            legacyMetadata: saveData.legacyMetadata === true,
             mapSeeds: saveData.mapSeeds ?? null,
             redBaseId: saveData.redBaseId ?? null,
             blueBaseId: saveData.blueBaseId ?? null,

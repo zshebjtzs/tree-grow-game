@@ -27,7 +27,7 @@ test('normalizes the bare red/blue playersConfig written by v1.7.0', () => {
     assert.deepEqual(result.data.playersConfig, expectedPlayers(human, ai('advanced')));
     assert.equal(result.report.source.schemaVersion, 2);
     assert.equal(result.report.source.gameVersion, null);
-    assert.deepEqual(result.report.unknownSourceFields, ['gameVersion', 'mapGeneratorVersion', 'rulesetVersion']);
+    assert.deepEqual(result.report.unknownSourceFields, ['engineVersion', 'mapGeneratorVersion', 'rulesVersion']);
     assert.equal(result.report.migrations[0].id, 'normalize-player-configuration');
     assert.deepEqual(raw.playersConfig, { red: human, blue: ai('advanced') });
 });
@@ -83,10 +83,14 @@ test('migrates legacy PVP saves and marks absent source metadata as unknown', ()
     assert.deepEqual(result.report.source, {
         schemaVersion: 1,
         gameVersion: null,
+        engineVersion: null,
+        modeId: null,
+        rulesetId: null,
         mapGeneratorVersion: null,
+        rulesVersion: null,
         rulesetVersion: null
     });
-    assert.deepEqual(result.report.unknownSourceFields, ['gameVersion', 'mapGeneratorVersion', 'rulesetVersion']);
+    assert.deepEqual(result.report.unknownSourceFields, ['engineVersion', 'mapGeneratorVersion', 'rulesVersion']);
     assert.equal(result.report.migrations[0].sourceFields.playerSideKnown, false);
 });
 
@@ -128,4 +132,50 @@ test('new save write/read round-trip keeps canonical players and undo configurat
     assert.equal(restored.report.source.gameVersion, '1.7.0');
     assert.equal(restored.report.source.mapGeneratorVersion, 1);
     assert.equal(restored.report.source.rulesetVersion, 1);
+});
+
+
+test('upgrades known legacy schemas with an explicit legacy Classic identity', () => {
+    const result = migrateSaveData({
+        schemaVersion: 2,
+        matchHistory: { rulesetVersion: 1 },
+        isAIMode: false
+    });
+    assert.equal(result.data.schemaVersion, 3);
+    assert.equal(result.data.modeId, 'classic');
+    assert.equal(result.data.rulesetId, 'classic');
+    assert.equal(result.data.rulesVersion, 1);
+    assert.equal(result.data.legacyMetadata, true);
+    assert.ok(result.report.migrations.some(item => item.id === 'assign-legacy-classic-identity'));
+});
+
+test('requires complete explicit identity metadata in schema v3', () => {
+    assert.throws(() => migrateSaveData({ schemaVersion: 3, isAIMode: false }), /缺少明确的模式与规则身份/);
+    assert.throws(() => migrateSaveData({
+        schemaVersion: 3, modeId: 'classic', rulesetId: 'classic', rulesVersion: 1
+    }), /engineVersion/);
+});
+
+test('does not silently fill partial or malformed explicit identity metadata', () => {
+    assert.throws(() => migrateSaveData({
+        schemaVersion: 2, modeId: 'classic', isAIMode: false
+    }), /rulesetId/);
+    assert.throws(() => migrateSaveData({
+        schemaVersion: 2, modeId: 'classic', rulesetId: 'classic', rulesVersion: 0
+    }), /规则版本无效/);
+});
+
+test('preserves explicit non-Classic identities for the runtime resolver to validate', () => {
+    const result = migrateSaveData({
+        schemaVersion: 3,
+        modeId: 'future-mode',
+        rulesetId: 'future-rules',
+        rulesVersion: 7,
+        engineVersion: '2.0.0',
+        playersConfig: { red: human, blue: human }
+    });
+    assert.equal(result.data.modeId, 'future-mode');
+    assert.equal(result.data.rulesetId, 'future-rules');
+    assert.equal(result.data.rulesVersion, 7);
+    assert.equal(result.data.legacyMetadata, false);
 });

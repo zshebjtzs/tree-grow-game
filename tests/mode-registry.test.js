@@ -57,3 +57,31 @@ test('registered definitions and returned lists are immutable', () => {
     assert.throws(() => { modes.push(CLASSIC_MODE); }, TypeError);
     assert.equal(registry.get('classic').name, '经典模式');
 });
+
+test('normalizes optional mode capabilities and defaults clock support to false', () => {
+    const registry = new ModeRegistry();
+    const classic = registry.register(CLASSIC_MODE);
+    const campaign = registry.register({
+        id: 'campaign',
+        name: '战役模式',
+        rulesetId: 'campaign',
+        rulesVersion: 1
+    });
+
+    assert.equal(classic.capabilities.clock, true);
+    assert.equal(campaign.capabilities.clock, false);
+    assert.equal(Object.isFrozen(classic.capabilities), true);
+    assert.equal(Object.isFrozen(campaign.capabilities), true);
+});
+
+test('validates declared mode capabilities', () => {
+    const registry = new ModeRegistry();
+    assert.throws(() => registry.register({
+        ...CLASSIC_MODE,
+        capabilities: null
+    }), TypeError);
+    assert.throws(() => registry.register({
+        ...CLASSIC_MODE,
+        capabilities: { clock: 'yes' }
+    }), TypeError);
+});
