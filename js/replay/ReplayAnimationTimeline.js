@@ -98,6 +98,16 @@ export function createReplayAnimationTimeline(session, step, { animationStyle = 
                 nodes: allNodes,
                 combatState: Object.freeze({ type: 'combat', event, progress: 0, style: animationStyle })
             }));
+        } else if (freezeTargetId !== null) {
+            const frozenNode = afterById.get(freezeTargetId);
+            if (frozenNode?.isFrozen) {
+                segments.push(Object.freeze({
+                    type: 'freeze',
+                    duration: getStyledAnimationDurationMs(360, animationStyle),
+                    nodes: afterNodes,
+                    animationState: Object.freeze({ type: 'freeze', nodeId: frozenNode.id, progress: 0, style: animationStyle })
+                }));
+            }
         }
     }
 
