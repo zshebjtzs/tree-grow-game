@@ -213,9 +213,20 @@ export class CanvasDrawer {
         return null;
     }
 
-    _drawFrozenEffect(node) {
+    _drawFrozenEffect(node, animationProgress = null, animationStyle = 'B') {
         const ctx = this.ctx;
         ctx.save();
+        if (Number.isFinite(animationProgress)) {
+            const progress = Math.max(0, Math.min(1, animationProgress));
+            const rings = animationStyle === 'C' ? 2 : 1;
+            for (let ring = 0; ring < rings; ring++) {
+                const phase = Math.max(0, Math.min(1, progress - ring * 0.16));
+                ctx.globalAlpha = (1 - phase) * (animationStyle === 'A' ? 0.45 : 0.72);
+                ctx.beginPath(); ctx.arc(node.x, node.y, 18 + phase * (animationStyle === 'C' ? 44 : 30) + ring * 5, 0, Math.PI * 2);
+                ctx.strokeStyle = '#80dfff'; ctx.lineWidth = animationStyle === 'A' ? 1.5 : 2.5; ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+        }
 
         // Frost halo: translucent fill keeps the original red/blue owner color visible.
         ctx.beginPath();
@@ -368,7 +379,9 @@ export class CanvasDrawer {
                     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('堡', node.x, node.y); ctx.restore();
                 }
             }
-            if (node.isFrozen) this._drawFrozenEffect(node);
+            if (node.isFrozen) this._drawFrozenEffect(node,
+                animationState?.type === 'freeze' && animationState.nodeId === node.id ? animationState.progress : null,
+                animationState?.style || 'B');
         });
         if (combatState?.type === 'combat' && combatState.event) this._drawCombatEffect(combatState);
     }
