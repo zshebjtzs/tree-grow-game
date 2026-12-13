@@ -1,5 +1,6 @@
 import { AnimationController } from '../presentation/AnimationController.js';
 import { createReplayAnimationTimeline } from './ReplayAnimationTimeline.js';
+import { normalizeAnimationStyle } from '../presentation/AnimationStyle.js';
 
 /** Drives presentation-only animation frames and synchronized audio for one replay action. */
 export class ReplayAnimationController {
@@ -23,12 +24,18 @@ export class ReplayAnimationController {
         this.animations = animationController;
         this.audioScheduler = audioScheduler;
         this.speed = 1;
+        this.animationStyle = 'B';
         this.active = null;
         this.destroyed = false;
     }
 
     setEnabled(enabled) {
         return this.animations.setEnabled(enabled);
+    }
+
+    setStyle(style) {
+        this.animationStyle = normalizeAnimationStyle(style);
+        return this.animationStyle;
     }
 
     setSpeed(speed) {
@@ -40,7 +47,7 @@ export class ReplayAnimationController {
     async playStep(step) {
         if (this.destroyed) return false;
         this.cancel();
-        const timeline = createReplayAnimationTimeline(this.session, step);
+        const timeline = createReplayAnimationTimeline(this.session, step, { animationStyle: this.animationStyle });
         const audioContext = this.audioScheduler?.beginAction(timeline) ?? null;
         const token = { cancelled: false, cancelSegment: null, audioContext };
         this.active = token;
