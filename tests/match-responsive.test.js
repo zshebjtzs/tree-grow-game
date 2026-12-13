@@ -12,6 +12,7 @@ test('status HUD has a persisted manual height and accessible resize control', a
     const layout = await read('../js/app/LayoutPreferences.js');
     assert.match(html, /id="statusbar-resize-handle"[^>]*aria-orientation="horizontal"/);
     assert.match(main, /applyStatusbarHeight\(layoutPreferences\.get\('statusbarHeight'\)\)/);
+    assert.match(main, /document\.getElementById\('game-screen'\)\?\.style\.setProperty/);
     assert.match(main, /ArrowUp', 'ArrowDown/);
     assert.match(layout, /statusbarHeight: 76/);
 });

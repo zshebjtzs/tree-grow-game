@@ -60,7 +60,7 @@ function applyLayoutPreferenceStyles() {
 const statusbarResizeHandle = document.getElementById('statusbar-resize-handle');
 function applyStatusbarHeight(value) {
     const height = Math.max(56, Math.min(220, Math.round(value)));
-    gameScreen.style.setProperty('--statusbar-height', `${height}px`);
+    document.getElementById('game-screen')?.style.setProperty('--statusbar-height', `${height}px`);
     if (statusbarResizeHandle) statusbarResizeHandle.setAttribute('aria-valuenow', String(height));
     return height;
 }
@@ -2716,8 +2716,8 @@ gameCanvas.addEventListener('pointermove', event => {
     const distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
     drawer.setZoom(gamePinchGesture.startZoom * distance / gamePinchGesture.startDistance,
         gamePinchGesture.anchorX, gamePinchGesture.anchorY);
-    drawer.setPan(gamePinchGesture.startOffsetX + center.x - gamePinchGesture.startCenter.x,
-        gamePinchGesture.startOffsetY + center.y - gamePinchGesture.startCenter.y);
+    drawer.setPan(drawer.offsetX + center.x - gamePinchGesture.startCenter.x,
+        drawer.offsetY + center.y - gamePinchGesture.startCenter.y);
     updateZoomUI();
     event.preventDefault();
 });
@@ -2765,8 +2765,8 @@ replayCanvas?.addEventListener('pointermove', event => {
     const distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
     replayDrawer.setZoom(replayPinchGesture.startZoom * distance / replayPinchGesture.startDistance,
         replayPinchGesture.anchorX, replayPinchGesture.anchorY);
-    replayDrawer.setPan(replayPinchGesture.startOffsetX + center.x - replayPinchGesture.startCenter.x,
-        replayPinchGesture.startOffsetY + center.y - replayPinchGesture.startCenter.y);
+    replayDrawer.setPan(replayDrawer.offsetX + center.x - replayPinchGesture.startCenter.x,
+        replayDrawer.offsetY + center.y - replayPinchGesture.startCenter.y);
     updateReplayZoomUI();
     event.preventDefault();
 });
