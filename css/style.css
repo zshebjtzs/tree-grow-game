@@ -663,3 +663,6 @@ html[data-theme="light"] .clock-hud-status{color:#71877c}
     .match-sidebar-content .info-slot{min-height:96px}
     .replay-board-column{height:58vh;min-height:320px}
 }
+
+/* Keep the relocated live-match status HUD horizontal after the workspace split. */
+#game-status-area.game-statusbar{width:auto;min-width:0;flex-direction:row;align-items:center;justify-content:space-between}
