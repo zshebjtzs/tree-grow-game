@@ -138,3 +138,27 @@ test('changing replay speed during an active action updates its clock without sc
  assert.equal(c.isPlaying,false);
  assert.equal(scheduled.size,0);
 });
+
+test('replay timeline applies the selected global style to event segments',()=>{
+ const s=sessionFor({beforeNodes:[node(1,'red',null)],afterNodes:[node(1,'red',null,[2]),node(2,'red',1)],action:growthAction});
+ const minimal=createReplayAnimationTimeline(s,1,{animationStyle:'A'});
+ const immersive=createReplayAnimationTimeline(s,1,{animationStyle:'C'});
+ assert.equal(minimal.segments[0].animationState.style,'A');
+ assert.equal(immersive.segments[0].animationState.style,'C');
+ assert.equal(minimal.segments[0].duration,immersive.segments[0].duration);
+});
+
+test('freeze-only combat is represented by a style-aware replay animation segment',()=>{
+ const beforeNodes=[node(1,'red',null,[2]),node(2,'blue',1)];
+ const afterNodes=[node(1,'red',null,[2]),{...node(2,'blue',1),isFrozen:true}];
+ const s=sessionFor({beforeNodes,afterNodes,action:{type:'skip',owner:'red'},events:[
+  {id:1,type:'COMBAT',side:'red',attackerNodeId:1,defenderNodeId:2,freezeTargetId:2,outcome:'branch-cut'},
+  {id:2,type:'FREEZE',side:'blue',nodeId:2,causedBy:'red'}
+ ]});
+ const timeline=createReplayAnimationTimeline(s,1,{animationStyle:'C'});
+ assert.equal(timeline.segments.length,1);
+ assert.equal(timeline.segments[0].type,'freeze');
+ assert.equal(timeline.segments[0].animationState.nodeId,2);
+ assert.equal(timeline.segments[0].animationState.style,'C');
+ assert.equal(timeline.segments[0].duration,360);
+});

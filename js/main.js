@@ -12,6 +12,7 @@ import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { PresentationController } from './presentation/PresentationController.js';
 import { createCombatEvent } from './presentation/CombatEvent.js';
 import { getCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
+import { normalizeAnimationStyle } from './presentation/AnimationStyle.js';
 import { AudioController } from './presentation/AudioController.js';
 import { MatchTracker } from './game/MatchTracker.js';
 import { MatchHistory } from './game/MatchHistory.js';
@@ -34,9 +35,177 @@ import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 import { SettingsManager } from './settings/SettingsManager.js';
 import { MatchClock } from './clock/MatchClock.js';
+import { LayoutPreferences } from './app/LayoutPreferences.js';
 import { CLOCK_PRESETS, normalizeClockConfig, createClockSaveData } from './clock/ClockConfig.js';
 
 // 1. 初始化各模块
+
+const layoutPreferences = new LayoutPreferences();
+function applyLayoutPreferenceStyles() {
+    const preferences = layoutPreferences.getAll();
+    for (const workspace of document.querySelectorAll('[data-layout-workspace]')) {
+        workspace.style.setProperty('--left-sidebar-width', `${preferences.leftSidebarWidth}px`);
+        workspace.style.setProperty('--right-sidebar-width', `${preferences.rightSidebarWidth}px`);
+        for (const sidebar of workspace.querySelectorAll('[data-sidebar]')) {
+            const side = sidebar.dataset.sidebar;
+            sidebar.open = preferences[`${side}SidebarOpen`];
+        }
+        for (const handle of workspace.querySelectorAll('[data-resize-handle]')) {
+            const side = handle.dataset.resizeHandle;
+            const sidebar = workspace.querySelector(`[data-sidebar="${side}"]`);
+            handle.hidden = !sidebar?.open;
+            handle.setAttribute('aria-valuenow', String(preferences[`${side}SidebarWidth`]));
+        }
+    }
+}
+const statusbarResizeHandle = document.getElementById('statusbar-resize-handle');
+function applyStatusbarHeight(value) {
+    const height = Math.max(56, Math.min(160, Math.round(value)));
+    document.getElementById('game-screen')?.style.setProperty('--statusbar-height', `${height}px`);
+    if (statusbarResizeHandle) statusbarResizeHandle.setAttribute('aria-valuenow', String(height));
+    return height;
+}
+applyStatusbarHeight(layoutPreferences.get('statusbarHeight'));
+applyLayoutPreferenceStyles();
+
+function updateWorkspaceLayoutMode(workspace) {
+    const rect = workspace.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const nextMode = rect.width < 1040 || rect.height < 620 ? 'compact' : 'wide';
+    if (workspace.dataset.layoutMode === nextMode) return;
+    workspace.dataset.layoutMode = nextMode;
+    if (nextMode === 'compact') {
+        const opened = [...workspace.querySelectorAll('[data-sidebar][open]')];
+        opened.slice(0, -1).forEach(sidebar => { sidebar.open = false; });
+    }
+}
+if ('ResizeObserver' in window) {
+    const workspaceObserver = new ResizeObserver(entries => entries.forEach(entry => updateWorkspaceLayoutMode(entry.target)));
+    document.querySelectorAll('[data-layout-workspace]').forEach(workspace => workspaceObserver.observe(workspace));
+} else {
+    const updateAllWorkspaceModes = () => document.querySelectorAll('[data-layout-workspace]').forEach(updateWorkspaceLayoutMode);
+    window.addEventListener('resize', updateAllWorkspaceModes, { passive: true });
+    updateAllWorkspaceModes();
+}
+
+for (const sidebar of document.querySelectorAll('[data-sidebar]')) {
+    sidebar.addEventListener('toggle', () => {
+        const side = sidebar.dataset.sidebar;
+        layoutPreferences.set(`${side}SidebarOpen`, sidebar.open);
+        const ownerWorkspace = sidebar.closest('[data-layout-workspace]');
+        if (ownerWorkspace?.dataset.layoutMode === 'compact' && sidebar.open) {
+            const other = ownerWorkspace.querySelector(`[data-sidebar="${side === 'left' ? 'right' : 'left'}"]`);
+            if (other?.open) other.open = false;
+        }
+        for (const workspace of document.querySelectorAll('[data-layout-workspace]')) {
+            const counterpart = workspace.querySelector(`[data-sidebar="${side}"]`);
+            if (counterpart && counterpart !== sidebar) counterpart.open = sidebar.open;
+            const handle = workspace.querySelector(`[data-resize-handle="${side}"]`);
+            if (handle) handle.hidden = !sidebar.open;
+        }
+    });
+}
+document.addEventListener('click', event => {
+    document.querySelectorAll('[data-layout-workspace][data-layout-mode="compact"]').forEach(workspace => {
+        if (workspace.contains(event.target) && !event.target.closest('[data-sidebar]')) {
+            workspace.querySelectorAll('[data-sidebar][open]').forEach(sidebar => { sidebar.open = false; });
+        }
+    });
+});
+
+statusbarResizeHandle?.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const startHeight = layoutPreferences.get('statusbarHeight');
+    const startY = event.clientY;
+    const pointerId = event.pointerId;
+    statusbarResizeHandle.setPointerCapture?.(pointerId);
+    statusbarResizeHandle.classList.add('is-resizing');
+    const move = moveEvent => {
+        if (moveEvent.pointerId === pointerId) applyStatusbarHeight(startHeight + startY - moveEvent.clientY);
+    };
+    const finish = finishEvent => {
+        if (finishEvent && finishEvent.pointerId !== pointerId) return;
+        statusbarResizeHandle.removeEventListener('pointermove', move);
+        statusbarResizeHandle.removeEventListener('pointerup', finish);
+        statusbarResizeHandle.removeEventListener('pointercancel', finish);
+        statusbarResizeHandle.classList.remove('is-resizing');
+        layoutPreferences.set('statusbarHeight', Number.parseInt(gameScreen.style.getPropertyValue('--statusbar-height'), 10) || startHeight);
+        applyStatusbarHeight(layoutPreferences.get('statusbarHeight'));
+    };
+    statusbarResizeHandle.addEventListener('pointermove', move);
+    statusbarResizeHandle.addEventListener('pointerup', finish);
+    statusbarResizeHandle.addEventListener('pointercancel', finish);
+});
+statusbarResizeHandle?.addEventListener('keydown', event => {
+    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 24 : 12;
+    layoutPreferences.set('statusbarHeight', layoutPreferences.get('statusbarHeight') + (event.key === 'ArrowUp' ? step : -step));
+    applyStatusbarHeight(layoutPreferences.get('statusbarHeight'));
+});
+let sidebarResizeGesture = null;
+function applySidebarWidth(side, value) {
+    const width = Math.max(180, Math.min(420, Math.round(value)));
+    for (const workspace of document.querySelectorAll('[data-layout-workspace]')) {
+        workspace.style.setProperty(`--${side}-sidebar-width`, `${width}px`);
+        const handle = workspace.querySelector(`[data-resize-handle="${side}"]`);
+        if (handle) handle.setAttribute('aria-valuenow', String(width));
+    }
+    return width;
+}
+function updateSidebarWidth(side, value) {
+    const key = `${side}SidebarWidth`;
+    layoutPreferences.set(key, value);
+    applySidebarWidth(side, layoutPreferences.get(key));
+}
+for (const handle of document.querySelectorAll('[data-resize-handle]')) {
+    handle.addEventListener('pointerdown', event => {
+        if (window.matchMedia('(max-width: 900px)').matches) return;
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const side = handle.dataset.resizeHandle;
+        sidebarResizeGesture = {
+            pointerId: event.pointerId,
+            side,
+            startX: event.clientX,
+            startWidth: layoutPreferences.get(`${side}SidebarWidth`),
+            handle
+        };
+        handle.classList.add('is-resizing');
+        handle.setPointerCapture?.(event.pointerId);
+    });
+    handle.addEventListener('pointermove', event => {
+        if (!sidebarResizeGesture || sidebarResizeGesture.pointerId !== event.pointerId) return;
+        const delta = event.clientX - sidebarResizeGesture.startX;
+        const direction = sidebarResizeGesture.side === 'left' ? 1 : -1;
+        sidebarResizeGesture.currentWidth = applySidebarWidth(
+            sidebarResizeGesture.side,
+            sidebarResizeGesture.startWidth + delta * direction
+        );
+    });
+    const finishSidebarResize = event => {
+        if (!sidebarResizeGesture || (event && sidebarResizeGesture.pointerId !== event.pointerId)) return;
+        const gesture = sidebarResizeGesture;
+        gesture.handle.classList.remove('is-resizing');
+        if (Number.isFinite(gesture.currentWidth)) {
+            layoutPreferences.set(`${gesture.side}SidebarWidth`, gesture.currentWidth);
+        }
+        sidebarResizeGesture = null;
+    };
+    handle.addEventListener('pointerup', finishSidebarResize);
+    handle.addEventListener('pointercancel', finishSidebarResize);
+    handle.addEventListener('lostpointercapture', finishSidebarResize);
+    handle.addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const side = handle.dataset.resizeHandle;
+        const grows = side === 'left' ? event.key === 'ArrowRight' : event.key === 'ArrowLeft';
+        const direction = grows ? 1 : -1;
+        updateSidebarWidth(side, layoutPreferences.get(`${side}SidebarWidth`) + direction * (event.shiftKey ? 32 : 12));
+    });
+}
+
 const appState = new AppState();
 const modeRegistry = new ModeRegistry();
 modeRegistry.register(CLASSIC_MODE);
@@ -150,6 +319,9 @@ let loadRequestId = 0;
 // 3. 获取 UI 控件
 const turnIndicator = document.getElementById('turnIndicator');
 const gameHint = document.getElementById('game-hint');
+const phaseIndicator = document.getElementById('phase-indicator');
+const selectionIndicator = document.getElementById('selection-indicator');
+const threatIndicator = document.getElementById('threat-indicator');
 const stageCaption = document.getElementById('stage-caption-text');
 const endTurnBtn = document.getElementById('endTurn');
 const undoRedBtn = document.getElementById('undo-red-btn');
@@ -331,6 +503,7 @@ const replayActionCount = document.getElementById('replay-action-count');
 const replayActionList = document.getElementById('replay-action-list');
 const replayPositionTitle = document.getElementById('replay-position-title');
 const replayPositionMeta = document.getElementById('replay-position-meta');
+const replayPlaybackStatus = document.getElementById('replay-playback-status');
 const replayDetailStep = document.getElementById('replay-detail-step');
 const replayActionDetail = document.getElementById('replay-action-detail');
 const replayCurrentStep = document.getElementById('replay-current-step');
@@ -379,7 +552,7 @@ presentation = new PresentationController({ render: () => renderGame() });
 const audio = new AudioController();
 function applyGlobalSetting(key, value) {
     if (key === 'theme') applyTheme(value, false);
-    else if (key === 'animationEnabled') { presentation.animations.setEnabled(value); replayAnimationController?.setEnabled(value); }
+    else if (key === 'animationStyle') { const style = normalizeAnimationStyle(value); presentation.setStyle(style); replayAnimationController?.setStyle(style); document.documentElement.dataset.animationStyle = style; }
     else if (key === 'soundEnabled') { audio.setMuted(!value); syncAudioControls(); }
     else if (key === 'soundVolume') { audio.setVolume(value); syncAudioControls(); }
 }
@@ -457,27 +630,28 @@ syncAudioControls();
 settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
 
 const settingsModal=document.getElementById('global-settings-modal'),settingsDialog=settingsModal?.querySelector('.settings-dialog');
-const settingsTheme=document.getElementById('setting-theme'),settingsAnimation=document.getElementById('setting-animation'),settingsSound=document.getElementById('setting-sound'),settingsVolume=document.getElementById('setting-volume'),settingsVolumeValue=document.getElementById('setting-volume-value'),settingsStatus=document.getElementById('settings-status');
+const settingsTheme=document.getElementById('setting-theme'),settingsAnimationStyle=document.getElementById('setting-animation-style'),settingsSound=document.getElementById('setting-sound'),settingsVolume=document.getElementById('setting-volume'),settingsVolumeValue=document.getElementById('setting-volume-value'),settingsStatus=document.getElementById('settings-status');
 let settingsReturnFocus=null;
-function syncSettingsDialog(){if(!settingsManager)return;const v=settingsManager.getAll();settingsTheme.value=v.theme;settingsAnimation.checked=v.animationEnabled;settingsSound.checked=v.soundEnabled;settingsVolume.value=String(v.soundVolume);settingsVolumeValue.textContent=`${Math.round(v.soundVolume*100)}%`;}
+function syncSettingsDialog(){if(!settingsManager)return;const v=settingsManager.getAll();settingsTheme.value=v.theme;settingsAnimationStyle.value=v.animationStyle;settingsSound.checked=v.soundEnabled;settingsVolume.value=String(v.soundVolume);settingsVolumeValue.textContent=`${Math.round(v.soundVolume*100)}%`;}
 function setSettingsStatus(message,isError=false){settingsStatus.textContent=message;settingsStatus.dataset.error=String(isError);}
 function openSettings(){if(!settingsModal||!settingsDialog)return;settingsReturnFocus=document.activeElement;syncSettingsDialog();setSettingsStatus('');settingsModal.hidden=false;settingsDialog.focus();}
 function closeSettings(){if(!settingsModal||settingsModal.hidden)return;settingsModal.hidden=true;settingsReturnFocus?.focus?.();}
 document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',openSettings));document.querySelectorAll('[data-close-settings]').forEach(e=>e.addEventListener('click',closeSettings));document.getElementById('settings-close-btn')?.addEventListener('click',closeSettings);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsModal&&!settingsModal.hidden)closeSettings();});
-settingsTheme?.addEventListener('change',()=>settingsManager.set('theme',settingsTheme.value));settingsAnimation?.addEventListener('change',()=>settingsManager.set('animationEnabled',settingsAnimation.checked));
+settingsTheme?.addEventListener('change',()=>settingsManager.set('theme',settingsTheme.value));settingsAnimationStyle?.addEventListener('change',()=>settingsManager.set('animationStyle',settingsAnimationStyle.value));
 settingsSound?.addEventListener('change',()=>{settingsManager.set('soundEnabled',settingsSound.checked);if(settingsSound.checked)audio.unlock().then(()=>audio.play('resume'));else audio.stopAll();});
 settingsVolume?.addEventListener('input',()=>{settingsManager.set('soundVolume',Number(settingsVolume.value));settingsVolumeValue.textContent=`${Math.round(Number(settingsVolume.value)*100)}%`;});
 document.getElementById('settings-export-btn')?.addEventListener('click',()=>{const blob=new Blob([settingsManager.export()],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tree-grow-settings.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setSettingsStatus('设置文件已导出。');});
 const settingsImportFile=document.getElementById('settings-import-file');document.getElementById('settings-import-btn')?.addEventListener('click',()=>settingsImportFile?.click());
 settingsImportFile?.addEventListener('change',async()=>{const file=settingsImportFile.files?.[0];if(!file)return;try{settingsManager.import(await file.text());syncSettingsDialog();setSettingsStatus('设置已导入并立即生效。');}catch(error){setSettingsStatus(error.message||'设置导入失败。',true);}finally{settingsImportFile.value='';}});
-document.getElementById('settings-reset-btn')?.addEventListener('click',()=>{if(!confirm('恢复默认设置？这将覆盖当前的主题、动画和音效偏好。'))return;settingsManager.reset();syncSettingsDialog();setSettingsStatus('已恢复默认设置。');});
+document.getElementById('settings-reset-btn')?.addEventListener('click',()=>{if(!confirm('恢复默认设置？这将覆盖当前的主题、动效风格和音效偏好。'))return;settingsManager.reset();syncSettingsDialog();setSettingsStatus('已恢复默认设置。');});
 settingsManager.subscribe(()=>{if(settingsModal&&!settingsModal.hidden)syncSettingsDialog();});syncSettingsDialog();
 
 function showFeedback(message, type = 'info', duration = 1900) {
     if (!actionFeedback) return;
     actionFeedback.textContent = message;
     actionFeedback.dataset.type = type;
+    actionFeedback.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
     actionFeedback.hidden = false;
     if (feedbackTimeoutId !== null) window.clearTimeout(feedbackTimeoutId);
     const sessionId = matchLifecycle.current?.sessionId ?? null;
@@ -819,7 +993,11 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
 
         if (nodesToDelete.length === 0) {
             const combatMutation = ruleset.applyCombatResult(game, combat);
-            if (combatMutation.frozenNodeId !== null) audio.play('freeze');
+            if (combatMutation.frozenNodeId !== null) {
+                audio.play('freeze');
+                const frozenNode = game.getAliveNodes().find(node => node.id === combatMutation.frozenNodeId);
+                if (frozenNode) presentation.playFreeze({ node: { id: frozenNode.id, x: frozenNode.x, y: frozenNode.y } });
+            }
             matchTracker?.syncAfterMutation(game);
             isAnimating = false;
             performTurnSwitch();
@@ -953,9 +1131,10 @@ function triggerAITurn() {
 
 // 界面更新函数
 function updateUndoControls() {
+    const matchInProgress = gamePhase === 'playing' && !game.isGameOver;
     const controls = [
-        { button: undoRedBtn, side: 'red', visible: !isAIPlayer('red') },
-        { button: undoBlueBtn, side: 'blue', visible: !isAIPlayer('blue') },
+        { button: undoRedBtn, side: 'red', visible: matchInProgress && !isAIPlayer('red') && (undoManager?.getState('red').remaining ?? 0) > 0 },
+        { button: undoBlueBtn, side: 'blue', visible: matchInProgress && !isAIPlayer('blue') && (undoManager?.getState('blue').remaining ?? 0) > 0 },
         { button: undoPlayerBtn, side: 'red', visible: false },
         { button: resultUndoRedBtn, side: 'red', visible: !isAIPlayer('red') && game.isGameOver },
         { button: resultUndoBlueBtn, side: 'blue', visible: !isAIPlayer('blue') && game.isGameOver },
@@ -974,7 +1153,18 @@ function updateUndoControls() {
 }
 
 function updateUI() {
-    if (pauseBtn) { pauseBtn.textContent = isPaused ? '继续' : '暂停'; pauseBtn.disabled = gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking; }
+    const matchInProgress = gamePhase === 'playing' && !game.isGameOver;
+    const humanTurn = matchInProgress && !isPaused && !isAnimating && !isAIThinking && !isAIPlayer(game.currentTurn);
+    if (pauseBtn) {
+        pauseBtn.hidden = !matchInProgress;
+        pauseBtn.textContent = isPaused ? '继续' : '暂停';
+        pauseBtn.disabled = isAnimating || isAIThinking;
+    }
+    if (endTurnBtn) {
+        endTurnBtn.hidden = !humanTurn;
+        endTurnBtn.textContent = '跳过回合';
+        endTurnBtn.disabled = !humanTurn;
+    }
     renderClockHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
@@ -984,44 +1174,65 @@ function updateUI() {
         const mode = getMatchMode(activeMatchConfig || { players: { red: { control: 'human' }, blue: { control: 'human' } } });
         modeIndicator.textContent = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
     }
-    if (isPaused) { turnIndicator.textContent = '对局已暂停'; endTurnBtn.disabled = true; }
-    else if (gamePhase === 'selectRed') {
-        turnIndicator.innerHTML = '🔴 <strong>请为红方选择基地</strong>，点击地图上的区域。';
-        endTurnBtn.disabled = true;
-    } else if (gamePhase === 'selectBlue') {
-        turnIndicator.innerHTML = '🔵 <strong>请为蓝方选择基地</strong>，点击地图上的区域。';
-        endTurnBtn.disabled = true;
-    } else if (isAIThinking) {
-        turnIndicator.innerHTML = `🤖 <strong>AI 对手</strong> 正在思考…<small class="ai-progress-detail">${formatAIProgress(aiProgress)}</small>`;
-        endTurnBtn.disabled = true;
-    } else {
-        const currentLabel = game.currentTurn === 'red' ? '🔴 红方' : '🔵 蓝方';
-        const playerLabel = isAIPlayer(game.currentTurn)
-            ? `AI ${game.currentTurn === 'red' ? '红方' : '蓝方'}`
-            : `玩家 ${currentLabel}`;
-        turnIndicator.innerHTML = `当前回合：${playerLabel}`;
-        endTurnBtn.textContent = '⏭️ 跳过回合';
-        endTurnBtn.disabled = game.isGameOver;
+    if (isPaused) turnIndicator.textContent = '对局已暂停';
+    else if (game.isGameOver) turnIndicator.textContent = '对局已结束';
+    else if (gamePhase === 'selectRed') turnIndicator.textContent = '请为红方选择基地';
+    else if (gamePhase === 'selectBlue') turnIndicator.textContent = '请为蓝方选择基地';
+    else if (isAIThinking) turnIndicator.innerHTML = `AI 对手正在思考…<small class="ai-progress-detail">${formatAIProgress(aiProgress)}</small>`;
+    else if (isAnimating) turnIndicator.textContent = '行动结算中';
+    else {
+        const currentLabel = game.currentTurn === 'red' ? '红方' : '蓝方';
+        const playerLabel = isAIPlayer(game.currentTurn) ? `AI ${currentLabel}` : `玩家 ${currentLabel}`;
+        turnIndicator.textContent = `当前回合：${playerLabel}`;
     }
-
     updateUndoControls();
 
-    if (stageCaption && gameHint) {
-        if (isPaused) {
-            stageCaption.textContent = '已暂停';
-            gameHint.textContent = '对局已暂停。点击“继续”恢复操作。';
-        } else if (game.isGameOver) {
-            stageCaption.textContent = '对局结束';
-            gameHint.textContent = '本局已结束。';
+    let phaseText = '行动中', phaseState = 'active';
+    if (isPaused) { phaseText = '已暂停'; phaseState = 'paused'; }
+    else if (game.isGameOver) { phaseText = '对局结束'; phaseState = 'finished'; }
+    else if (gamePhase === 'selectRed') { phaseText = '红方部署'; phaseState = 'setup'; }
+    else if (gamePhase === 'selectBlue') { phaseText = '蓝方部署'; phaseState = 'setup'; }
+    else if (isAIThinking) { phaseText = 'AI 思考'; phaseState = 'thinking'; }
+    else if (isAnimating) { phaseText = '行动处理中'; phaseState = 'busy'; }
+    if (phaseIndicator) { phaseIndicator.textContent = phaseText; phaseIndicator.dataset.state = phaseState; }
+
+    const selectedNode = selectedNodeId === null ? null : game.getNode(selectedNodeId);
+    if (selectionIndicator) {
+        if (selectedNode && !selectedNode.isDestroyed) {
+            selectionIndicator.textContent = `${selectedNode.isRoot ? '根节点' : '节点'} #${selectedNode.id} · ${legalAreaIds.size} 个合法目标`;
+            selectionIndicator.dataset.state = 'selected';
         } else if (gamePhase === 'selectRed') {
-            stageCaption.textContent = '基地部署';
-            gameHint.textContent = '点击地图区域，为红方选择基地。';
+            selectionIndicator.textContent = '等待红方部署基地'; selectionIndicator.dataset.state = 'idle';
         } else if (gamePhase === 'selectBlue') {
-            stageCaption.textContent = '基地部署';
-            gameHint.textContent = '点击地图区域，为蓝方选择基地。';
+            selectionIndicator.textContent = '等待蓝方部署基地'; selectionIndicator.dataset.state = 'idle';
+        } else if (isPaused || game.isGameOver || isAIThinking || isAnimating) {
+            selectionIndicator.textContent = '当前不可选择节点'; selectionIndicator.dataset.state = 'inactive';
+        } else {
+            selectionIndicator.textContent = '尚未选择节点'; selectionIndicator.dataset.state = 'idle';
+        }
+    }
+    if (threatIndicator) {
+        const warnings = matchInProgress ? ['red', 'blue'].map(side => ({
+            label: side === 'red' ? '红方' : '蓝方', count: game.getPlayerRootNodes(side).length
+        })).filter(item => item.count === 1) : [];
+        threatIndicator.hidden = warnings.length === 0;
+        threatIndicator.textContent = warnings.length ? `根节点警戒：${warnings.map(item => `${item.label}仅剩 1 个`).join(' · ')}` : '';
+    }
+    if (stageCaption && gameHint) {
+        if (isPaused) { stageCaption.textContent = '已暂停'; gameHint.textContent = '对局已暂停。点击“继续”恢复操作。'; }
+        else if (game.isGameOver) { stageCaption.textContent = '对局结束'; gameHint.textContent = '本局已结束。可查看结果，或进入回放分析行动记录。'; }
+        else if (gamePhase === 'selectRed') { stageCaption.textContent = '基地部署'; gameHint.textContent = '点击地图区域，为红方选择基地。'; }
+        else if (gamePhase === 'selectBlue') { stageCaption.textContent = '基地部署'; gameHint.textContent = '红方基地已确定。点击另一个区域，为蓝方选择基地。'; }
+        else if (isAIThinking) { stageCaption.textContent = 'AI 思考'; gameHint.textContent = `AI 对手正在分析局面。当前进度：${formatAIProgress(aiProgress)}`; }
+        else if (isAnimating) { stageCaption.textContent = '行动处理中'; gameHint.textContent = '当前行动正在结算，请稍候。'; }
+        else if (selectedNode && !selectedNode.isDestroyed) {
+            stageCaption.textContent = '选择生长目标';
+            gameHint.textContent = legalAreaIds.size > 0
+                ? `已选择${selectedNode.isRoot ? '根节点' : '节点'} #${selectedNode.id}。地图已高亮 ${legalAreaIds.size} 个合法目标区域，点击其中一个完成生长。`
+                : `节点 #${selectedNode.id} 当前没有合法目标。请选择其他节点，或跳过回合。`;
         } else {
             stageCaption.textContent = '对局进行中';
-            gameHint.textContent = isAIThinking ? 'AI 对手正在思考…' : '选择己方可生长节点，查看合法目标区域。';
+            gameHint.textContent = `${game.currentTurn === 'red' ? '红方' : '蓝方'}行动：选择一个未冻结且可生长的己方节点，地图将显示合法目标区域。`;
         }
     }
 }
@@ -1350,6 +1561,7 @@ function fitReplayCanvas() {
     if (!replaySession || replayScreen.hidden) return;
     replayDrawer.fitToContainer(document.getElementById('replay-canvas-container'));
     renderReplayPosition(replaySession.getCurrentSnapshot(), replaySession.currentStep);
+    updateReplayZoomUI();
 }
 
 function redrawReplayForTheme() {
@@ -1499,6 +1711,18 @@ function renderReplayStats(gameState, snapshot) {
     return stats;
 }
 
+function updateReplayPlaybackStatus(state = null) {
+    if (!replayPlaybackStatus) return;
+    const isPlaying = state?.isPlaying ?? Boolean(replayController?.isPlaying);
+    const currentStep = state?.currentStep ?? replayController?.currentStep ?? 0;
+    const totalSteps = state?.totalSteps ?? replayController?.totalSteps ?? replaySession?.totalSteps ?? 0;
+    const status = isPlaying ? '正在播放'
+        : totalSteps > 0 && currentStep >= totalSteps ? '已到终局'
+        : currentStep === 0 ? '回放就绪' : '已暂停';
+    replayPlaybackStatus.textContent = status;
+    replayPlaybackStatus.dataset.state = isPlaying ? 'playing' : status === '已到终局' ? 'finished' : 'paused';
+}
+
 function renderReplayPosition(snapshot, step) {
     if (!replaySession || !replayMapManager || !replayMetadata) return;
     replayPreviewStep = null;
@@ -1542,6 +1766,8 @@ function renderReplayPosition(snapshot, step) {
             : '这是棋谱记录的第一个可恢复局面。';
     }
     replayActionDetail.append(title, subtitle, renderReplayStats(replayGame, snapshot));
+
+    updateReplayPlaybackStatus({ currentStep: step, totalSteps: replaySession.totalSteps });
 
     if (record) {
         const events = timelineEntry?.events || [];
@@ -1653,9 +1879,10 @@ function installValidatedReplay(validated, fileName = '存档') {
         ),
         audioScheduler: new ReplayAudioScheduler({ audioController: audio })
     });
-    replayAnimationController.setEnabled(settingsManager.get('animationEnabled'));
+    replayAnimationController.setStyle(settingsManager.get('animationStyle'));
     replayController = new ReplayController(replaySession, {
         onChange: event => {
+            updateReplayPlaybackStatus(event);
             if (event.type !== 'speed') renderReplayPosition(event.snapshot, event.currentStep);
         },
         animateStep: ({ toStep }) => replayAnimationController.playStep(toStep),
@@ -2046,6 +2273,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
             showFeedback('这是对手的节点，不能作为生长起点。', 'warning');
             selectedNodeId = null;
             renderGame();
+            updateUI();
             return;
         }
 
@@ -2054,6 +2282,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
             showFeedback('该节点本回合处于冻结状态，无法作为生长起点。', 'warning');
             selectedNodeId = null;
             renderGame();
+            updateUI();
             return;
         }
 
@@ -2062,6 +2291,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
             showFeedback('根节点不能作为分叉点再次生长。', 'warning');
             selectedNodeId = null;
             renderGame();
+            updateUI();
             return;
         }
 
@@ -2070,6 +2300,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         showFeedback(`已选中节点 #${clickedNode.id}，请选择高亮区域。`, 'info', 1500);
         console.log(`已选中父节点 ID: ${selectedNodeId}`);
         renderGame();
+        updateUI();
         return;
     }
 
@@ -2232,7 +2463,7 @@ function updateViewportModeUI() {
     if (gameScreen) gameScreen.dataset.viewportMode = drawer.mode;
     if (viewportModeHint) viewportModeHint.textContent = drawer.isLocked
         ? '锁定状态：点击地图进行游戏操作'
-        : '解锁状态：按住鼠标左键拖动地图；游戏操作暂时禁用';
+        : '解锁状态：按住鼠标左键拖动地图；也可使用中键或空格 + 左键平移';
 }
 function fitGameCanvas() {
     if (!canvasContainer || gameScreen.hidden) return;
@@ -2279,8 +2510,51 @@ gameCanvas.addEventListener('mouseleave', () => {
     if (hoverAreaId !== null) { hoverAreaId = null; renderGame(); }
 });
 
+function updateZoomAnchor(clientX, clientY) {
+    if (!canvasContainer) return;
+    const rect = canvasContainer.getBoundingClientRect();
+    zoomAnchorX = clientX - (rect.left + rect.width / 2);
+    zoomAnchorY = clientY - (rect.top + rect.height / 2);
+}
+function isKeyboardTextTarget(target) {
+    return Boolean(target?.closest?.('input, textarea, select, button, a, [role="button"], [contenteditable="true"], [role="textbox"]'));
+}
+let spacePanActive = false;
+document.addEventListener('keydown', event => {
+    if (event.code !== 'Space' || event.repeat || isKeyboardTextTarget(event.target) || (gameScreen.hidden && replayScreen.hidden)) return;
+    spacePanActive = true;
+    gameCanvas.classList.add('is-pan-mode');
+    document.getElementById('replayCanvas')?.classList.add('is-pan-mode');
+    if (!isKeyboardTextTarget(event.target)) event.preventDefault();
+});
+document.addEventListener('keyup', event => {
+    if (event.code !== 'Space') return;
+    spacePanActive = false;
+    gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked);
+    document.getElementById('replayCanvas')?.classList.remove('is-pan-mode');
+});
+window.addEventListener('blur', () => {
+    spacePanActive = false;
+    if (gameCanvas) gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked);
+    document.getElementById('replayCanvas')?.classList.remove('is-pan-mode');
+    finishPanGesture();
+});
+gameCanvas.addEventListener('contextmenu', event => {
+    if (event.button === 1 || !drawer.isLocked || spacePanActive) event.preventDefault();
+});
+gameCanvas.addEventListener('wheel', event => {
+    if (!canvasContainer || gameScreen.hidden) return;
+    event.preventDefault();
+    updateZoomAnchor(event.clientX, event.clientY);
+    const factor = Math.exp(-event.deltaY * 0.0015);
+    drawer.setZoom(drawer.zoom * factor, zoomAnchorX, zoomAnchorY);
+    updateZoomUI();
+}, { passive: false });
 gameCanvas.addEventListener('pointerdown', event => {
-    if (drawer.isLocked || event.button !== 0 || !canvasContainer) return;
+    const isMiddlePan = event.button === 1;
+    const isSpacePan = event.button === 0 && spacePanActive;
+    const isUnlockedPan = event.button === 0 && !drawer.isLocked;
+    if ((!isMiddlePan && !isSpacePan && !isUnlockedPan) || !canvasContainer) return;
     event.preventDefault();
     panGesture = {
         pointerId: event.pointerId,
@@ -2288,17 +2562,14 @@ gameCanvas.addEventListener('pointerdown', event => {
         startY: event.clientY,
         originX: drawer.offsetX,
         originY: drawer.offsetY,
-        moved: false
+        moved: false,
+        suppressClick: true
     };
     gameCanvas.setPointerCapture?.(event.pointerId);
     gameCanvas.classList.add('is-panning');
 });
 gameCanvas.addEventListener('pointermove', event => {
-    if (canvasContainer) {
-        const rect = canvasContainer.getBoundingClientRect();
-        zoomAnchorX = event.clientX - (rect.left + rect.width / 2);
-        zoomAnchorY = event.clientY - (rect.top + rect.height / 2);
-    }
+    updateZoomAnchor(event.clientX, event.clientY);
     if (!panGesture || panGesture.pointerId !== event.pointerId) return;
     const dx = event.clientX - panGesture.startX;
     const dy = event.clientY - panGesture.startY;
@@ -2311,9 +2582,11 @@ gameCanvas.addEventListener('pointermove', event => {
 function finishPanGesture(event) {
     if (!panGesture || (event && panGesture.pointerId !== event.pointerId)) return;
     const moved = panGesture.moved;
+    const suppressClick = panGesture.suppressClick;
     panGesture = null;
+    gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked || spacePanActive);
     gameCanvas.classList.remove('is-panning');
-    if (moved) {
+    if (moved || suppressClick) {
         suppressNextCanvasClick = true;
         window.setTimeout(() => { suppressNextCanvasClick = false; }, 0);
     }
@@ -2328,6 +2601,78 @@ gameCanvas.addEventListener('click', event => {
     }
 }, true);
 
+const replayCanvas = document.getElementById('replayCanvas');
+const replayCanvasContainer = document.getElementById('replay-canvas-container');
+let replayPanGesture = null;
+function updateReplayZoomUI() {
+    const level = document.getElementById('replay-zoom-level');
+    const zoomOut = document.getElementById('replay-zoom-out-btn');
+    const zoomIn = document.getElementById('replay-zoom-in-btn');
+    if (level) level.textContent = `${Math.round(replayDrawer.zoom * 100)}%`;
+    if (zoomOut) zoomOut.disabled = replayDrawer.zoom <= 0.5;
+    if (zoomIn) zoomIn.disabled = replayDrawer.zoom >= 2;
+}
+function resetReplayViewport(recalculateFit = false) {
+    if (recalculateFit) fitReplayCanvas();
+    replayDrawer.resetViewport();
+    updateReplayZoomUI();
+}
+document.getElementById('replay-zoom-out-btn')?.addEventListener('click', () => {
+    replayDrawer.setZoom(replayDrawer.zoom - 0.1);
+    updateReplayZoomUI();
+});
+document.getElementById('replay-zoom-in-btn')?.addEventListener('click', () => {
+    replayDrawer.setZoom(replayDrawer.zoom + 0.1);
+    updateReplayZoomUI();
+});
+document.getElementById('replay-fit-map-btn')?.addEventListener('click', () => resetReplayViewport(true));
+document.getElementById('replay-reset-viewport-btn')?.addEventListener('click', () => resetReplayViewport(false));
+replayCanvas?.addEventListener('wheel', event => {
+    if (!replayCanvasContainer || replayScreen.hidden) return;
+    event.preventDefault();
+    const rect = replayCanvasContainer.getBoundingClientRect();
+    const anchorX = event.clientX - (rect.left + rect.width / 2);
+    const anchorY = event.clientY - (rect.top + rect.height / 2);
+    replayDrawer.setZoom(replayDrawer.zoom * Math.exp(-event.deltaY * 0.0015), anchorX, anchorY);
+    updateReplayZoomUI();
+}, { passive: false });
+replayCanvas?.addEventListener('contextmenu', event => {
+    if (event.button === 1 || spacePanActive) event.preventDefault();
+});
+replayCanvas?.addEventListener('pointerdown', event => {
+    if ((event.button !== 1 && !(event.button === 0 && spacePanActive)) || !replayCanvasContainer) return;
+    event.preventDefault();
+    replayPanGesture = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        originX: replayDrawer.offsetX,
+        originY: replayDrawer.offsetY,
+        moved: false
+    };
+    replayCanvas.setPointerCapture?.(event.pointerId);
+    replayCanvas.classList.add('is-panning');
+});
+replayCanvas?.addEventListener('pointermove', event => {
+    if (!replayPanGesture || replayPanGesture.pointerId !== event.pointerId) return;
+    const dx = event.clientX - replayPanGesture.startX;
+    const dy = event.clientY - replayPanGesture.startY;
+    if (Math.hypot(dx, dy) > 3) replayPanGesture.moved = true;
+    if (replayPanGesture.moved) {
+        event.preventDefault();
+        replayDrawer.setPan(replayPanGesture.originX + dx, replayPanGesture.originY + dy);
+    }
+});
+function finishReplayPanGesture(event) {
+    if (!replayPanGesture || (event && replayPanGesture.pointerId !== event.pointerId)) return;
+    replayPanGesture = null;
+    replayCanvas?.classList.remove('is-panning');
+}
+replayCanvas?.addEventListener('pointerup', finishReplayPanGesture);
+replayCanvas?.addEventListener('pointercancel', finishReplayPanGesture);
+replayCanvas?.addEventListener('lostpointercapture', finishReplayPanGesture);
+updateReplayZoomUI();
+
 if ('ResizeObserver' in window && canvasContainer) {
     const canvasResizeObserver = new ResizeObserver(() => {
         fitGameCanvas();
@@ -2341,3 +2686,107 @@ updateViewportModeUI();
 updateZoomUI();
 document.documentElement.dataset.treeGrowAppReady = 'true';
 document.documentElement.dataset.treeGrowAiWorkerAvailable = String(Boolean(aiWorkerClient?.available));
+
+
+// Mobile two-finger gestures: one finger remains a normal game click; two
+// fingers pan and pinch-zoom the live or replay map.
+const gameTouchPoints = new Map();
+let gamePinchGesture = null;
+let gameTouchGestureSuppressed = false;
+gameCanvas.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch') return;
+    gameTouchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (gameTouchPoints.size !== 2 || !canvasContainer) return;
+    const entries = [...gameTouchPoints.entries()];
+    const [a, b] = entries.map(([, point]) => point);
+    const rect = canvasContainer.getBoundingClientRect();
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    gamePinchGesture = {
+        pointerIds: entries.map(([id]) => id),
+        startDistance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+        startZoom: drawer.zoom, startOffsetX: drawer.offsetX, startOffsetY: drawer.offsetY,
+        startCenter: center,
+        anchorX: center.x - (rect.left + rect.width / 2),
+        anchorY: center.y - (rect.top + rect.height / 2)
+    };
+    for (const [id] of entries) { try { gameCanvas.setPointerCapture(id); } catch {} }
+    gameTouchGestureSuppressed = true;
+    event.preventDefault();
+});
+gameCanvas.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'touch' || !gameTouchPoints.has(event.pointerId)) return;
+    gameTouchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!gamePinchGesture?.pointerIds.includes(event.pointerId)) return;
+    const points = gamePinchGesture.pointerIds.map(id => gameTouchPoints.get(id));
+    if (points.some(point => !point)) return;
+    const [a, b] = points, center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    drawer.setPan(gamePinchGesture.startOffsetX, gamePinchGesture.startOffsetY);
+    drawer.setZoom(gamePinchGesture.startZoom * distance / gamePinchGesture.startDistance,
+        gamePinchGesture.anchorX, gamePinchGesture.anchorY);
+    drawer.setPan(drawer.offsetX + center.x - gamePinchGesture.startCenter.x,
+        drawer.offsetY + center.y - gamePinchGesture.startCenter.y);
+    updateZoomUI();
+    event.preventDefault();
+});
+function finishGameTouchGesture(event) {
+    if (event.pointerType !== 'touch' || !gameTouchPoints.has(event.pointerId)) return;
+    if (gamePinchGesture?.pointerIds.includes(event.pointerId)) gamePinchGesture = null;
+    gameTouchPoints.delete(event.pointerId);
+    if (gameTouchPoints.size === 0 && gameTouchGestureSuppressed) {
+        suppressNextCanvasClick = true;
+        window.setTimeout(() => {
+            suppressNextCanvasClick = false;
+            gameTouchGestureSuppressed = false;
+        }, 0);
+    }
+}
+gameCanvas.addEventListener('pointerup', finishGameTouchGesture);
+gameCanvas.addEventListener('pointercancel', finishGameTouchGesture);
+gameCanvas.addEventListener('lostpointercapture', finishGameTouchGesture);
+
+const replayTouchPoints = new Map();
+let replayPinchGesture = null;
+replayCanvas?.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch' || !replayCanvasContainer) return;
+    replayTouchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (replayTouchPoints.size !== 2) return;
+    const entries = [...replayTouchPoints.entries()];
+    const [a, b] = entries.map(([, point]) => point);
+    const rect = replayCanvasContainer.getBoundingClientRect();
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    replayPinchGesture = {
+        pointerIds: entries.map(([id]) => id),
+        startDistance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+        startZoom: replayDrawer.zoom, startOffsetX: replayDrawer.offsetX, startOffsetY: replayDrawer.offsetY,
+        startCenter: center,
+        anchorX: center.x - (rect.left + rect.width / 2),
+        anchorY: center.y - (rect.top + rect.height / 2)
+    };
+    for (const [id] of entries) { try { replayCanvas.setPointerCapture(id); } catch {} }
+    event.preventDefault();
+});
+replayCanvas?.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'touch' || !replayTouchPoints.has(event.pointerId)) return;
+    replayTouchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!replayPinchGesture?.pointerIds.includes(event.pointerId)) return;
+    const points = replayPinchGesture.pointerIds.map(id => replayTouchPoints.get(id));
+    if (points.some(point => !point)) return;
+    const [a, b] = points, center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    replayDrawer.setPan(replayPinchGesture.startOffsetX, replayPinchGesture.startOffsetY);
+    replayDrawer.setZoom(replayPinchGesture.startZoom * distance / replayPinchGesture.startDistance,
+        replayPinchGesture.anchorX, replayPinchGesture.anchorY);
+    replayDrawer.setPan(replayDrawer.offsetX + center.x - replayPinchGesture.startCenter.x,
+        replayDrawer.offsetY + center.y - replayPinchGesture.startCenter.y);
+    updateReplayZoomUI();
+    event.preventDefault();
+});
+function finishReplayTouchGesture(event) {
+    if (event.pointerType !== 'touch' || !replayTouchPoints.has(event.pointerId)) return;
+    replayPinchGesture = null;
+    replayTouchPoints.delete(event.pointerId);
+}
+replayCanvas?.addEventListener('pointerup', finishReplayTouchGesture);
+replayCanvas?.addEventListener('pointercancel', finishReplayTouchGesture);
+replayCanvas?.addEventListener('lostpointercapture', finishReplayTouchGesture);

@@ -1,7 +1,9 @@
 import {
+    FREEZE_ANIMATION_DURATION_MS,
     GROWTH_ANIMATION_DURATION_MS,
     getCombatAnimationDurationMs
 } from '../presentation/AnimationDurations.js';
+import { getStyledAnimationDurationMs, normalizeAnimationStyle } from '../presentation/AnimationStyle.js';
 
 function getNodes(snapshot) {
     const nodes = snapshot?.gameState?.nodes;
@@ -27,7 +29,8 @@ function createPreCombatNodes(beforeNodes, addedNodes) {
  * Derives presentation-only animation data from validated before/after
  * snapshots. It never executes or mutates game rules.
  */
-export function createReplayAnimationTimeline(session, step) {
+export function createReplayAnimationTimeline(session, step, { animationStyle = 'B' } = {}) {
+    animationStyle = normalizeAnimationStyle(animationStyle);
     if (!session || typeof session.getSnapshotViewAt !== 'function' ||
         typeof session.getTimelineEntryAt !== 'function' ||
         !Number.isInteger(step) || step < 1 || step > session.totalSteps) {
@@ -53,10 +56,10 @@ export function createReplayAnimationTimeline(session, step) {
         if (node && parent) {
             segments.push(Object.freeze({
                 type: 'growth',
-                duration: GROWTH_ANIMATION_DURATION_MS,
+                duration: getStyledAnimationDurationMs(GROWTH_ANIMATION_DURATION_MS, animationStyle),
                 nodes: preCombatNodes,
                 animationState: Object.freeze({
-                    type: 'growth', nodeId: node.id, parentId: parent.id, progress: 0
+                    type: 'growth', nodeId: node.id, parentId: parent.id, progress: 0, style: animationStyle
                 })
             }));
         }
@@ -92,10 +95,20 @@ export function createReplayAnimationTimeline(session, step) {
             });
             segments.push(Object.freeze({
                 type: 'combat',
-                duration: getCombatAnimationDurationMs(affectedNodes.length),
+                duration: getStyledAnimationDurationMs(getCombatAnimationDurationMs(affectedNodes.length), animationStyle),
                 nodes: allNodes,
-                combatState: Object.freeze({ type: 'combat', event, progress: 0 })
+                combatState: Object.freeze({ type: 'combat', event, progress: 0, style: animationStyle })
             }));
+        } else if (freezeTargetId !== null) {
+            const frozenNode = afterById.get(freezeTargetId);
+            if (frozenNode?.isFrozen) {
+                segments.push(Object.freeze({
+                    type: 'freeze',
+                    duration: getStyledAnimationDurationMs(FREEZE_ANIMATION_DURATION_MS, animationStyle),
+                    nodes: afterNodes,
+                    animationState: Object.freeze({ type: 'freeze', nodeId: frozenNode.id, progress: 0, style: animationStyle })
+                }));
+            }
         }
     }
 

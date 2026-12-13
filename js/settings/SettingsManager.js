@@ -1,11 +1,12 @@
 const SETTINGS_VERSION=1;
-export const DEFAULT_SETTINGS=Object.freeze({theme:'dark',animationEnabled:true,soundEnabled:true,soundVolume:0.32});
+export const DEFAULT_SETTINGS=Object.freeze({theme:'dark',animationStyle:'B',soundEnabled:true,soundVolume:0.32});
 const STORAGE_KEY='treeGrow:settings',LEGACY_THEME_KEY='treeGrow:theme';
 function isPlainObject(v){return v!==null&&typeof v==='object'&&!Array.isArray(v);}
 function normalizeSetting(key,value){
  switch(key){
   case 'theme':if(value!=='dark'&&value!=='light')throw new TypeError('主题设置无效');return value;
-  case 'animationEnabled':case 'soundEnabled':if(typeof value!=='boolean')throw new TypeError(`设置 ${key} 必须是布尔值`);return value;
+  case 'animationStyle':if(!['A','B','C'].includes(value))throw new TypeError('动效风格必须是 A、B 或 C');return value;
+  case 'soundEnabled':if(typeof value!=='boolean')throw new TypeError(`设置 ${key} 必须是布尔值`);return value;
   case 'soundVolume':if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>1)throw new RangeError('音量必须是 0 到 1 之间的数字');return value;
   default:return undefined;
  }
@@ -25,6 +26,7 @@ export class SettingsManager{
   let data=input;if(typeof input==='string'){try{data=JSON.parse(input);}catch{throw new TypeError('设置文件不是有效的 JSON');}}
   if(!isPlainObject(data)||data.version!==SETTINGS_VERSION||!isPlainObject(data.settings))throw new TypeError('不支持的设置文件格式或版本');
   const next={...DEFAULT_SETTINGS};for(const [key,value] of Object.entries(data.settings)){if(!Object.hasOwn(DEFAULT_SETTINGS,key))continue;next[key]=normalizeSetting(key,value);}
+  if(!Object.hasOwn(data.settings,'animationStyle')&&data.settings.animationEnabled===false)next.animationStyle='A';
   this.settings=next;this.#applyAll('import');this.#save();return this.getAll();
  }
  #load(){
@@ -32,6 +34,7 @@ export class SettingsManager{
   if(raw!==null){
    try{const data=JSON.parse(raw);if(isPlainObject(data)&&data.version===SETTINGS_VERSION&&isPlainObject(data.settings)){
     for(const key of Object.keys(DEFAULT_SETTINGS)){try{if(Object.hasOwn(data.settings,key))this.settings[key]=normalizeSetting(key,data.settings[key]);}catch{this.settings[key]=DEFAULT_SETTINGS[key];}}
+    if(!Object.hasOwn(data.settings,'animationStyle')&&data.settings.animationEnabled===false)this.settings.animationStyle='A';
     return;
    }}catch{}
    this.#save();return;
