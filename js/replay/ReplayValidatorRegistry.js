@@ -35,6 +35,11 @@ export class ReplayValidatorRegistry {
         return definition;
     }
 
+    isSupported({ modeId, rulesetId, rulesVersion }) {
+        const key = `${modeId}:${rulesetId}`;
+        return this.#validators.get(key)?.supportedVersions.includes(rulesVersion) === true;
+    }
+
     resolve({ modeId, rulesetId, rulesVersion, allowUnsupportedRulesVersion = false }) {
         requireId(modeId, 'modeId');
         requireId(rulesetId, 'rulesetId');
