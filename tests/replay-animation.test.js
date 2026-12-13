@@ -138,3 +138,12 @@ test('changing replay speed during an active action updates its clock without sc
  assert.equal(c.isPlaying,false);
  assert.equal(scheduled.size,0);
 });
+
+test('replay timeline applies the selected global style to event segments',()=>{
+ const s=sessionFor({beforeNodes:[node(1,'red',null)],afterNodes:[node(1,'red',null,[2]),node(2,'red',1)],action:growthAction});
+ const minimal=createReplayAnimationTimeline(s,1,{animationStyle:'A'});
+ const immersive=createReplayAnimationTimeline(s,1,{animationStyle:'C'});
+ assert.equal(minimal.segments[0].animationState.style,'A');
+ assert.equal(immersive.segments[0].animationState.style,'C');
+ assert.ok(minimal.segments[0].duration<immersive.segments[0].duration);
+});
