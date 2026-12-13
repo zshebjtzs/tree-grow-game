@@ -11,6 +11,8 @@ import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { PresentationController } from './presentation/PresentationController.js';
 import { createCombatEvent } from './presentation/CombatEvent.js';
+import { ClassicCombatEventPresenter } from './presentation/ClassicCombatEventPresenter.js';
+import { RuleEventPresenterRegistry } from './presentation/RuleEventPresenterRegistry.js';
 import { getCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
 import { normalizeAnimationStyle } from './presentation/AnimationStyle.js';
 import { AudioController } from './presentation/AudioController.js';
@@ -549,6 +551,8 @@ const aiExplanationDetails = document.getElementById('ai-explanation-details');
 const aiExplanationStats = document.getElementById('ai-explanation-stats');
 
 presentation = new PresentationController({ render: () => renderGame() });
+const ruleEventPresenters = new RuleEventPresenterRegistry();
+ruleEventPresenters.register({ modeId: CLASSIC_MODE.id, eventType: 'combat', presenter: new ClassicCombatEventPresenter() });
 const audio = new AudioController();
 function applyGlobalSetting(key, value) {
     if (key === 'theme') applyTheme(value, false);
@@ -965,9 +969,10 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         const combat = ruleset.resolveCombat(game, newNode, rivalNode);
         const nodesToDelete = [...new Set(combat.nodesToDelete)];
         const combatEvent = createCombatEvent(game, newNode, rivalNode, combat);
+        const combatPresentation = ruleEventPresenters.present(CLASSIC_MODE.id, combatEvent);
         matchTracker?.recordCombat(combatEvent, combat);
-        showCombatExplanation(combatEvent);
-        showFeedback(combatEvent.title, 'warning', 2600);
+        showCombatExplanation(combatPresentation);
+        showFeedback(combatPresentation.title, 'warning', 2600);
         audio.play('combat');
 
         const finishCombat = () => {
