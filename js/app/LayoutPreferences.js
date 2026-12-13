@@ -21,7 +21,7 @@ function normalizeValue(key, value) {
     }
     if (key === 'statusbarHeight') {
         if (!Number.isFinite(value)) throw new TypeError('statusbarHeight must be finite');
-        return Math.max(56, Math.min(220, Math.round(value)));
+        return Math.max(56, Math.min(160, Math.round(value)));
     }
     throw new TypeError(`Unknown layout preference: ${key}`);
 }
