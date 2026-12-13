@@ -632,7 +632,8 @@ html[data-theme="light"] .clock-hud-status{color:#71877c}
     .game-header-actions{width:100%;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
     .game-header-actions .turn-controls{justify-content:flex-start}
     .game-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(52vh,1fr) auto auto;gap:7px;overflow:visible}
-    .game-stage{grid-column:1;grid-row:1;min-height:52vh}
+    .game-workspace>.game-stage{grid-column:1;grid-row:1}
+    .game-stage{min-height:52vh}
     .match-sidebar-left{grid-column:1;grid-row:2;width:auto;max-width:none}
     .match-sidebar-right{grid-column:1;grid-row:3;width:auto;max-width:none}
     .game-workspace>.sidebar-resize-handle{display:none}
