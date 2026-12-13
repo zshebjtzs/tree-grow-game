@@ -611,6 +611,8 @@ html[data-theme="light"] .clock-hud-status{color:#71877c}
 .replay-sidebar-right .replay-action-list{min-height:0}
 .replay-board-column{grid-column:3;grid-row:1}
 .match-sidebar-left{grid-column:1;grid-row:1}
+/* Keep the map in its dedicated center column when either resize handle is hidden. */
+.game-workspace>.game-stage{grid-column:3;grid-row:1}
 .game-workspace>.sidebar-resize-handle[data-resize-handle="left"]{grid-column:2;grid-row:1}
 .game-workspace>.sidebar-resize-handle[data-resize-handle="right"]{grid-column:4;grid-row:1}
 .replay-sidebar-left{grid-column:1;grid-row:1}
