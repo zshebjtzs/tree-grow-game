@@ -30,3 +30,19 @@ test('game and replay canvases support two-pointer pan and pinch zoom', async ()
     assert.match(main, /startDistance/);
     assert.match(main, /pointerType !== 'touch'/);
 });
+
+test('compact sidebars remain full-height edge rails and expand as side drawers', async () => {
+    const css = await read('../css/style.css');
+    assert.ok(css.includes('.game-workspace[data-layout-mode="compact"]>.match-sidebar:not([open]){'));
+    assert.ok(css.includes('width:44px;height:auto;min-height:0;max-height:none;flex:0 0 44px'));
+    assert.ok(css.includes('.game-workspace[data-layout-mode="compact"]>.match-sidebar-left{left:8px;right:auto}'));
+    assert.ok(css.includes('.game-workspace[data-layout-mode="compact"]>.match-sidebar-right{right:8px;left:auto}'));
+    assert.ok(css.includes('.replay-content[data-layout-mode="compact"]>.replay-sidebar:not([open]){'));
+    assert.ok(!css.includes('Use a bottom sheet for the live status panel'));
+});
+test('match HUD height is fixed to its manual preference and cannot flex with map zoom', async () => {
+    const css = await read('../css/style.css');
+    assert.ok(css.includes('flex:0 0 var(--statusbar-height,76px);flex-shrink:0'));
+    assert.ok(css.includes('max-height:var(--statusbar-height,76px)'));
+    assert.ok(css.includes('.game-screen{height:100vh;height:100dvh;min-height:0;overflow:hidden}'));
+});
