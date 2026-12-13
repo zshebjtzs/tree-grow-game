@@ -19,13 +19,12 @@ function requireIdentifier(value, field) {
 }
 
 function readSourceVersion(data) {
-    const rulesVersion = Number.isInteger(data.rulesVersion)
-        ? data.rulesVersion
-        : Number.isInteger(data.rulesetVersion)
-            ? data.rulesetVersion
-            : Number.isInteger(data.matchHistory?.rulesetVersion)
-                ? data.matchHistory.rulesetVersion
-                : null;
+    const rulesVersion = Number.isInteger(data.rulesVersion) ? data.rulesVersion : null;
+    const historicalRulesetVersion = Number.isInteger(data.rulesetVersion)
+        ? data.rulesetVersion
+        : Number.isInteger(data.matchHistory?.rulesetVersion)
+            ? data.matchHistory.rulesetVersion
+            : rulesVersion;
     return Object.freeze({
         schemaVersion: data.schemaVersion ?? null,
         gameVersion: typeof data.gameVersion === 'string' ? data.gameVersion : null,
@@ -34,7 +33,9 @@ function readSourceVersion(data) {
         rulesetId: typeof data.rulesetId === 'string' ? data.rulesetId : null,
         mapGeneratorVersion: Number.isInteger(data.mapGeneratorVersion) ? data.mapGeneratorVersion : null,
         rulesVersion,
-        rulesetVersion: rulesVersion
+        // Preserve the pre-v3 compatibility field independently. Historical
+        // dataset checks use it to detect conflicts with embedded history.
+        rulesetVersion: historicalRulesetVersion
     });
 }
 
@@ -88,7 +89,7 @@ export function migrateSaveData(rawData) {
         identity = {
             modeId: 'classic',
             rulesetId: 'classic',
-            rulesVersion: source.rulesVersion ?? 1
+            rulesVersion: source.rulesVersion ?? (Number.isInteger(rawData.matchHistory?.rulesetVersion) ? rawData.matchHistory.rulesetVersion : 1)
         };
     }
 
@@ -136,7 +137,7 @@ export function migrateSaveData(rawData) {
     const unknownSourceFields = [];
     if (source.gameVersion === null && source.engineVersion === null) unknownSourceFields.push('engineVersion');
     if (source.mapGeneratorVersion === null) unknownSourceFields.push('mapGeneratorVersion');
-    if (source.rulesVersion === null) unknownSourceFields.push('rulesVersion');
+    if (source.rulesVersion === null && source.rulesetVersion === null) unknownSourceFields.push('rulesVersion');
 
     return {
         data: {
