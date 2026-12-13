@@ -41,3 +41,22 @@ export function normalizeClockConfig(config) {
 
     return Object.freeze({ initialTimeMs, incrementMs });
 }
+
+/** Validate optional clock metadata shared by normal saves and replays. */
+export function normalizeClockSaveData(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid clock save: expected an object');
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) throw new TypeError('Invalid clock save: expected a plain object');
+    if (value.version !== 1) throw new TypeError('Invalid clock save: unsupported version');
+    const config = normalizeClockConfig(value.config);
+    const remaining = value.remainingMs;
+    if (!remaining || typeof remaining !== 'object' || Array.isArray(remaining)) throw new TypeError('Invalid clock save: remainingMs must contain both sides');
+    const remainingPrototype = Object.getPrototypeOf(remaining);
+    if (remainingPrototype !== Object.prototype && remainingPrototype !== null) throw new TypeError('Invalid clock save: remainingMs must be a plain object');
+    for (const side of ['red', 'blue']) {
+        if (!Number.isSafeInteger(remaining[side]) || remaining[side] < 0) {
+            throw new TypeError(`Invalid clock save: remainingMs.${side} must be a non-negative safe integer`);
+        }
+    }
+    return Object.freeze({ version: 1, config, remainingMs: Object.freeze({ red: remaining.red, blue: remaining.blue }) });
+}

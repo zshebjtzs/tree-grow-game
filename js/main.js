@@ -34,7 +34,7 @@ import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 import { SettingsManager } from './settings/SettingsManager.js';
 import { MatchClock } from './clock/MatchClock.js';
-import { normalizeClockConfig } from './clock/ClockConfig.js';
+import { CLOCK_PRESETS, normalizeClockConfig, normalizeClockSaveData } from './clock/ClockConfig.js';
 
 // 1. 初始化各模块
 const appState = new AppState();
@@ -178,6 +178,16 @@ const redDifficultyGroup = document.getElementById('red-difficulty-group');
 const blueDifficultyGroup = document.getElementById('blue-difficulty-group');
 const areaCountInput = document.getElementById('area-count-input');
 const generationSeedInput = document.getElementById('generation-seed-input');
+const clockEnabledInput = document.getElementById('clock-enabled-input');
+const clockPresetSelect = document.getElementById('clock-preset-select');
+const clockCustomFields = document.getElementById('clock-custom-fields');
+const clockInitialMinutesInput = document.getElementById('clock-initial-minutes');
+const clockInitialSecondsInput = document.getElementById('clock-initial-seconds');
+const clockIncrementSecondsInput = document.getElementById('clock-increment-seconds');
+const clockHud = document.getElementById('clock-hud');
+const redClockValue = document.getElementById('red-clock-value');
+const blueClockValue = document.getElementById('blue-clock-value');
+const clockHudStatus = document.getElementById('clock-hud-status');
 function isAIPlayer(side) {
     return Boolean(activeMatchConfig && isAIControlled(activeMatchConfig, side));
 }
@@ -219,6 +229,67 @@ function applyMapSetupConfig(config) {
     areaCountInput.value = String(config.areaCount);
     generationSeedInput.value = config.seed == null ? '' : String(config.seed);
 }
+function syncClockSetupFields() {
+    if (clockCustomFields) clockCustomFields.hidden =
+        !clockEnabledInput?.checked || clockPresetSelect?.value !== 'custom';
+}
+function readClockSetupConfig() {
+    if (!clockEnabledInput?.checked) return null;
+    if (clockPresetSelect.value !== 'custom') {
+        const preset = CLOCK_PRESETS.find(item => item.id === clockPresetSelect.value);
+        if (!preset) throw new TypeError('请选择有效的棋钟预设方案。');
+        return normalizeClockConfig(preset);
+    }
+    const minutes = Number(clockInitialMinutesInput.value);
+    const seconds = Number(clockInitialSecondsInput.value);
+    const incrementSeconds = Number(clockIncrementSecondsInput.value);
+    if (!Number.isInteger(minutes) || !Number.isInteger(seconds) ||
+        !Number.isInteger(incrementSeconds) || minutes < 0 || seconds < 0 ||
+        seconds > 59 || incrementSeconds < 0 || incrementSeconds > 120) {
+        throw new TypeError('自定义棋钟时间格式无效。');
+    }
+    return normalizeClockConfig({
+        initialTimeMs: (minutes * 60 + seconds) * 1000,
+        incrementMs: incrementSeconds * 1000
+    });
+}
+function formatClockTime(milliseconds) {
+    const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+    return `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
+}
+function renderClockHUD(snapshot = matchClock?.getSnapshot()) {
+    if (!clockHud) return;
+    const enabled = Boolean(matchClock && snapshot);
+    clockHud.hidden = !enabled;
+    if (!enabled) return;
+    redClockValue.textContent = formatClockTime(snapshot.remainingMs.red);
+    blueClockValue.textContent = formatClockTime(snapshot.remainingMs.blue);
+    for (const [side, element] of [['red', redClockValue.parentElement], ['blue', blueClockValue.parentElement]]) {
+        element.dataset.active = String(snapshot.activeSide === side && snapshot.status === 'active');
+        element.dataset.low = String(snapshot.remainingMs[side] <= 30_000);
+    }
+    if (snapshot.status === 'paused') clockHudStatus.textContent = '已暂停 · 继续对局后恢复计时';
+    else if (snapshot.status === 'timeout') clockHudStatus.textContent = '超时 · 对局已结束';
+    else if (snapshot.status === 'finished') clockHudStatus.textContent = '对局结束';
+    else if (snapshot.activeSide) clockHudStatus.textContent = `${snapshot.activeSide === 'red' ? '红方' : '蓝方'}计时中`;
+    else clockHudStatus.textContent = 'AI 思考或等待回合 · 玩家计时暂停';
+}
+function getClockSaveData() {
+    if (!matchClock) return null;
+    if (!['finished', 'timeout'].includes(matchClock.status) && !matchClock.refresh()) return null;
+    const config = matchLifecycle.current?.config?.clock;
+    if (!config) throw new TypeError('当前对局的棋钟配置缺失');
+    return normalizeClockSaveData({ version: 1, config, remainingMs: matchClock.getSnapshot().remainingMs });
+}
+clockEnabledInput?.addEventListener('change', syncClockSetupFields);
+clockPresetSelect?.addEventListener('change', syncClockSetupFields);
+syncClockSetupFields();
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        matchClock?.refresh();
+        renderClockHUD();
+    }
+});
 const startGameBtn = document.getElementById('start-game-btn');
 const menuScreen = document.getElementById('menu-screen');
 const setupScreen = document.getElementById('setup-screen');
@@ -351,12 +422,14 @@ function startClassicMatchContext(config, mapConfig, clockConfig = null) {
     if (normalizedClockConfig && mode.capabilities.clock) {
         const clock = new MatchClock(normalizedClockConfig, {
             onTimeout: loser => finishMatch(loser === 'red' ? 'blue' : 'red', 'timeout'),
-            onChange: () => {}
+            onChange: snapshot => renderClockHUD(snapshot)
         });
         matchClock = clock;
+        renderClockHUD();
         context.registerCleanup(() => {
             clock.dispose();
             if (matchClock === clock) matchClock = null;
+            renderClockHUD(null);
         });
     }
     return context;
@@ -899,6 +972,7 @@ function updateUndoControls() {
 
 function updateUI() {
     if (pauseBtn) { pauseBtn.textContent = isPaused ? '继续' : '暂停'; pauseBtn.disabled = gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking; }
+    renderClockHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
     if (redNodeCount) redNodeCount.textContent = String(game.getAliveNodesByOwner('red').length);
@@ -1003,6 +1077,8 @@ async function getGameBlob() {
         alert('请先完成双方基地选择并正式开始游戏，再进行保存。');
         return null;
     }
+    const clockSave = getClockSaveData();
+    if (matchClock && !clockSave) return null;
     const data = {
         schemaVersion: 2,
         gameState: game.toJSON(),
@@ -1020,7 +1096,8 @@ async function getGameBlob() {
         matchTracker: matchTracker?.toJSON() || null,
         matchHistory: matchHistory?.toJSON() || null,
         undoManager: undoManager?.toJSON() || null,
-        lastMatchResult
+        lastMatchResult,
+        ...(clockSave ? { clock: clockSave } : {})
     };
     return encodeSaveFile(data);
 }
@@ -1139,6 +1216,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         const restoredTracker = MatchTracker.fromJSON(data.matchTracker) ||
             MatchTracker.start(restoredGame, restoredConfig, { historyIncomplete: true });
         const restoredResult = data.lastMatchResult || null;
+        const restoredClock = data.clock == null ? null : normalizeClockSaveData(data.clock);
         const restoredSnapshot = {
             gameState: restoredGame.toJSON(),
             matchTracker: restoredTracker?.toJSON() || null,
@@ -1163,13 +1241,23 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         startClassicMatchContext(restoredConfig, {
             areaCount: restoredMapAreas.length,
             seed: data.generationSeed ?? null
-        });
+        }, restoredClock?.config ?? null);
+        if (restoredClock && !restoredGame.isGameOver && data.gamePhase === 'playing') {
+            matchClock?.restorePaused({
+                remainingMs: restoredClock.remainingMs,
+                activeSide: isAIControlled(restoredConfig, restoredGame.currentTurn)
+                    ? null
+                    : restoredGame.currentTurn
+            });
+        } else if (restoredGame.isGameOver) {
+            matchClock?.finish();
+        }
         if (combatTimeoutId !== null) {
             clearTimeout(combatTimeoutId);
             combatTimeoutId = null;
         }
         isAnimating = false;
-        isPaused = false;
+        isPaused = Boolean(restoredClock && data.gamePhase === 'playing' && !restoredGame.isGameOver);
         dyingNodes = [];
         clearCombatExplanation();
         mapManager.areas = restoredMapManager.areas;
@@ -1219,7 +1307,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         } else {
             showAppScreen('game');
         }
-        if (isAIPlayer(game.currentTurn) && gamePhase === 'playing' && !game.isGameOver) {
+        if (!isPaused && isAIPlayer(game.currentTurn) && gamePhase === 'playing' && !game.isGameOver) {
             triggerAITurn();
         }
         console.log('【读档成功】已恢复之前进度！');
@@ -1752,8 +1840,10 @@ function updateMenuUI() {
 }
 
 function persistLastMatch() {
-    if (game.isGameOver || !['selectBlue', 'playing'].includes(gamePhase) || !redBaseId) return;
     if (isAnimating || isAIThinking) return;
+    const clockSave = getClockSaveData();
+    if (matchClock && !clockSave) return;
+    if (game.isGameOver || !['selectBlue', 'playing'].includes(gamePhase) || !redBaseId) return;
     try {
         localStorage.setItem(LAST_MATCH_KEY, JSON.stringify({
             schemaVersion: 2, gameState: game.toJSON(), mapSeeds: mapManager.seeds,
@@ -1765,7 +1855,8 @@ function persistLastMatch() {
             matchTracker: matchTracker?.toJSON() || null,
             matchHistory: matchHistory?.toJSON() || null,
             undoManager: undoManager?.toJSON() || null,
-            lastMatchResult
+            lastMatchResult,
+            ...(clockSave ? { clock: clockSave } : {})
         }));
     } catch (error) { console.warn('最近对局自动保存失败：', error); }
 }
@@ -1775,9 +1866,10 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
     loadRequestId++;
     const config = createRematchConfig(configOverride || readSetupConfig());
     const selectedMapConfig = mapConfigOverride || readMapSetupConfig();
+    const selectedClockConfig = clockConfigOverride === undefined ? readClockSetupConfig() : clockConfigOverride;
     const nextAreaCount = selectedMapConfig.areaCount;
     const nextGenerationSeed = selectedMapConfig.seed == null ? createRandomSeed() : normalizeSeed(selectedMapConfig.seed);
-    startClassicMatchContext(config, { areaCount: nextAreaCount, seed: nextGenerationSeed }, clockConfigOverride);
+    startClassicMatchContext(config, { areaCount: nextAreaCount, seed: nextGenerationSeed }, selectedClockConfig);
     mapAreaCount = nextAreaCount;
     generationSeed = nextGenerationSeed;
     applyMapSetupConfig({ areaCount: mapAreaCount, seed: selectedMapConfig.seed });
@@ -1854,7 +1946,10 @@ continueGameBtn.addEventListener('click', () => {
     }
 });
 loadMenuBtn.addEventListener('click', loadGame);
-startGameBtn.addEventListener('click', () => beginNewMatch());
+startGameBtn.addEventListener('click', () => {
+    try { beginNewMatch(); }
+    catch (error) { alert(error?.message || '对局配置无效，请检查输入。'); }
+});
 
 const tutorialController = new TutorialController({
     onExit: () => showAppScreen('menu')
@@ -1869,7 +1964,8 @@ document.getElementById('tutorial-menu-btn').addEventListener('click', () => {
 resultMenuBtn.addEventListener('click', () => { isPaused = false; showAppScreen('menu'); });
 resultRematchBtn.addEventListener('click', () => {
     if (!activeMatchConfig) return;
-    beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed });
+    beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed },
+        matchLifecycle.current?.config?.clock ?? null);
 });
 
 // ==========================================
@@ -2007,6 +2103,8 @@ pauseBtn.addEventListener('click', () => {
     else matchClock?.resume();
     audio.play(isPaused ? 'pause' : 'resume');
     selectedNodeId = null; updateUI(); renderGame();
+    if (!isPaused && isAIPlayer(game.currentTurn)) triggerAITurn();
+    persistLastMatch();
 });
 restartBtn.addEventListener('click', () => {
     if (isAnimating || isAIThinking || !confirm('重新开始将结束当前对局并生成新地图，是否继续？')) return;
@@ -2014,7 +2112,15 @@ restartBtn.addEventListener('click', () => {
 });
 menuBtn.addEventListener('click', () => {
     if (isAnimating || isAIThinking || !confirm('返回主菜单？当前对局会自动保存，可从主菜单继续。')) return;
-    isPaused = false; selectedNodeId = null; showAppScreen('menu');
+    if (matchClock) {
+        matchClock.pause();
+        isPaused = true;
+        persistLastMatch();
+    } else {
+        isPaused = false;
+    }
+    selectedNodeId = null;
+    showAppScreen('menu');
 });
 document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !gameScreen.hidden && pauseBtn && !pauseBtn.disabled) pauseBtn.click();

@@ -193,3 +193,17 @@ test('accepts every canonical AI difficulty in replay save metadata', () => {
         assert.equal(result.metadata.difficulty, difficulty);
     }
 });
+
+test('validates optional clock metadata without creating a live replay clock', () => {
+    const { data } = createFixture();
+    data.clock = { version: 1, config: { initialTimeMs: 300_000, incrementMs: 5_000 }, remainingMs: { red: 245_000, blue: 180_000 } };
+    const result = ReplaySaveValidator.validate(data);
+    assert.deepEqual(result.metadata.clock, data.clock);
+    assert.deepEqual(result.data.clock, data.clock);
+});
+
+test('rejects malformed optional clock metadata during replay import', () => {
+    const { data } = createFixture();
+    data.clock = { version: 1, config: { initialTimeMs: 10_000, incrementMs: 0 }, remainingMs: { red: 1, blue: 1 } };
+    assert.throws(() => ReplaySaveValidator.validate(data), /initialTimeMs/);
+});

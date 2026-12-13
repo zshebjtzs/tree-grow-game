@@ -4,6 +4,7 @@ import { MatchTracker } from '../game/MatchTracker.js';
 import { MapManager } from '../core/MapManager.js';
 import { getMatchMode } from '../app/MatchSides.js';
 import { migrateSaveData } from '../storage/SaveMigration.js';
+import { normalizeClockSaveData } from '../clock/ClockConfig.js';
 
 // Compare JSON-shaped values without constructing two additional full-size
 // serialized strings. Object key order is not semantically significant.
@@ -68,6 +69,7 @@ export class ReplaySaveValidator {
             throw new TypeError('存档迁移结果无效');
         }
         const data = migration.data;
+        const clockSave = data.clock == null ? null : normalizeClockSaveData(data.clock);
         if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length < 20 || data.mapSeeds.length > 100 ||
             (data.areaCount != null && data.areaCount !== data.mapSeeds.length) ||
             (data.generationSeed != null && (!Number.isInteger(data.generationSeed) || data.generationSeed < 0 || data.generationSeed > 0xffffffff)) ||
@@ -200,7 +202,8 @@ export class ReplaySaveValidator {
             // The validated MatchHistory instance is returned separately. Keeping
             // the parsed JSON reference here avoids another full history clone.
             matchTracker: currentSnapshot.matchTracker,
-            lastMatchResult: currentSnapshot.lastMatchResult
+            lastMatchResult: currentSnapshot.lastMatchResult,
+            ...(clockSave ? { clock: clockSave } : {})
         };
         return {
             data: normalizedData,
@@ -219,6 +222,7 @@ export class ReplaySaveValidator {
                 areaCount: data.areaCount ?? data.mapSeeds.length,
                 generationSeed: data.generationSeed ?? null,
                 mapGeneratorVersion: data.mapGeneratorVersion ?? null,
+                clock: clockSave,
                 migration: migration.report
             }
         };

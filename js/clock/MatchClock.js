@@ -125,6 +125,26 @@ export class MatchClock {
         return true;
     }
 
+    /** Restore persisted balances without starting the clock. */
+    restorePaused({ remainingMs, activeSide = null }) {
+        if (this.#disposed || this.#status !== 'waiting') return false;
+        if (!remainingMs || typeof remainingMs !== 'object' || Array.isArray(remainingMs)) {
+            throw new TypeError('Invalid restored clock balances');
+        }
+        for (const side of SIDES) {
+            if (!Number.isSafeInteger(remainingMs[side]) || remainingMs[side] < 0) {
+                throw new TypeError(`Invalid restored clock balance for ${side}`);
+            }
+        }
+        if (activeSide !== null) requireSide(activeSide);
+        this.#remaining = { red: remainingMs.red, blue: remainingMs.blue };
+        this.#activeSide = activeSide;
+        this.#lastStartedAt = null;
+        this.#status = 'paused';
+        this.#notify();
+        return true;
+    }
+
     /** Refreshes elapsed time synchronously before accepting a human action. */
     refresh() {
         if (this.#disposed || ['finished', 'timeout'].includes(this.#status)) return false;

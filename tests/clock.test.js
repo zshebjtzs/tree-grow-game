@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MatchClock } from '../js/clock/MatchClock.js';
-import { CLOCK_PRESETS, normalizeClockConfig } from '../js/clock/ClockConfig.js';
+import { CLOCK_PRESETS, normalizeClockConfig, normalizeClockSaveData } from '../js/clock/ClockConfig.js';
 
 class FakeTime {
     now = 0;
@@ -130,4 +130,34 @@ test('finish and dispose are idempotent and release scheduled callbacks', () => 
     assert.equal(fake.callbacks.size, 0);
     assert.equal(clock.dispose(), true);
     assert.equal(clock.dispose(), false);
+});
+
+test('validates versioned clock save metadata and incremented balances', () => {
+    const saved = normalizeClockSaveData({ version: 1, config, remainingMs: { red: 31_000, blue: 12_345 } });
+    assert.deepEqual(saved, { version: 1, config, remainingMs: { red: 31_000, blue: 12_345 } });
+    assert.throws(() => normalizeClockSaveData({ version: 2, config, remainingMs: { red: 1, blue: 1 } }), TypeError);
+    assert.throws(() => normalizeClockSaveData({ version: 1, config, remainingMs: { red: -1, blue: 1 } }), TypeError);
+    assert.throws(() => normalizeClockSaveData({ version: 1, config, remainingMs: { red: 1, blue: NaN } }), TypeError);
+});
+
+test('restores a saved clock paused and resumes only after explicit user action', () => {
+    const fake = new FakeTime(), clock = createClock(fake);
+    assert.equal(clock.restorePaused({ remainingMs: { red: 12_000, blue: 24_000 }, activeSide: 'red' }), true);
+    assert.equal(clock.status, 'paused');
+    fake.advance(5_000);
+    assert.deepEqual(clock.getSnapshot().remainingMs, { red: 12_000, blue: 24_000 });
+    assert.equal(clock.resume(), true);
+    fake.advance(2_000);
+    assert.equal(clock.getSnapshot().remainingMs.red, 10_000);
+    clock.dispose();
+});
+
+test('restores AI turns paused without activating either clock', () => {
+    const fake = new FakeTime(), clock = createClock(fake);
+    clock.restorePaused({ remainingMs: { red: 20_000, blue: 15_000 }, activeSide: null });
+    assert.equal(clock.status, 'paused');
+    assert.equal(clock.resume(), true);
+    fake.advance(10_000);
+    assert.deepEqual(clock.getSnapshot().remainingMs, { red: 20_000, blue: 15_000 });
+    clock.dispose();
 });
