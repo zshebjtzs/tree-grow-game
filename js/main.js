@@ -1445,6 +1445,7 @@ function fitReplayCanvas() {
     if (!replaySession || replayScreen.hidden) return;
     replayDrawer.fitToContainer(document.getElementById('replay-canvas-container'));
     renderReplayPosition(replaySession.getCurrentSnapshot(), replaySession.currentStep);
+    updateReplayZoomUI();
 }
 
 function redrawReplayForTheme() {
