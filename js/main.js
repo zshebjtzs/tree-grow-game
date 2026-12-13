@@ -69,6 +69,7 @@ applyLayoutPreferenceStyles();
 
 function updateWorkspaceLayoutMode(workspace) {
     const rect = workspace.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const nextMode = rect.width < 1040 || rect.height < 620 ? 'compact' : 'wide';
     if (workspace.dataset.layoutMode === nextMode) return;
     workspace.dataset.layoutMode = nextMode;
