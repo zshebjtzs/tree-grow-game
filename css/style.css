@@ -824,12 +824,9 @@ html[data-animation-style="C"] #result-screen:not([hidden]) .result-hero h1{anim
 }
 
 
-/* Keep sidebars usable when the manually enlarged status HUD consumes vertical space.
-   The match shell may scroll, but the workspace itself must retain a usable height. */
+/* When vertical space is tight, scroll the match shell instead of overlaying sidebars. */
 .game-screen{
     height:auto;min-height:100vh;min-height:100dvh;
     overflow-x:hidden;overflow-y:auto
 }
-.game-workspace{
-    flex:1 0 280px;min-height:280px
-}
+.game-workspace{flex:1 0 280px;min-height:280px}
