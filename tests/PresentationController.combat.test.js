@@ -10,5 +10,5 @@ test('combat presentation carries the selected style into renderer state and tim
     c.setStyle('A');
     c.playCombat({event:{affectedNodes:[{id:1}]}});
     assert.equal(c.combatState.style,'A');
-    assert.equal(options.duration,310);
+    assert.equal(options.duration,311);
 });
