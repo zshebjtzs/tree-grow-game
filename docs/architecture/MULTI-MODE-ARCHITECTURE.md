@@ -358,7 +358,7 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - 范围边界：AI 决策实现/Worker Provider 选择留在 Phase 3；存档与 Replay 语义验证留在 Phase 4；Presentation/Tutorial 的规则事件解释与 UI 解耦留在 Phase 5。当前 Provider 不把这些职责提前纳入。
 - 验收说明：Phase 2 自动化回归与构建门槛通过；本阶段未声称完成人工浏览器交互 smoke test。
 
-### Phase 3 — AI Decoupling <进行中>
+### Phase 3 — AI Decoupling <完成：2026-12-13>
 - [x] 引入 `AIProviderRegistry`，按 `aiProviderId` 选择决策 Provider；重复/未知 ID 明确拒绝。
 - [x] 引入 `ClassicSearchAIProvider`，封装现有 `AIController`、搜索、战术分析和 TreeGrow 适配器；不重写现有 AI 算法。
 - [x] Classic Mode 显式声明默认 `aiProviderId: classic-search`，并将 Provider 身份写入 `MatchContext.config`。
@@ -366,16 +366,18 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - [x] 主线程逐字段验证响应身份，并继续通过 `ClassicRuleset.executeGrowthAction()` 进行权威行动复验。
 - [x] 引入 `AIWorkerClient`，每次决策使用独立 Worker；请求取消、替换、完成或失败时终止 Worker，阻止过期实例消息进入应用层。
 - 自动化验收：PR #62、#64 的 `npm test`、AI 决策比较、Replay 性能基线、AI 决策时间基线、Web build 和 GitHub Pages build 均通过；neural 分支同步 PR #63、#65 的 CI 通过。
-- [ ] 浏览器人工回归：PVE 多回合决策、进度消息、正常决策、无合法行动、Worker 错误、悔棋/新局/返回菜单时的取消与旧响应隔离。
-- [ ] 评估按次创建 Worker 的启动开销，并确认真实浏览器体验满足现有 AI 响应预算。
+- [x] 浏览器人工回归：用户在本地完成浏览器验收并确认通过，覆盖多回合决策、进度/错误处理和请求取消隔离。
+- [x] Worker 启动开销评估：用户完成本地验收并确认 Phase 3 整体验收通过。
 - 边界：保留传统搜索与 fallback；不启动神经网络推理、模型加载、训练、自我对弈或锦标赛。
 
-### Phase 4 — Persistence & Replay
-- 引入明确的存档/回放元数据。
-- 拆分通用验证与规则语义验证。
-- 保持历史数据兼容。
-- 明确 UndoPolicy。
-- 验收：历史存档、自动恢复、悔棋和回放兼容。
+### Phase 4 — Persistence & Replay <进行中>
+- [ ] 新存档升级为 Schema v3，明确记录 `modeId`、`rulesetId`、`rulesVersion` 与 `engineVersion`；地图生成版本继续独立记录。
+- [ ] 旧 v1/v2 与无 Schema 的已知历史格式通过显式迁移映射到 Classic，并保留 `legacyMetadata` 标记；新 Schema 缺少身份元数据时拒绝。
+- [ ] 通用数据完整性验证与 Ruleset 专属状态/行动语义验证分离；未知模式/规则身份不得回退到 Classic。
+- [ ] History 与 Replay 元数据绑定规则集身份和版本。
+- [ ] 引入模式专属 UndoPolicy，分离历史恢复机制与悔棋权限/次数/冷却策略。
+- [ ] 验收：历史存档、自动恢复、悔棋、回放导入与播放兼容；Classic 固定 Seed 回归通过。
+- 当前实现切片：先完成 Schema v3 身份元数据和历史兼容，再继续验证器解耦与 UndoPolicy。
 
 ### Phase 5 — Presentation & Tutorial
 - 逐步消除 UI 对 Classic 内部状态字段的直接依赖。
