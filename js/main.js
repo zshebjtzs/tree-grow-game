@@ -2385,19 +2385,22 @@ function isKeyboardTextTarget(target) {
 }
 let spacePanActive = false;
 document.addEventListener('keydown', event => {
-    if (event.code !== 'Space' || event.repeat || isKeyboardTextTarget(event.target) || gameScreen.hidden) return;
+    if (event.code !== 'Space' || event.repeat || isKeyboardTextTarget(event.target) || (gameScreen.hidden && replayScreen.hidden)) return;
     spacePanActive = true;
     gameCanvas.classList.add('is-pan-mode');
+    document.getElementById('replayCanvas')?.classList.add('is-pan-mode');
     if (!isKeyboardTextTarget(event.target)) event.preventDefault();
 });
 document.addEventListener('keyup', event => {
     if (event.code !== 'Space') return;
     spacePanActive = false;
     gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked);
+    document.getElementById('replayCanvas')?.classList.remove('is-pan-mode');
 });
 window.addEventListener('blur', () => {
     spacePanActive = false;
     if (gameCanvas) gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked);
+    document.getElementById('replayCanvas')?.classList.remove('is-pan-mode');
     finishPanGesture();
 });
 gameCanvas.addEventListener('contextmenu', event => {
@@ -2461,6 +2464,78 @@ gameCanvas.addEventListener('click', event => {
         event.preventDefault();
     }
 }, true);
+
+const replayCanvas = document.getElementById('replayCanvas');
+const replayCanvasContainer = document.getElementById('replay-canvas-container');
+let replayPanGesture = null;
+function updateReplayZoomUI() {
+    const level = document.getElementById('replay-zoom-level');
+    const zoomOut = document.getElementById('replay-zoom-out-btn');
+    const zoomIn = document.getElementById('replay-zoom-in-btn');
+    if (level) level.textContent = `${Math.round(replayDrawer.zoom * 100)}%`;
+    if (zoomOut) zoomOut.disabled = replayDrawer.zoom <= 0.5;
+    if (zoomIn) zoomIn.disabled = replayDrawer.zoom >= 2;
+}
+function resetReplayViewport(recalculateFit = false) {
+    if (recalculateFit) fitReplayCanvas();
+    replayDrawer.resetViewport();
+    updateReplayZoomUI();
+}
+document.getElementById('replay-zoom-out-btn')?.addEventListener('click', () => {
+    replayDrawer.setZoom(replayDrawer.zoom - 0.1);
+    updateReplayZoomUI();
+});
+document.getElementById('replay-zoom-in-btn')?.addEventListener('click', () => {
+    replayDrawer.setZoom(replayDrawer.zoom + 0.1);
+    updateReplayZoomUI();
+});
+document.getElementById('replay-fit-map-btn')?.addEventListener('click', () => resetReplayViewport(true));
+document.getElementById('replay-reset-viewport-btn')?.addEventListener('click', () => resetReplayViewport(false));
+replayCanvas?.addEventListener('wheel', event => {
+    if (!replayCanvasContainer || replayScreen.hidden) return;
+    event.preventDefault();
+    const rect = replayCanvasContainer.getBoundingClientRect();
+    const anchorX = event.clientX - (rect.left + rect.width / 2);
+    const anchorY = event.clientY - (rect.top + rect.height / 2);
+    replayDrawer.setZoom(replayDrawer.zoom * Math.exp(-event.deltaY * 0.0015), anchorX, anchorY);
+    updateReplayZoomUI();
+}, { passive: false });
+replayCanvas?.addEventListener('contextmenu', event => {
+    if (event.button === 1 || spacePanActive) event.preventDefault();
+});
+replayCanvas?.addEventListener('pointerdown', event => {
+    if ((event.button !== 1 && !(event.button === 0 && spacePanActive)) || !replayCanvasContainer) return;
+    event.preventDefault();
+    replayPanGesture = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        originX: replayDrawer.offsetX,
+        originY: replayDrawer.offsetY,
+        moved: false
+    };
+    replayCanvas.setPointerCapture?.(event.pointerId);
+    replayCanvas.classList.add('is-panning');
+});
+replayCanvas?.addEventListener('pointermove', event => {
+    if (!replayPanGesture || replayPanGesture.pointerId !== event.pointerId) return;
+    const dx = event.clientX - replayPanGesture.startX;
+    const dy = event.clientY - replayPanGesture.startY;
+    if (Math.hypot(dx, dy) > 3) replayPanGesture.moved = true;
+    if (replayPanGesture.moved) {
+        event.preventDefault();
+        replayDrawer.setPan(replayPanGesture.originX + dx, replayPanGesture.originY + dy);
+    }
+});
+function finishReplayPanGesture(event) {
+    if (!replayPanGesture || (event && replayPanGesture.pointerId !== event.pointerId)) return;
+    replayPanGesture = null;
+    replayCanvas?.classList.remove('is-panning');
+}
+replayCanvas?.addEventListener('pointerup', finishReplayPanGesture);
+replayCanvas?.addEventListener('pointercancel', finishReplayPanGesture);
+replayCanvas?.addEventListener('lostpointercapture', finishReplayPanGesture);
+updateReplayZoomUI();
 
 if ('ResizeObserver' in window && canvasContainer) {
     const canvasResizeObserver = new ResizeObserver(() => {
