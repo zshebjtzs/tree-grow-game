@@ -126,17 +126,19 @@ export class ReplaySaveValidator {
             validateGenericSnapshotShape(actionRecord.after, `棋谱第 ${index + 1} 步`);
             previousSnapshot = actionRecord.after;
         }
-        if (!same(previousSnapshot, currentSnapshot)) {
-            throw new TypeError('棋谱末端快照与存档当前棋盘不一致');
-        }
-
-        // Ruleset-specific validation is an explicit second stage.
+        // Run the selected semantic validator before the final tip comparison.
+        // This preserves actionable rule/state errors instead of masking them
+        // behind a generic mismatch when the current snapshot itself is malformed.
         const currentGame = validateRulesetReplay({
             data,
             history,
             mapManager,
             areaIds
         });
+
+        if (!same(previousSnapshot, currentSnapshot)) {
+            throw new TypeError('棋谱末端快照与存档当前棋盘不一致');
+        }
 
         if (history.historyIncomplete && warnings.length === 0) {
             warnings.push('该棋谱只包含一个不完整历史段；历史起点之前的行动不可恢复。');
