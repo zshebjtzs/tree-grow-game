@@ -675,5 +675,5 @@ html[data-theme="light"] .clock-hud-status{color:#71877c}
 .replay-board-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;min-width:0}
 .replay-viewport-controls{display:flex;align-items:center;gap:5px}
 .replay-canvas-container{touch-action:none}
-#replayCanvas{touch-action:none;user-select:none;-webkit-user-select:none}
+#replayCanvas{user-select:none;-webkit-user-select:none}
 @media(max-width:560px){.replay-board-tools{width:100%;justify-content:space-between}.replay-viewport-controls{gap:3px}.replay-viewport-controls .fit-button{padding:0 6px}}
