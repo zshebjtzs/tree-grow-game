@@ -13,3 +13,13 @@ test('style changes apply to subsequent growth animation metadata and duration',
     assert.equal(c.animationState.style,'C');
     assert.equal(played.duration,378);
 });
+
+test('freeze presentation carries the selected style into renderer state',()=>{
+    let played;
+    const c=new PresentationController({animationController:{isRunning:false,play(options){played=options;},cancel(){}}});
+    c.setStyle('C');
+    c.playFreeze({node:{id:4,x:12,y:18}});
+    assert.equal(c.animationState.type,'freeze');
+    assert.equal(c.animationState.style,'C');
+    assert.equal(played.duration,486);
+});
