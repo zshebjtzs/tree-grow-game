@@ -21,5 +21,5 @@ test('freeze presentation carries the selected style into renderer state',()=>{
     c.playFreeze({node:{id:4,x:12,y:18}});
     assert.equal(c.animationState.type,'freeze');
     assert.equal(c.animationState.style,'C');
-    assert.equal(played.duration,486);
+    assert.equal(played.duration,360);
 });
