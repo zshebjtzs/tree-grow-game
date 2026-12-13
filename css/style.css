@@ -820,3 +820,14 @@ html[data-animation-style="C"] #result-screen:not([hidden]) .result-hero h1{anim
     height:var(--statusbar-height,76px);min-height:var(--statusbar-height,76px);
     max-height:var(--statusbar-height,76px);overflow:auto;overscroll-behavior:contain
 }
+
+
+/* Keep sidebars usable when the manually enlarged status HUD consumes vertical space.
+   The match shell may scroll, but the workspace itself must retain a usable height. */
+.game-screen{
+    height:auto;min-height:100vh;min-height:100dvh;
+    overflow-x:hidden;overflow-y:auto
+}
+.game-workspace{
+    flex:1 0 280px;min-height:280px
+}
