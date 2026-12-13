@@ -58,7 +58,7 @@ function validateSnapshot(snapshot, mapManager, areaIds, redBaseId, blueBaseId) 
 }
 
 export class ReplaySaveValidator {
-    static validate(rawData, { migration: suppliedMigration = null } = {}) {
+    static validate(rawData, { migration: suppliedMigration = null, allowUnsupportedRulesVersion = false } = {}) {
         if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
             throw new TypeError('存档必须是 JSON 对象');
         }
@@ -71,7 +71,8 @@ export class ReplaySaveValidator {
         const data = migration.data;
         // Until additional modes register persistence providers, only the
         // explicitly supported Classic identity may enter the Classic path.
-        if (data.modeId !== 'classic' || data.rulesetId !== 'classic' || data.rulesVersion !== 1) {
+        if (data.modeId !== 'classic' || data.rulesetId !== 'classic' ||
+            (!allowUnsupportedRulesVersion && data.rulesVersion !== 1)) {
             throw new TypeError('当前版本不支持该存档对应的游戏模式或规则版本');
         }
         const clockSave = data.clock == null ? null : normalizeClockSaveData(data.clock);
@@ -228,6 +229,7 @@ export class ReplaySaveValidator {
                 modeId: data.modeId,
                 rulesetId: data.rulesetId,
                 rulesVersion: data.rulesVersion,
+                rulesVersionSupported: data.rulesVersion === 1,
                 engineVersion: data.engineVersion,
                 legacyMetadata: data.legacyMetadata === true,
                 mode: getMatchMode({ players: playersConfig }),
