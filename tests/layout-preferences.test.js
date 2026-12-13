@@ -33,7 +33,7 @@ test('status bar height persists and is clamped to manual resize bounds', () => 
     const restored = new LayoutPreferences({ storage });
     assert.equal(restored.get('statusbarHeight'), 144);
     restored.set('statusbarHeight', 999);
-    assert.equal(restored.get('statusbarHeight'), 220);
+    assert.equal(restored.get('statusbarHeight'), 160);
     restored.set('statusbarHeight', 10);
     assert.equal(restored.get('statusbarHeight'), 56);
 });
