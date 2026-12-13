@@ -2381,7 +2381,7 @@ function updateZoomAnchor(clientX, clientY) {
     zoomAnchorY = clientY - (rect.top + rect.height / 2);
 }
 function isKeyboardTextTarget(target) {
-    return Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]'));
+    return Boolean(target?.closest?.('input, textarea, select, button, a, [role="button"], [contenteditable="true"], [role="textbox"]'));
 }
 let spacePanActive = false;
 document.addEventListener('keydown', event => {
