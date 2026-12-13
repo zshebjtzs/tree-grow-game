@@ -12,6 +12,7 @@ import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { PresentationController } from './presentation/PresentationController.js';
 import { createCombatEvent } from './presentation/CombatEvent.js';
 import { getCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
+import { normalizeAnimationStyle } from './presentation/AnimationStyle.js';
 import { AudioController } from './presentation/AudioController.js';
 import { MatchTracker } from './game/MatchTracker.js';
 import { MatchHistory } from './game/MatchHistory.js';
@@ -551,7 +552,7 @@ presentation = new PresentationController({ render: () => renderGame() });
 const audio = new AudioController();
 function applyGlobalSetting(key, value) {
     if (key === 'theme') applyTheme(value, false);
-    else if (key === 'animationEnabled') { presentation.animations.setEnabled(value); replayAnimationController?.setEnabled(value); }
+    else if (key === 'animationStyle') { const style = normalizeAnimationStyle(value); presentation.setStyle(style); replayAnimationController?.setStyle(style); document.documentElement.dataset.animationStyle = style; }
     else if (key === 'soundEnabled') { audio.setMuted(!value); syncAudioControls(); }
     else if (key === 'soundVolume') { audio.setVolume(value); syncAudioControls(); }
 }
@@ -629,21 +630,21 @@ syncAudioControls();
 settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
 
 const settingsModal=document.getElementById('global-settings-modal'),settingsDialog=settingsModal?.querySelector('.settings-dialog');
-const settingsTheme=document.getElementById('setting-theme'),settingsAnimation=document.getElementById('setting-animation'),settingsSound=document.getElementById('setting-sound'),settingsVolume=document.getElementById('setting-volume'),settingsVolumeValue=document.getElementById('setting-volume-value'),settingsStatus=document.getElementById('settings-status');
+const settingsTheme=document.getElementById('setting-theme'),settingsAnimationStyle=document.getElementById('setting-animation-style'),settingsSound=document.getElementById('setting-sound'),settingsVolume=document.getElementById('setting-volume'),settingsVolumeValue=document.getElementById('setting-volume-value'),settingsStatus=document.getElementById('settings-status');
 let settingsReturnFocus=null;
-function syncSettingsDialog(){if(!settingsManager)return;const v=settingsManager.getAll();settingsTheme.value=v.theme;settingsAnimation.checked=v.animationEnabled;settingsSound.checked=v.soundEnabled;settingsVolume.value=String(v.soundVolume);settingsVolumeValue.textContent=`${Math.round(v.soundVolume*100)}%`;}
+function syncSettingsDialog(){if(!settingsManager)return;const v=settingsManager.getAll();settingsTheme.value=v.theme;settingsAnimationStyle.value=v.animationStyle;settingsSound.checked=v.soundEnabled;settingsVolume.value=String(v.soundVolume);settingsVolumeValue.textContent=`${Math.round(v.soundVolume*100)}%`;}
 function setSettingsStatus(message,isError=false){settingsStatus.textContent=message;settingsStatus.dataset.error=String(isError);}
 function openSettings(){if(!settingsModal||!settingsDialog)return;settingsReturnFocus=document.activeElement;syncSettingsDialog();setSettingsStatus('');settingsModal.hidden=false;settingsDialog.focus();}
 function closeSettings(){if(!settingsModal||settingsModal.hidden)return;settingsModal.hidden=true;settingsReturnFocus?.focus?.();}
 document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',openSettings));document.querySelectorAll('[data-close-settings]').forEach(e=>e.addEventListener('click',closeSettings));document.getElementById('settings-close-btn')?.addEventListener('click',closeSettings);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsModal&&!settingsModal.hidden)closeSettings();});
-settingsTheme?.addEventListener('change',()=>settingsManager.set('theme',settingsTheme.value));settingsAnimation?.addEventListener('change',()=>settingsManager.set('animationEnabled',settingsAnimation.checked));
+settingsTheme?.addEventListener('change',()=>settingsManager.set('theme',settingsTheme.value));settingsAnimationStyle?.addEventListener('change',()=>settingsManager.set('animationStyle',settingsAnimationStyle.value));
 settingsSound?.addEventListener('change',()=>{settingsManager.set('soundEnabled',settingsSound.checked);if(settingsSound.checked)audio.unlock().then(()=>audio.play('resume'));else audio.stopAll();});
 settingsVolume?.addEventListener('input',()=>{settingsManager.set('soundVolume',Number(settingsVolume.value));settingsVolumeValue.textContent=`${Math.round(Number(settingsVolume.value)*100)}%`;});
 document.getElementById('settings-export-btn')?.addEventListener('click',()=>{const blob=new Blob([settingsManager.export()],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tree-grow-settings.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setSettingsStatus('设置文件已导出。');});
 const settingsImportFile=document.getElementById('settings-import-file');document.getElementById('settings-import-btn')?.addEventListener('click',()=>settingsImportFile?.click());
 settingsImportFile?.addEventListener('change',async()=>{const file=settingsImportFile.files?.[0];if(!file)return;try{settingsManager.import(await file.text());syncSettingsDialog();setSettingsStatus('设置已导入并立即生效。');}catch(error){setSettingsStatus(error.message||'设置导入失败。',true);}finally{settingsImportFile.value='';}});
-document.getElementById('settings-reset-btn')?.addEventListener('click',()=>{if(!confirm('恢复默认设置？这将覆盖当前的主题、动画和音效偏好。'))return;settingsManager.reset();syncSettingsDialog();setSettingsStatus('已恢复默认设置。');});
+document.getElementById('settings-reset-btn')?.addEventListener('click',()=>{if(!confirm('恢复默认设置？这将覆盖当前的主题、动效风格和音效偏好。'))return;settingsManager.reset();syncSettingsDialog();setSettingsStatus('已恢复默认设置。');});
 settingsManager.subscribe(()=>{if(settingsModal&&!settingsModal.hidden)syncSettingsDialog();});syncSettingsDialog();
 
 function showFeedback(message, type = 'info', duration = 1900) {
@@ -1874,7 +1875,7 @@ function installValidatedReplay(validated, fileName = '存档') {
         ),
         audioScheduler: new ReplayAudioScheduler({ audioController: audio })
     });
-    replayAnimationController.setEnabled(settingsManager.get('animationEnabled'));
+    replayAnimationController.setStyle(settingsManager.get('animationStyle'));
     replayController = new ReplayController(replaySession, {
         onChange: event => {
             updateReplayPlaybackStatus(event);
