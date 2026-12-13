@@ -34,9 +34,89 @@ import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 import { SettingsManager } from './settings/SettingsManager.js';
 import { MatchClock } from './clock/MatchClock.js';
+import { LayoutPreferences } from './app/LayoutPreferences.js';
 import { CLOCK_PRESETS, normalizeClockConfig, createClockSaveData } from './clock/ClockConfig.js';
 
 // 1. 初始化各模块
+
+const layoutPreferences = new LayoutPreferences();
+function applyLayoutPreferenceStyles() {
+    const preferences = layoutPreferences.getAll();
+    for (const workspace of document.querySelectorAll('[data-layout-workspace]')) {
+        workspace.style.setProperty('--left-sidebar-width', `${preferences.leftSidebarWidth}px`);
+        workspace.style.setProperty('--right-sidebar-width', `${preferences.rightSidebarWidth}px`);
+        for (const sidebar of workspace.querySelectorAll('[data-sidebar]')) {
+            const side = sidebar.dataset.sidebar;
+            sidebar.open = preferences[`${side}SidebarOpen`];
+        }
+        for (const handle of workspace.querySelectorAll('[data-resize-handle]')) {
+            const side = handle.dataset.resizeHandle;
+            const sidebar = workspace.querySelector(`[data-sidebar="${side}"]`);
+            handle.hidden = !sidebar?.open;
+            handle.setAttribute('aria-valuenow', String(preferences[`${side}SidebarWidth`]));
+        }
+    }
+}
+applyLayoutPreferenceStyles();
+for (const sidebar of document.querySelectorAll('[data-sidebar]')) {
+    sidebar.addEventListener('toggle', () => {
+        const key = `${sidebar.dataset.sidebar}SidebarOpen`;
+        layoutPreferences.set(key, sidebar.open);
+        const workspace = sidebar.closest('[data-layout-workspace]');
+        const handle = workspace?.querySelector(`[data-resize-handle="${sidebar.dataset.sidebar}"]`);
+        if (handle) handle.hidden = !sidebar.open;
+    });
+}
+let sidebarResizeGesture = null;
+function updateSidebarWidth(side, value) {
+    const key = `${side}SidebarWidth`;
+    layoutPreferences.set(key, value);
+    const width = layoutPreferences.get(key);
+    for (const workspace of document.querySelectorAll('[data-layout-workspace]')) {
+        workspace.style.setProperty(`--${side}-sidebar-width`, `${width}px`);
+        const handle = workspace.querySelector(`[data-resize-handle="${side}"]`);
+        if (handle) handle.setAttribute('aria-valuenow', String(width));
+    }
+}
+for (const handle of document.querySelectorAll('[data-resize-handle]')) {
+    handle.addEventListener('pointerdown', event => {
+        if (window.matchMedia('(max-width: 900px)').matches) return;
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const side = handle.dataset.resizeHandle;
+        sidebarResizeGesture = {
+            pointerId: event.pointerId,
+            side,
+            startX: event.clientX,
+            startWidth: layoutPreferences.get(`${side}SidebarWidth`),
+            handle
+        };
+        handle.classList.add('is-resizing');
+        handle.setPointerCapture?.(event.pointerId);
+    });
+    handle.addEventListener('pointermove', event => {
+        if (!sidebarResizeGesture || sidebarResizeGesture.pointerId !== event.pointerId) return;
+        const delta = event.clientX - sidebarResizeGesture.startX;
+        const direction = sidebarResizeGesture.side === 'left' ? 1 : -1;
+        updateSidebarWidth(sidebarResizeGesture.side, sidebarResizeGesture.startWidth + delta * direction);
+    });
+    const finishSidebarResize = event => {
+        if (!sidebarResizeGesture || (event && sidebarResizeGesture.pointerId !== event.pointerId)) return;
+        sidebarResizeGesture.handle.classList.remove('is-resizing');
+        sidebarResizeGesture = null;
+    };
+    handle.addEventListener('pointerup', finishSidebarResize);
+    handle.addEventListener('pointercancel', finishSidebarResize);
+    handle.addEventListener('lostpointercapture', finishSidebarResize);
+    handle.addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const side = handle.dataset.resizeHandle;
+        const direction = event.key === 'ArrowRight' ? 1 : -1;
+        updateSidebarWidth(side, layoutPreferences.get(`${side}SidebarWidth`) + direction * (event.shiftKey ? 32 : 12));
+    });
+}
+
 const appState = new AppState();
 const modeRegistry = new ModeRegistry();
 modeRegistry.register(CLASSIC_MODE);
