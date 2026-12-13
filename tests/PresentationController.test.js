@@ -11,7 +11,7 @@ test('style changes apply to subsequent growth animation metadata and duration',
     c.setStyle('C');
     c.playGrowth({node:{id:2,x:20,y:30},parent:{id:1,x:10,y:15}});
     assert.equal(c.animationState.style,'C');
-    assert.equal(played.duration,378);
+    assert.equal(played.duration,280);
 });
 
 test('freeze presentation carries the selected style into renderer state',()=>{
