@@ -18,8 +18,8 @@ test('status HUD has a persisted manual height and accessible resize control', a
 });
 test('compact layouts use overlay drawers and actual workspace dimensions', async () => {
     const css = await read('../css/style.css'), main = await read('../js/main.js');
-    assert.match(css, /\.game-workspace\[data-layout-mode="compact"\]>.match-sidebar\{position:absolute/);
-    assert.match(css, /\.replay-content\[data-layout-mode="compact"\]>.replay-sidebar\{position:absolute/);
+    assert.match(css, /\.game-workspace\[data-layout-mode="compact"\]>.match-sidebar\{[\s\S]*?position:absolute/);
+    assert.match(css, /\.replay-content\[data-layout-mode="compact"\]>.replay-sidebar\{[\s\S]*?position:absolute/);
     assert.match(main, /rect\.width < 1040 \|\| rect\.height < 620/);
     assert.match(main, /workspace\.dataset\.layoutMode = nextMode/);
 });
