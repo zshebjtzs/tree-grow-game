@@ -285,11 +285,14 @@ clockEnabledInput?.addEventListener('change', syncClockSetupFields);
 clockPresetSelect?.addEventListener('change', syncClockSetupFields);
 syncClockSetupFields();
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
+    if (document.hidden) {
+        persistLastMatch();
+    } else {
         matchClock?.refresh();
         renderClockHUD();
     }
 });
+window.addEventListener('pagehide', () => persistLastMatch());
 const startGameBtn = document.getElementById('start-game-btn');
 const menuScreen = document.getElementById('menu-screen');
 const setupScreen = document.getElementById('setup-screen');
@@ -2111,7 +2114,8 @@ pauseBtn.addEventListener('click', () => {
 });
 restartBtn.addEventListener('click', () => {
     if (isAnimating || isAIThinking || !confirm('重新开始将结束当前对局并生成新地图，是否继续？')) return;
-    beginNewMatch();
+    beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed },
+        matchLifecycle.current?.config?.clock ?? null);
 });
 menuBtn.addEventListener('click', () => {
     if (isAnimating || isAIThinking || !confirm('返回主菜单？当前对局会自动保存，可从主菜单继续。')) return;
