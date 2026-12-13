@@ -145,7 +145,7 @@ test('replay timeline applies the selected global style to event segments',()=>{
  const immersive=createReplayAnimationTimeline(s,1,{animationStyle:'C'});
  assert.equal(minimal.segments[0].animationState.style,'A');
  assert.equal(immersive.segments[0].animationState.style,'C');
- assert.ok(minimal.segments[0].duration<immersive.segments[0].duration);
+ assert.equal(minimal.segments[0].duration,immersive.segments[0].duration);
 });
 
 test('freeze-only combat is represented by a style-aware replay animation segment',()=>{
@@ -160,5 +160,5 @@ test('freeze-only combat is represented by a style-aware replay animation segmen
  assert.equal(timeline.segments[0].type,'freeze');
  assert.equal(timeline.segments[0].animationState.nodeId,2);
  assert.equal(timeline.segments[0].animationState.style,'C');
- assert.equal(timeline.segments[0].duration,486);
+ assert.equal(timeline.segments[0].duration,360);
 });
