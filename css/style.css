@@ -677,3 +677,32 @@ html[data-theme="light"] .clock-hud-status{color:#71877c}
 .replay-canvas-container{touch-action:none}
 #replayCanvas{user-select:none;-webkit-user-select:none}
 @media(max-width:560px){.replay-board-tools{width:100%;justify-content:space-between}.replay-viewport-controls{gap:3px}.replay-viewport-controls .fit-button{padding:0 6px}}
+
+
+/* Stage 3: contextual HUD, action availability, and replay status. */
+.phase-chip{font-weight:700}
+.phase-chip[data-state="setup"]{color:#a9c9f1;border-color:rgba(117,166,224,.28);background:rgba(67,105,154,.14)}
+.phase-chip[data-state="active"]{color:#a8dfc5;border-color:rgba(108,190,150,.28);background:rgba(50,117,84,.14)}
+.phase-chip[data-state="thinking"],.phase-chip[data-state="busy"]{color:#d6c4f1;border-color:rgba(164,132,216,.3);background:rgba(103,75,145,.16)}
+.phase-chip[data-state="paused"]{color:#e6c98f;border-color:rgba(218,173,91,.3);background:rgba(125,88,34,.16)}
+.phase-chip[data-state="finished"]{color:#c1cbd1;border-color:rgba(169,196,205,.2)}
+.selection-chip{max-width:min(42vw,340px);overflow:hidden;text-overflow:ellipsis}
+.selection-chip[data-state="selected"]{color:#c3ead8;border-color:rgba(139,211,183,.4);background:rgba(64,132,104,.18)}
+.selection-chip[data-state="inactive"]{color:#82939c}
+.threat-chip{color:#ffd19b;border-color:rgba(230,157,77,.42);background:rgba(126,73,28,.2);font-weight:700}
+#game-status-area .status-row{min-width:0}
+.game-hint{line-height:1.6}
+.action-feedback[data-type="error"]{color:#ffc0b3;border-color:rgba(236,133,112,.42);background:rgba(130,50,42,.22)}
+.replay-playback-status{padding:3px 7px;border:1px solid rgba(139,211,183,.18);border-radius:999px;color:#9ddbc1!important;background:rgba(94,160,135,.08);white-space:nowrap}
+.replay-playback-status[data-state="playing"]{color:#bcebd4!important;border-color:rgba(106,198,151,.38);background:rgba(37,105,74,.18)}
+.replay-playback-status[data-state="finished"]{color:#d5c39d!important;border-color:rgba(218,173,91,.3);background:rgba(125,88,34,.12)}
+html[data-theme="light"] .phase-chip[data-state="setup"]{color:#426b9b;background:#edf3fb}
+html[data-theme="light"] .phase-chip[data-state="active"]{color:#2d7557;background:#edf6f0}
+html[data-theme="light"] .phase-chip[data-state="thinking"],html[data-theme="light"] .phase-chip[data-state="busy"]{color:#6e5295;background:#f3eef9}
+html[data-theme="light"] .phase-chip[data-state="paused"]{color:#8b6425;background:#fbf3e5}
+html[data-theme="light"] .selection-chip[data-state="selected"]{color:#28684d;background:#e9f4ed}
+html[data-theme="light"] .selection-chip[data-state="inactive"]{color:#75857e}
+html[data-theme="light"] .threat-chip{color:#8a4e18;background:#fff3e4;border-color:rgba(186,112,42,.3)}
+html[data-theme="light"] .replay-playback-status{color:#397e68!important;background:#edf5ef}
+@media(max-width:900px){.selection-chip{max-width:100%}#game-status-area .status-row{justify-content:flex-start}.game-statusbar{align-items:stretch}}
+@media(max-width:560px){.phase-chip,.selection-chip,.threat-chip{min-height:26px;font-size:9px}.replay-playback-status{font-size:9px}}

@@ -245,6 +245,9 @@ let loadRequestId = 0;
 // 3. 获取 UI 控件
 const turnIndicator = document.getElementById('turnIndicator');
 const gameHint = document.getElementById('game-hint');
+const phaseIndicator = document.getElementById('phase-indicator');
+const selectionIndicator = document.getElementById('selection-indicator');
+const threatIndicator = document.getElementById('threat-indicator');
 const stageCaption = document.getElementById('stage-caption-text');
 const endTurnBtn = document.getElementById('endTurn');
 const undoRedBtn = document.getElementById('undo-red-btn');
@@ -426,6 +429,7 @@ const replayActionCount = document.getElementById('replay-action-count');
 const replayActionList = document.getElementById('replay-action-list');
 const replayPositionTitle = document.getElementById('replay-position-title');
 const replayPositionMeta = document.getElementById('replay-position-meta');
+const replayPlaybackStatus = document.getElementById('replay-playback-status');
 const replayDetailStep = document.getElementById('replay-detail-step');
 const replayActionDetail = document.getElementById('replay-action-detail');
 const replayCurrentStep = document.getElementById('replay-current-step');
@@ -573,6 +577,7 @@ function showFeedback(message, type = 'info', duration = 1900) {
     if (!actionFeedback) return;
     actionFeedback.textContent = message;
     actionFeedback.dataset.type = type;
+    actionFeedback.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
     actionFeedback.hidden = false;
     if (feedbackTimeoutId !== null) window.clearTimeout(feedbackTimeoutId);
     const sessionId = matchLifecycle.current?.sessionId ?? null;
@@ -1048,9 +1053,10 @@ function triggerAITurn() {
 
 // 界面更新函数
 function updateUndoControls() {
+    const matchInProgress = gamePhase === 'playing' && !game.isGameOver;
     const controls = [
-        { button: undoRedBtn, side: 'red', visible: !isAIPlayer('red') },
-        { button: undoBlueBtn, side: 'blue', visible: !isAIPlayer('blue') },
+        { button: undoRedBtn, side: 'red', visible: matchInProgress && !isAIPlayer('red') && (undoManager?.getState('red').remaining ?? 0) > 0 },
+        { button: undoBlueBtn, side: 'blue', visible: matchInProgress && !isAIPlayer('blue') && (undoManager?.getState('blue').remaining ?? 0) > 0 },
         { button: undoPlayerBtn, side: 'red', visible: false },
         { button: resultUndoRedBtn, side: 'red', visible: !isAIPlayer('red') && game.isGameOver },
         { button: resultUndoBlueBtn, side: 'blue', visible: !isAIPlayer('blue') && game.isGameOver },
@@ -1069,7 +1075,18 @@ function updateUndoControls() {
 }
 
 function updateUI() {
-    if (pauseBtn) { pauseBtn.textContent = isPaused ? '继续' : '暂停'; pauseBtn.disabled = gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking; }
+    const matchInProgress = gamePhase === 'playing' && !game.isGameOver;
+    const humanTurn = matchInProgress && !isPaused && !isAnimating && !isAIThinking && !isAIPlayer(game.currentTurn);
+    if (pauseBtn) {
+        pauseBtn.hidden = !matchInProgress;
+        pauseBtn.textContent = isPaused ? '继续' : '暂停';
+        pauseBtn.disabled = isAnimating || isAIThinking;
+    }
+    if (endTurnBtn) {
+        endTurnBtn.hidden = !humanTurn;
+        endTurnBtn.textContent = '跳过回合';
+        endTurnBtn.disabled = !humanTurn;
+    }
     renderClockHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
@@ -1079,44 +1096,65 @@ function updateUI() {
         const mode = getMatchMode(activeMatchConfig || { players: { red: { control: 'human' }, blue: { control: 'human' } } });
         modeIndicator.textContent = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
     }
-    if (isPaused) { turnIndicator.textContent = '对局已暂停'; endTurnBtn.disabled = true; }
-    else if (gamePhase === 'selectRed') {
-        turnIndicator.innerHTML = '🔴 <strong>请为红方选择基地</strong>，点击地图上的区域。';
-        endTurnBtn.disabled = true;
-    } else if (gamePhase === 'selectBlue') {
-        turnIndicator.innerHTML = '🔵 <strong>请为蓝方选择基地</strong>，点击地图上的区域。';
-        endTurnBtn.disabled = true;
-    } else if (isAIThinking) {
-        turnIndicator.innerHTML = `🤖 <strong>AI 对手</strong> 正在思考…<small class="ai-progress-detail">${formatAIProgress(aiProgress)}</small>`;
-        endTurnBtn.disabled = true;
-    } else {
-        const currentLabel = game.currentTurn === 'red' ? '🔴 红方' : '🔵 蓝方';
-        const playerLabel = isAIPlayer(game.currentTurn)
-            ? `AI ${game.currentTurn === 'red' ? '红方' : '蓝方'}`
-            : `玩家 ${currentLabel}`;
-        turnIndicator.innerHTML = `当前回合：${playerLabel}`;
-        endTurnBtn.textContent = '⏭️ 跳过回合';
-        endTurnBtn.disabled = game.isGameOver;
+    if (isPaused) turnIndicator.textContent = '对局已暂停';
+    else if (game.isGameOver) turnIndicator.textContent = '对局已结束';
+    else if (gamePhase === 'selectRed') turnIndicator.textContent = '请为红方选择基地';
+    else if (gamePhase === 'selectBlue') turnIndicator.textContent = '请为蓝方选择基地';
+    else if (isAIThinking) turnIndicator.innerHTML = `AI 对手正在思考…<small class="ai-progress-detail">${formatAIProgress(aiProgress)}</small>`;
+    else if (isAnimating) turnIndicator.textContent = '行动结算中';
+    else {
+        const currentLabel = game.currentTurn === 'red' ? '红方' : '蓝方';
+        const playerLabel = isAIPlayer(game.currentTurn) ? `AI ${currentLabel}` : `玩家 ${currentLabel}`;
+        turnIndicator.textContent = `当前回合：${playerLabel}`;
     }
-
     updateUndoControls();
 
-    if (stageCaption && gameHint) {
-        if (isPaused) {
-            stageCaption.textContent = '已暂停';
-            gameHint.textContent = '对局已暂停。点击“继续”恢复操作。';
-        } else if (game.isGameOver) {
-            stageCaption.textContent = '对局结束';
-            gameHint.textContent = '本局已结束。';
+    let phaseText = '行动中', phaseState = 'active';
+    if (isPaused) { phaseText = '已暂停'; phaseState = 'paused'; }
+    else if (game.isGameOver) { phaseText = '对局结束'; phaseState = 'finished'; }
+    else if (gamePhase === 'selectRed') { phaseText = '红方部署'; phaseState = 'setup'; }
+    else if (gamePhase === 'selectBlue') { phaseText = '蓝方部署'; phaseState = 'setup'; }
+    else if (isAIThinking) { phaseText = 'AI 思考'; phaseState = 'thinking'; }
+    else if (isAnimating) { phaseText = '行动处理中'; phaseState = 'busy'; }
+    if (phaseIndicator) { phaseIndicator.textContent = phaseText; phaseIndicator.dataset.state = phaseState; }
+
+    const selectedNode = selectedNodeId === null ? null : game.getNode(selectedNodeId);
+    if (selectionIndicator) {
+        if (selectedNode && !selectedNode.isDestroyed) {
+            selectionIndicator.textContent = `${selectedNode.isRoot ? '根节点' : '节点'} #${selectedNode.id} · ${legalAreaIds.size} 个合法目标`;
+            selectionIndicator.dataset.state = 'selected';
         } else if (gamePhase === 'selectRed') {
-            stageCaption.textContent = '基地部署';
-            gameHint.textContent = '点击地图区域，为红方选择基地。';
+            selectionIndicator.textContent = '等待红方部署基地'; selectionIndicator.dataset.state = 'idle';
         } else if (gamePhase === 'selectBlue') {
-            stageCaption.textContent = '基地部署';
-            gameHint.textContent = '点击地图区域，为蓝方选择基地。';
+            selectionIndicator.textContent = '等待蓝方部署基地'; selectionIndicator.dataset.state = 'idle';
+        } else if (isPaused || game.isGameOver || isAIThinking || isAnimating) {
+            selectionIndicator.textContent = '当前不可选择节点'; selectionIndicator.dataset.state = 'inactive';
+        } else {
+            selectionIndicator.textContent = '尚未选择节点'; selectionIndicator.dataset.state = 'idle';
+        }
+    }
+    if (threatIndicator) {
+        const warnings = matchInProgress ? ['red', 'blue'].map(side => ({
+            label: side === 'red' ? '红方' : '蓝方', count: game.getPlayerRootNodes(side).length
+        })).filter(item => item.count === 1) : [];
+        threatIndicator.hidden = warnings.length === 0;
+        threatIndicator.textContent = warnings.length ? `根节点警戒：${warnings.map(item => `${item.label}仅剩 1 个`).join(' · ')}` : '';
+    }
+    if (stageCaption && gameHint) {
+        if (isPaused) { stageCaption.textContent = '已暂停'; gameHint.textContent = '对局已暂停。点击“继续”恢复操作。'; }
+        else if (game.isGameOver) { stageCaption.textContent = '对局结束'; gameHint.textContent = '本局已结束。可查看结果，或进入回放分析行动记录。'; }
+        else if (gamePhase === 'selectRed') { stageCaption.textContent = '基地部署'; gameHint.textContent = '点击地图区域，为红方选择基地。'; }
+        else if (gamePhase === 'selectBlue') { stageCaption.textContent = '基地部署'; gameHint.textContent = '红方基地已确定。点击另一个区域，为蓝方选择基地。'; }
+        else if (isAIThinking) { stageCaption.textContent = 'AI 思考'; gameHint.textContent = `AI 对手正在分析局面。当前进度：${formatAIProgress(aiProgress)}`; }
+        else if (isAnimating) { stageCaption.textContent = '行动处理中'; gameHint.textContent = '当前行动正在结算，请稍候。'; }
+        else if (selectedNode && !selectedNode.isDestroyed) {
+            stageCaption.textContent = '选择生长目标';
+            gameHint.textContent = legalAreaIds.size > 0
+                ? `已选择${selectedNode.isRoot ? '根节点' : '节点'} #${selectedNode.id}。地图已高亮 ${legalAreaIds.size} 个合法目标区域，点击其中一个完成生长。`
+                : `节点 #${selectedNode.id} 当前没有合法目标。请选择其他节点，或跳过回合。`;
         } else {
             stageCaption.textContent = '对局进行中';
-            gameHint.textContent = isAIThinking ? 'AI 对手正在思考…' : '选择己方可生长节点，查看合法目标区域。';
+            gameHint.textContent = `${game.currentTurn === 'red' ? '红方' : '蓝方'}行动：选择一个未冻结且可生长的己方节点，地图将显示合法目标区域。`;
         }
     }
 }
@@ -1595,6 +1633,18 @@ function renderReplayStats(gameState, snapshot) {
     return stats;
 }
 
+function updateReplayPlaybackStatus(state = null) {
+    if (!replayPlaybackStatus) return;
+    const isPlaying = state?.isPlaying ?? Boolean(replayController?.isPlaying);
+    const currentStep = state?.currentStep ?? replayController?.currentStep ?? 0;
+    const totalSteps = state?.totalSteps ?? replayController?.totalSteps ?? replaySession?.totalSteps ?? 0;
+    const status = isPlaying ? '正在播放'
+        : totalSteps > 0 && currentStep >= totalSteps ? '已到终局'
+        : currentStep === 0 ? '回放就绪' : '已暂停';
+    replayPlaybackStatus.textContent = status;
+    replayPlaybackStatus.dataset.state = isPlaying ? 'playing' : status === '已到终局' ? 'finished' : 'paused';
+}
+
 function renderReplayPosition(snapshot, step) {
     if (!replaySession || !replayMapManager || !replayMetadata) return;
     replayPreviewStep = null;
@@ -1638,6 +1688,8 @@ function renderReplayPosition(snapshot, step) {
             : '这是棋谱记录的第一个可恢复局面。';
     }
     replayActionDetail.append(title, subtitle, renderReplayStats(replayGame, snapshot));
+
+    updateReplayPlaybackStatus({ currentStep: step, totalSteps: replaySession.totalSteps });
 
     if (record) {
         const events = timelineEntry?.events || [];
@@ -1752,6 +1804,7 @@ function installValidatedReplay(validated, fileName = '存档') {
     replayAnimationController.setEnabled(settingsManager.get('animationEnabled'));
     replayController = new ReplayController(replaySession, {
         onChange: event => {
+            updateReplayPlaybackStatus(event);
             if (event.type !== 'speed') renderReplayPosition(event.snapshot, event.currentStep);
         },
         animateStep: ({ toStep }) => replayAnimationController.playStep(toStep),
@@ -2142,6 +2195,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
             showFeedback('这是对手的节点，不能作为生长起点。', 'warning');
             selectedNodeId = null;
             renderGame();
+            updateUI();
             return;
         }
 
@@ -2150,6 +2204,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
             showFeedback('该节点本回合处于冻结状态，无法作为生长起点。', 'warning');
             selectedNodeId = null;
             renderGame();
+            updateUI();
             return;
         }
 
@@ -2158,6 +2213,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
             showFeedback('根节点不能作为分叉点再次生长。', 'warning');
             selectedNodeId = null;
             renderGame();
+            updateUI();
             return;
         }
 
@@ -2166,6 +2222,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         showFeedback(`已选中节点 #${clickedNode.id}，请选择高亮区域。`, 'info', 1500);
         console.log(`已选中父节点 ID: ${selectedNodeId}`);
         renderGame();
+        updateUI();
         return;
     }
 
