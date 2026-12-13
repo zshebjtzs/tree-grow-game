@@ -87,6 +87,10 @@ export class UndoManager {
         const playersConfig = data.schemaVersion === 1
             ? normalizeMatchConfig({ mode: data.mode, playerSide: data.playerSide, difficulty: 'medium' }).players
             : data.playersConfig;
+        if (data.schemaVersion === 3 &&
+            (typeof data.policyId !== 'string' || data.policyId.trim().length === 0)) {
+            throw new TypeError('新格式悔棋存档缺少 policyId');
+        }
         const policyId = data.policyId ?? 'classic';
         const manager = new UndoManager({
             players: playersConfig,
