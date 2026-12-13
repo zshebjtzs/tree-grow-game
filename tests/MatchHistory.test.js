@@ -30,3 +30,13 @@ test('skip events remain in the record but are never undo targets', () => {
  assert.deepEqual(r.removedActionIds,[1,2]);
  assert.equal(h.actionCount,0);
 });
+
+test('history round-trips its ruleset identity and migrates old histories to Classic', () => {
+ const history = MatchHistory.start(snapshot(0), { rulesetId: 'custom-rules', rulesetVersion: 3 });
+ const restored = MatchHistory.fromJSON(history.toJSON());
+ assert.equal(restored.rulesetId, 'custom-rules');
+ assert.equal(restored.rulesetVersion, 3);
+ const legacy = history.toJSON();
+ delete legacy.rulesetId;
+ assert.equal(MatchHistory.fromJSON(legacy).rulesetId, 'classic');
+});
