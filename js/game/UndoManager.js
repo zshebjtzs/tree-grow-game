@@ -1,58 +1,98 @@
 import { normalizeMatchConfig } from '../app/MatchSides.js';
+import { DEFAULT_UNDO_POLICIES } from './UndoPolicyRegistry.js';
 
 const SIDES = ['red', 'blue'];
 const emptyState = () => ({ uses: 0, coolingDown: false });
 
 export class UndoManager {
-    constructor({ players, mode = 'pvp', playerSide = 'red', maxUses = 3 } = {}) {
+    constructor({ players, mode = 'pvp', playerSide = 'red', maxUses = 3, policy = null } = {}) {
         const config = normalizeMatchConfig(players ? { players } : { mode, playerSide, difficulty: 'medium' });
         if (!Number.isInteger(maxUses) || maxUses < 1) throw new TypeError('悔棋管理器配置无效');
-        this.schemaVersion = 2;
+        const resolvedPolicy = policy ?? DEFAULT_UNDO_POLICIES.create('classic');
+        if (!resolvedPolicy || typeof resolvedPolicy.id !== 'string' ||
+            typeof resolvedPolicy.canUndo !== 'function' ||
+            typeof resolvedPolicy.consumeUndo !== 'function' ||
+            typeof resolvedPolicy.onActionCompleted !== 'function') {
+            throw new TypeError('悔棋策略无效');
+        }
+        this.schemaVersion = 3;
         this.playersConfig = config.players;
         this.maxUses = maxUses;
+        this.policy = resolvedPolicy;
         this.players = { red: emptyState(), blue: emptyState() };
     }
 
     getControlledSides() {
         return SIDES.filter(side => this.playersConfig[side].control === 'human');
     }
+
     getState(side) {
         if (!SIDES.includes(side)) throw new TypeError('阵营无效');
         return { ...this.players[side], remaining: Math.max(0, this.maxUses - this.players[side].uses) };
     }
-    canUndo(side, { history, gamePhase = 'playing', isAnimating = false, isAIThinking = false, isPaused = false } = {}) {
-        if (!this.getControlledSides().includes(side) || gamePhase !== 'playing' ||
-            isAnimating || isAIThinking || isPaused || !history?.canUndo(side)) return false;
-        const state = this.players[side];
-        return state.uses < this.maxUses && !state.coolingDown;
+
+    canUndo(side, {
+        history,
+        gamePhase = 'playing',
+        isAnimating = false,
+        isAIThinking = false,
+        isPaused = false
+    } = {}) {
+        if (!SIDES.includes(side)) return false;
+        return this.policy.canUndo({
+            side,
+            controlledSides: this.getControlledSides(),
+            history,
+            gamePhase,
+            isAnimating,
+            isAIThinking,
+            isPaused,
+            state: this.players[side],
+            maxUses: this.maxUses
+        });
     }
+
     consumeUndo(side) {
-        if (!this.getControlledSides().includes(side)) throw new TypeError('该阵营不能使用悔棋');
-        const state = this.players[side];
-        if (state.uses >= this.maxUses || state.coolingDown) throw new Error('当前无法悔棋');
-        state.uses++;
-        state.coolingDown = true;
+        if (!SIDES.includes(side)) throw new TypeError('阵营无效');
+        this.players[side] = this.policy.consumeUndo({
+            side,
+            controlledSides: this.getControlledSides(),
+            state: this.players[side],
+            maxUses: this.maxUses
+        });
         return this.getState(side);
     }
+
     onActionCompleted(side) {
         if (!SIDES.includes(side)) throw new TypeError('行动方无效');
-        if (this.players[side].coolingDown) this.players[side].coolingDown = false;
+        this.players[side] = this.policy.onActionCompleted(this.players[side]);
         return this.getState(side);
     }
+
     toJSON() {
         return JSON.parse(JSON.stringify({
             schemaVersion: this.schemaVersion,
+            policyId: this.policy.id,
             playersConfig: this.playersConfig,
             maxUses: this.maxUses,
             players: this.players
         }));
     }
-    static fromJSON(data) {
-        if (!data || ![1, 2].includes(data.schemaVersion) || !Number.isInteger(data.maxUses) ||
-            data.maxUses < 1 || !data.players) throw new TypeError('悔棋状态存档无效');
-        const manager = data.schemaVersion === 1
-            ? new UndoManager({ mode: data.mode, playerSide: data.playerSide, maxUses: data.maxUses })
-            : new UndoManager({ players: data.playersConfig, maxUses: data.maxUses });
+
+    static fromJSON(data, { policyRegistry = DEFAULT_UNDO_POLICIES } = {}) {
+        if (!data || ![1, 2, 3].includes(data.schemaVersion) ||
+            !Number.isInteger(data.maxUses) || data.maxUses < 1 || !data.players) {
+            throw new TypeError('悔棋状态存档无效');
+        }
+        const playersConfig = data.schemaVersion === 1
+            ? normalizeMatchConfig({ mode: data.mode, playerSide: data.playerSide, difficulty: 'medium' }).players
+            : data.playersConfig;
+        const policyId = data.policyId ?? 'classic';
+        const manager = new UndoManager({
+            players: playersConfig,
+            maxUses: data.maxUses,
+            policy: policyRegistry.create(policyId)
+        });
         for (const side of SIDES) {
             const state = data.players[side];
             if (!state || !Number.isInteger(state.uses) || state.uses < 0 ||
