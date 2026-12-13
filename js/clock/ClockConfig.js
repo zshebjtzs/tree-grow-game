@@ -42,6 +42,30 @@ export function normalizeClockConfig(config) {
     return Object.freeze({ initialTimeMs, incrementMs });
 }
 
+/**
+ * Convert live clock balances into the integer representation used by saves.
+ * Runtime balances may contain fractional milliseconds because performance.now()
+ * is high-resolution; persisted balances deliberately round down so saving never
+ * grants extra time. The strict normalizer remains responsible for validating
+ * imported/untrusted save data.
+ */
+export function createClockSaveData(config, remainingMs) {
+    if (!remainingMs || typeof remainingMs !== 'object' || Array.isArray(remainingMs)) {
+        throw new TypeError('Invalid live clock state: remainingMs must contain both sides');
+    }
+
+    const integerBalances = {};
+    for (const side of ['red', 'blue']) {
+        const balance = remainingMs[side];
+        if (!Number.isFinite(balance) || balance < 0) {
+            throw new TypeError(`Invalid live clock state: remainingMs.${side} must be finite and non-negative`);
+        }
+        integerBalances[side] = Math.floor(balance);
+    }
+
+    return normalizeClockSaveData({ version: 1, config, remainingMs: integerBalances });
+}
+
 /** Validate optional clock metadata shared by normal saves and replays. */
 export function normalizeClockSaveData(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid clock save: expected an object');

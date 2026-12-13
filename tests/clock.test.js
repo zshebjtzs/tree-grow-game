@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MatchClock } from '../js/clock/MatchClock.js';
-import { CLOCK_PRESETS, normalizeClockConfig, normalizeClockSaveData } from '../js/clock/ClockConfig.js';
+import { CLOCK_PRESETS, normalizeClockConfig, createClockSaveData, normalizeClockSaveData } from '../js/clock/ClockConfig.js';
 
 class FakeTime {
     now = 0;
@@ -160,4 +160,26 @@ test('restores AI turns paused without activating either clock', () => {
     fake.advance(10_000);
     assert.deepEqual(clock.getSnapshot().remainingMs, { red: 20_000, blue: 15_000 });
     clock.dispose();
+});
+
+
+test('serializes high-resolution runtime balances as non-negative integer milliseconds', () => {
+    const saved = createClockSaveData(config, { red: 29_876.54321, blue: 30_000.999 });
+    assert.deepEqual(saved, {
+        version: 1,
+        config,
+        remainingMs: { red: 29_876, blue: 30_000 }
+    });
+    assert.equal(Number.isSafeInteger(saved.remainingMs.red), true);
+    assert.equal(Number.isSafeInteger(saved.remainingMs.blue), true);
+
+    assert.throws(() => createClockSaveData(config, { red: Number.NaN, blue: 1 }), /finite and non-negative/);
+    assert.throws(() => createClockSaveData(config, { red: -0.1, blue: 1 }), /finite and non-negative/);
+    assert.throws(() => createClockSaveData(config, { red: Number.POSITIVE_INFINITY, blue: 1 }), /finite and non-negative/);
+});
+
+test('strict clock save validation continues rejecting fractional persisted balances', () => {
+    assert.throws(() => normalizeClockSaveData({
+        version: 1, config, remainingMs: { red: 1.5, blue: 2 }
+    }), /non-negative safe integer/);
 });

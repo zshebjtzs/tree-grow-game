@@ -34,7 +34,7 @@ import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 import { SettingsManager } from './settings/SettingsManager.js';
 import { MatchClock } from './clock/MatchClock.js';
-import { CLOCK_PRESETS, normalizeClockConfig, normalizeClockSaveData } from './clock/ClockConfig.js';
+import { CLOCK_PRESETS, normalizeClockConfig, createClockSaveData } from './clock/ClockConfig.js';
 
 // 1. 初始化各模块
 const appState = new AppState();
@@ -279,7 +279,7 @@ function getClockSaveData() {
     if (!['finished', 'timeout'].includes(matchClock.status) && !matchClock.refresh()) return null;
     const config = matchLifecycle.current?.config?.clock;
     if (!config) throw new TypeError('当前对局的棋钟配置缺失');
-    return normalizeClockSaveData({ version: 1, config, remainingMs: matchClock.getSnapshot().remainingMs });
+    return createClockSaveData(config, matchClock.getSnapshot().remainingMs);
 }
 clockEnabledInput?.addEventListener('change', syncClockSetupFields);
 clockPresetSelect?.addEventListener('change', syncClockSetupFields);
