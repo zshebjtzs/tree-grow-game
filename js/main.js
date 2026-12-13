@@ -57,11 +57,44 @@ function applyLayoutPreferenceStyles() {
         }
     }
 }
+const statusbarResizeHandle = document.getElementById('statusbar-resize-handle');
+function applyStatusbarHeight(value) {
+    const height = Math.max(56, Math.min(220, Math.round(value)));
+    gameScreen.style.setProperty('--statusbar-height', `${height}px`);
+    if (statusbarResizeHandle) statusbarResizeHandle.setAttribute('aria-valuenow', String(height));
+    return height;
+}
+applyStatusbarHeight(layoutPreferences.get('statusbarHeight'));
 applyLayoutPreferenceStyles();
+
+function updateWorkspaceLayoutMode(workspace) {
+    const rect = workspace.getBoundingClientRect();
+    const nextMode = rect.width < 1040 || rect.height < 620 ? 'compact' : 'wide';
+    if (workspace.dataset.layoutMode === nextMode) return;
+    workspace.dataset.layoutMode = nextMode;
+    if (nextMode === 'compact') {
+        const opened = [...workspace.querySelectorAll('[data-sidebar][open]')];
+        opened.slice(0, -1).forEach(sidebar => { sidebar.open = false; });
+    }
+}
+if ('ResizeObserver' in window) {
+    const workspaceObserver = new ResizeObserver(entries => entries.forEach(entry => updateWorkspaceLayoutMode(entry.target)));
+    document.querySelectorAll('[data-layout-workspace]').forEach(workspace => workspaceObserver.observe(workspace));
+} else {
+    const updateAllWorkspaceModes = () => document.querySelectorAll('[data-layout-workspace]').forEach(updateWorkspaceLayoutMode);
+    window.addEventListener('resize', updateAllWorkspaceModes, { passive: true });
+    updateAllWorkspaceModes();
+}
+
 for (const sidebar of document.querySelectorAll('[data-sidebar]')) {
     sidebar.addEventListener('toggle', () => {
         const side = sidebar.dataset.sidebar;
         layoutPreferences.set(`${side}SidebarOpen`, sidebar.open);
+        const ownerWorkspace = sidebar.closest('[data-layout-workspace]');
+        if (ownerWorkspace?.dataset.layoutMode === 'compact' && sidebar.open) {
+            const other = ownerWorkspace.querySelector(`[data-sidebar="${side === 'left' ? 'right' : 'left'}"]`);
+            if (other?.open) other.open = false;
+        }
         for (const workspace of document.querySelectorAll('[data-layout-workspace]')) {
             const counterpart = workspace.querySelector(`[data-sidebar="${side}"]`);
             if (counterpart && counterpart !== sidebar) counterpart.open = sidebar.open;
@@ -70,6 +103,45 @@ for (const sidebar of document.querySelectorAll('[data-sidebar]')) {
         }
     });
 }
+document.addEventListener('click', event => {
+    document.querySelectorAll('[data-layout-workspace][data-layout-mode="compact"]').forEach(workspace => {
+        if (workspace.contains(event.target) && !event.target.closest('[data-sidebar]')) {
+            workspace.querySelectorAll('[data-sidebar][open]').forEach(sidebar => { sidebar.open = false; });
+        }
+    });
+});
+
+statusbarResizeHandle?.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const startHeight = layoutPreferences.get('statusbarHeight');
+    const startY = event.clientY;
+    const pointerId = event.pointerId;
+    statusbarResizeHandle.setPointerCapture?.(pointerId);
+    statusbarResizeHandle.classList.add('is-resizing');
+    const move = moveEvent => {
+        if (moveEvent.pointerId === pointerId) applyStatusbarHeight(startHeight + startY - moveEvent.clientY);
+    };
+    const finish = finishEvent => {
+        if (finishEvent && finishEvent.pointerId !== pointerId) return;
+        statusbarResizeHandle.removeEventListener('pointermove', move);
+        statusbarResizeHandle.removeEventListener('pointerup', finish);
+        statusbarResizeHandle.removeEventListener('pointercancel', finish);
+        statusbarResizeHandle.classList.remove('is-resizing');
+        layoutPreferences.set('statusbarHeight', Number.parseInt(gameScreen.style.getPropertyValue('--statusbar-height'), 10) || startHeight);
+        applyStatusbarHeight(layoutPreferences.get('statusbarHeight'));
+    };
+    statusbarResizeHandle.addEventListener('pointermove', move);
+    statusbarResizeHandle.addEventListener('pointerup', finish);
+    statusbarResizeHandle.addEventListener('pointercancel', finish);
+});
+statusbarResizeHandle?.addEventListener('keydown', event => {
+    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 24 : 12;
+    layoutPreferences.set('statusbarHeight', layoutPreferences.get('statusbarHeight') + (event.key === 'ArrowUp' ? step : -step));
+    applyStatusbarHeight(layoutPreferences.get('statusbarHeight'));
+});
 let sidebarResizeGesture = null;
 function applySidebarWidth(side, value) {
     const width = Math.max(180, Math.min(420, Math.round(value)));
@@ -2608,3 +2680,101 @@ updateViewportModeUI();
 updateZoomUI();
 document.documentElement.dataset.treeGrowAppReady = 'true';
 document.documentElement.dataset.treeGrowAiWorkerAvailable = String(Boolean(aiWorkerClient?.available));
+
+
+// Mobile two-finger gestures: one finger remains a normal game click; two
+// fingers pan and pinch-zoom the live or replay map.
+const gameTouchPoints = new Map();
+let gamePinchGesture = null;
+gameCanvas.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch') return;
+    gameTouchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (gameTouchPoints.size !== 2 || !canvasContainer) return;
+    const entries = [...gameTouchPoints.entries()];
+    const [a, b] = entries.map(([, point]) => point);
+    const rect = canvasContainer.getBoundingClientRect();
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    gamePinchGesture = {
+        pointerIds: entries.map(([id]) => id),
+        startDistance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+        startZoom: drawer.zoom, startOffsetX: drawer.offsetX, startOffsetY: drawer.offsetY,
+        startCenter: center,
+        anchorX: center.x - (rect.left + rect.width / 2),
+        anchorY: center.y - (rect.top + rect.height / 2)
+    };
+    for (const [id] of entries) { try { gameCanvas.setPointerCapture(id); } catch {} }
+    suppressNextCanvasClick = true;
+    event.preventDefault();
+});
+gameCanvas.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'touch' || !gameTouchPoints.has(event.pointerId)) return;
+    gameTouchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!gamePinchGesture?.pointerIds.includes(event.pointerId)) return;
+    const points = gamePinchGesture.pointerIds.map(id => gameTouchPoints.get(id));
+    if (points.some(point => !point)) return;
+    const [a, b] = points, center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    drawer.setZoom(gamePinchGesture.startZoom * distance / gamePinchGesture.startDistance,
+        gamePinchGesture.anchorX, gamePinchGesture.anchorY);
+    drawer.setPan(gamePinchGesture.startOffsetX + center.x - gamePinchGesture.startCenter.x,
+        gamePinchGesture.startOffsetY + center.y - gamePinchGesture.startCenter.y);
+    updateZoomUI();
+    event.preventDefault();
+});
+function finishGameTouchGesture(event) {
+    if (event.pointerType !== 'touch' || !gameTouchPoints.has(event.pointerId)) return;
+    if (gamePinchGesture?.pointerIds.includes(event.pointerId)) {
+        gamePinchGesture = null;
+        suppressNextCanvasClick = true;
+        window.setTimeout(() => { suppressNextCanvasClick = false; }, 0);
+    }
+    gameTouchPoints.delete(event.pointerId);
+}
+gameCanvas.addEventListener('pointerup', finishGameTouchGesture);
+gameCanvas.addEventListener('pointercancel', finishGameTouchGesture);
+gameCanvas.addEventListener('lostpointercapture', finishGameTouchGesture);
+
+const replayTouchPoints = new Map();
+let replayPinchGesture = null;
+replayCanvas?.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch' || !replayCanvasContainer) return;
+    replayTouchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (replayTouchPoints.size !== 2) return;
+    const entries = [...replayTouchPoints.entries()];
+    const [a, b] = entries.map(([, point]) => point);
+    const rect = replayCanvasContainer.getBoundingClientRect();
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    replayPinchGesture = {
+        pointerIds: entries.map(([id]) => id),
+        startDistance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+        startZoom: replayDrawer.zoom, startOffsetX: replayDrawer.offsetX, startOffsetY: replayDrawer.offsetY,
+        startCenter: center,
+        anchorX: center.x - (rect.left + rect.width / 2),
+        anchorY: center.y - (rect.top + rect.height / 2)
+    };
+    for (const [id] of entries) { try { replayCanvas.setPointerCapture(id); } catch {} }
+    event.preventDefault();
+});
+replayCanvas?.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'touch' || !replayTouchPoints.has(event.pointerId)) return;
+    replayTouchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!replayPinchGesture?.pointerIds.includes(event.pointerId)) return;
+    const points = replayPinchGesture.pointerIds.map(id => replayTouchPoints.get(id));
+    if (points.some(point => !point)) return;
+    const [a, b] = points, center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    replayDrawer.setZoom(replayPinchGesture.startZoom * distance / replayPinchGesture.startDistance,
+        replayPinchGesture.anchorX, replayPinchGesture.anchorY);
+    replayDrawer.setPan(replayPinchGesture.startOffsetX + center.x - replayPinchGesture.startCenter.x,
+        replayPinchGesture.startOffsetY + center.y - replayPinchGesture.startCenter.y);
+    updateReplayZoomUI();
+    event.preventDefault();
+});
+function finishReplayTouchGesture(event) {
+    if (event.pointerType !== 'touch' || !replayTouchPoints.has(event.pointerId)) return;
+    replayPinchGesture = null;
+    replayTouchPoints.delete(event.pointerId);
+}
+replayCanvas?.addEventListener('pointerup', finishReplayTouchGesture);
+replayCanvas?.addEventListener('pointercancel', finishReplayTouchGesture);
+replayCanvas?.addEventListener('lostpointercapture', finishReplayTouchGesture);

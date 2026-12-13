@@ -706,3 +706,43 @@ html[data-theme="light"] .threat-chip{color:#8a4e18;background:#fff3e4;border-co
 html[data-theme="light"] .replay-playback-status{color:#397e68!important;background:#edf5ef}
 @media(max-width:900px){.selection-chip{max-width:100%}#game-status-area .status-row{justify-content:flex-start}.game-statusbar{align-items:stretch}}
 @media(max-width:560px){.phase-chip,.selection-chip,.threat-chip{min-height:26px;font-size:9px}.replay-playback-status{font-size:9px}}
+
+
+/* Stage 4: adaptive layout, touch drawers, and manually sized status HUD. */
+.game-workspace>.match-sidebar-right{grid-column:5;grid-row:1}
+.statusbar-resize-handle{flex:0 0 8px;height:8px;min-height:8px;position:relative;cursor:row-resize;touch-action:none;user-select:none;outline-offset:-2px}
+.statusbar-resize-handle::after{content:"";position:absolute;left:12px;right:12px;top:3px;height:2px;border-radius:2px;background:rgba(139,211,183,.16);transition:background .16s ease}
+.statusbar-resize-handle:hover::after,.statusbar-resize-handle:focus-visible::after,.statusbar-resize-handle.is-resizing::after{background:rgba(139,211,183,.78)}
+:root[data-theme="light"] .statusbar-resize-handle::after{background:rgba(54,126,103,.22)}
+.game-statusbar{flex:0 0 var(--statusbar-height,76px);height:var(--statusbar-height,76px);min-height:56px;max-height:220px;overflow:auto;overscroll-behavior:contain}
+.game-statusbar .status-row{min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden}
+.game-statusbar .turn-indicator{flex:0 0 auto}
+.game-workspace[data-layout-mode="compact"]{position:relative;display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(52vh,1fr)!important;gap:0!important;min-height:52vh;overflow:hidden!important;isolation:isolate}
+.game-workspace[data-layout-mode="compact"]>.game-stage{grid-column:1!important;grid-row:1!important;min-height:52vh;height:100%}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar{position:absolute;z-index:10;top:8px;bottom:auto;width:min(360px,calc(100% - 24px));max-width:calc(100% - 24px);height:min(72%,560px);max-height:calc(100% - 16px);box-shadow:0 12px 36px rgba(0,0,0,.36);border-color:rgba(139,211,183,.3)}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar-left{left:8px;right:auto;grid-column:auto;grid-row:auto}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar-right{right:8px;left:auto;grid-column:auto;grid-row:auto}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar:not([open]){width:42px;height:42px;min-height:42px;max-height:42px;flex:0 0 42px}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar>summary,.game-workspace[data-layout-mode="compact"]>.match-sidebar:not([open])>summary{height:42px;min-height:42px;flex-direction:row;padding:8px 10px;justify-content:flex-start}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar:not([open])>summary{justify-content:center}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar:not([open]) .sidebar-collapsed-label{writing-mode:initial;display:block}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar:not([open]) .sidebar-expanded-label{display:none}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar[open] .sidebar-collapsed-label{display:none}
+.game-workspace[data-layout-mode="compact"]>.match-sidebar .match-sidebar-content{min-height:0;overflow:auto}
+.game-workspace[data-layout-mode="compact"]>.sidebar-resize-handle{display:none!important}
+.game-workspace[data-layout-mode="compact"] .game-stage #canvas-container{min-height:0}
+.replay-content[data-layout-mode="compact"]{position:relative;display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(360px,1fr)!important;gap:0!important;min-height:min(72vh,760px);overflow:hidden!important;isolation:isolate}
+.replay-content[data-layout-mode="compact"]>.replay-board-column{grid-column:1!important;grid-row:1!important;height:100%;min-height:360px}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar{position:absolute;z-index:10;top:8px;bottom:auto;width:min(360px,calc(100% - 24px));max-width:calc(100% - 24px);height:min(72%,560px);max-height:calc(100% - 16px);box-shadow:0 12px 36px rgba(0,0,0,.36);border-color:rgba(139,211,183,.3)}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar-left{left:8px;right:auto;grid-column:auto;grid-row:auto}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar-right{right:8px;left:auto;grid-column:auto;grid-row:auto}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar:not([open]){width:42px;height:42px;min-height:42px;max-height:42px;flex:0 0 42px}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar>summary,.replay-content[data-layout-mode="compact"]>.replay-sidebar:not([open])>summary{height:42px;min-height:42px;flex-direction:row;padding:8px 10px;justify-content:flex-start}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar:not([open])>summary{justify-content:center}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar:not([open]) .sidebar-collapsed-label{writing-mode:initial;display:block}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar:not([open]) .sidebar-expanded-label{display:none}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar[open] .sidebar-collapsed-label{display:none}
+.replay-content[data-layout-mode="compact"]>.replay-sidebar .replay-sidebar-content{min-height:0;overflow:auto}
+.replay-content[data-layout-mode="compact"]>.sidebar-resize-handle{display:none!important}
+@media(max-width:900px){.game-screen{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}.game-statusbar{align-items:center;flex-wrap:nowrap}.game-statusbar .status-row{flex:1 1 0}.game-statusbar .clock-hud{flex:0 0 auto}.game-statusbar .turn-indicator{min-width:112px;margin-left:0}.replay-screen{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}.replay-content[data-layout-mode="compact"]{min-height:64vh}.replay-content[data-layout-mode="compact"]>.replay-board-column{height:64vh;min-height:360px}}
+@media(max-width:560px){.game-statusbar{gap:6px;padding:5px 7px}.game-statusbar .status-chip{font-size:8px;padding:4px 6px}.game-statusbar .turn-indicator{min-width:94px;font-size:9px;padding:5px}.game-statusbar .clock-hud{min-width:112px}.statusbar-resize-handle::after{left:8px;right:8px}.replay-content[data-layout-mode="compact"]{min-height:58vh}.replay-content[data-layout-mode="compact"]>.replay-board-column{height:58vh;min-height:320px;padding:7px}}
