@@ -60,23 +60,30 @@ function applyLayoutPreferenceStyles() {
 applyLayoutPreferenceStyles();
 for (const sidebar of document.querySelectorAll('[data-sidebar]')) {
     sidebar.addEventListener('toggle', () => {
-        const key = `${sidebar.dataset.sidebar}SidebarOpen`;
-        layoutPreferences.set(key, sidebar.open);
-        const workspace = sidebar.closest('[data-layout-workspace]');
-        const handle = workspace?.querySelector(`[data-resize-handle="${sidebar.dataset.sidebar}"]`);
-        if (handle) handle.hidden = !sidebar.open;
+        const side = sidebar.dataset.sidebar;
+        layoutPreferences.set(`${side}SidebarOpen`, sidebar.open);
+        for (const workspace of document.querySelectorAll('[data-layout-workspace]')) {
+            const counterpart = workspace.querySelector(`[data-sidebar="${side}"]`);
+            if (counterpart && counterpart !== sidebar) counterpart.open = sidebar.open;
+            const handle = workspace.querySelector(`[data-resize-handle="${side}"]`);
+            if (handle) handle.hidden = !sidebar.open;
+        }
     });
 }
 let sidebarResizeGesture = null;
-function updateSidebarWidth(side, value) {
-    const key = `${side}SidebarWidth`;
-    layoutPreferences.set(key, value);
-    const width = layoutPreferences.get(key);
+function applySidebarWidth(side, value) {
+    const width = Math.max(180, Math.min(420, Math.round(value)));
     for (const workspace of document.querySelectorAll('[data-layout-workspace]')) {
         workspace.style.setProperty(`--${side}-sidebar-width`, `${width}px`);
         const handle = workspace.querySelector(`[data-resize-handle="${side}"]`);
         if (handle) handle.setAttribute('aria-valuenow', String(width));
     }
+    return width;
+}
+function updateSidebarWidth(side, value) {
+    const key = `${side}SidebarWidth`;
+    layoutPreferences.set(key, value);
+    applySidebarWidth(side, layoutPreferences.get(key));
 }
 for (const handle of document.querySelectorAll('[data-resize-handle]')) {
     handle.addEventListener('pointerdown', event => {
@@ -98,11 +105,18 @@ for (const handle of document.querySelectorAll('[data-resize-handle]')) {
         if (!sidebarResizeGesture || sidebarResizeGesture.pointerId !== event.pointerId) return;
         const delta = event.clientX - sidebarResizeGesture.startX;
         const direction = sidebarResizeGesture.side === 'left' ? 1 : -1;
-        updateSidebarWidth(sidebarResizeGesture.side, sidebarResizeGesture.startWidth + delta * direction);
+        sidebarResizeGesture.currentWidth = applySidebarWidth(
+            sidebarResizeGesture.side,
+            sidebarResizeGesture.startWidth + delta * direction
+        );
     });
     const finishSidebarResize = event => {
         if (!sidebarResizeGesture || (event && sidebarResizeGesture.pointerId !== event.pointerId)) return;
-        sidebarResizeGesture.handle.classList.remove('is-resizing');
+        const gesture = sidebarResizeGesture;
+        gesture.handle.classList.remove('is-resizing');
+        if (Number.isFinite(gesture.currentWidth)) {
+            layoutPreferences.set(`${gesture.side}SidebarWidth`, gesture.currentWidth);
+        }
         sidebarResizeGesture = null;
     };
     handle.addEventListener('pointerup', finishSidebarResize);
@@ -112,7 +126,8 @@ for (const handle of document.querySelectorAll('[data-resize-handle]')) {
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault();
         const side = handle.dataset.resizeHandle;
-        const direction = event.key === 'ArrowRight' ? 1 : -1;
+        const grows = side === 'left' ? event.key === 'ArrowRight' : event.key === 'ArrowLeft';
+        const direction = grows ? 1 : -1;
         updateSidebarWidth(side, layoutPreferences.get(`${side}SidebarWidth`) + direction * (event.shiftKey ? 32 : 12));
     });
 }
