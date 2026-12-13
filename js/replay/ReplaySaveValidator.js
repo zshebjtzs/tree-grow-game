@@ -3,7 +3,7 @@ import { MapManager } from '../core/MapManager.js';
 import { getMatchMode } from '../app/MatchSides.js';
 import { migrateSaveData } from '../storage/SaveMigration.js';
 import { normalizeClockSaveData } from '../clock/ClockConfig.js';
-import { ClassicReplayValidator } from './ClassicReplayValidator.js';
+import { DEFAULT_REPLAY_VALIDATORS } from './ReplayValidatorRegistry.js';
 
 // Compare JSON-shaped values without constructing additional serialized copies.
 // This is part of the generic history-chain validator, not Classic rule logic.
@@ -36,7 +36,7 @@ function validateGenericSnapshotShape(snapshot, label) {
  * assume that every Ruleset has growth/skip actions or alternating sides.
  */
 export class ReplaySaveValidator {
-    static validate(rawData, { migration: suppliedMigration = null, allowUnsupportedRulesVersion = false } = {}) {
+    static validate(rawData, { migration: suppliedMigration = null, allowUnsupportedRulesVersion = false, replayValidatorRegistry = DEFAULT_REPLAY_VALIDATORS } = {}) {
         if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
             throw new TypeError('存档必须是 JSON 对象');
         }
@@ -48,11 +48,21 @@ export class ReplaySaveValidator {
         }
         const data = migration.data;
 
-        // This release has only the Classic mode registered. Unknown identities
-        // must fail closed instead of being interpreted as Classic.
-        if (data.modeId !== 'classic' || data.rulesetId !== 'classic' ||
-            (!allowUnsupportedRulesVersion && data.rulesVersion !== 1)) {
-            throw new TypeError('当前版本不支持该存档对应的游戏模式或规则版本');
+        const rulesVersionSupported = replayValidatorRegistry.isSupported({
+            modeId: data.modeId,
+            rulesetId: data.rulesetId,
+            rulesVersion: data.rulesVersion
+        });
+        let validateRulesetReplay;
+        try {
+            validateRulesetReplay = replayValidatorRegistry.resolve({
+                modeId: data.modeId,
+                rulesetId: data.rulesetId,
+                rulesVersion: data.rulesVersion,
+                allowUnsupportedRulesVersion
+            });
+        } catch (error) {
+            throw new TypeError('当前版本不支持该存档对应的游戏模式或规则版本', { cause: error });
         }
 
         const clockSave = data.clock == null ? null : normalizeClockSaveData(data.clock);
@@ -121,7 +131,7 @@ export class ReplaySaveValidator {
         }
 
         // Ruleset-specific validation is an explicit second stage.
-        const currentGame = ClassicReplayValidator.validate({
+        const currentGame = validateRulesetReplay({
             data,
             history,
             mapManager,
@@ -149,7 +159,7 @@ export class ReplaySaveValidator {
                 modeId: data.modeId,
                 rulesetId: data.rulesetId,
                 rulesVersion: data.rulesVersion,
-                rulesVersionSupported: data.rulesVersion === 1,
+                rulesVersionSupported,
                 engineVersion: data.engineVersion,
                 legacyMetadata: data.legacyMetadata === true,
                 mode: getMatchMode({ players: playersConfig }),
