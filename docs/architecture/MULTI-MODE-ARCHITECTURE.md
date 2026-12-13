@@ -262,7 +262,7 @@ requestId 用于关联请求，sessionId 防止旧对局响应污染新对局。
 
 保留 MatchHistory 的行动前后快照机制作为初始实现。快照易于恢复复杂结算后的状态，后续再依据真实存储压力评估压缩或增量记录。
 
-Undo 的底层历史定位和状态恢复能力可以共享，但权限、次数、冷却和撤销目标由模式专属 UndoPolicy 决定。还需回归确认撤销后自动恢复数据是否及时持久化。
+Undo 的底层历史定位和状态恢复能力可以共享，但权限、次数、冷却和撤销目标由模式专属 UndoPolicy 决定。当前已将 Classic 的控制方权限、每方次数上限、冷却和行动完成处理抽取到 `ClassicUndoPolicy`；`UndoPolicyRegistry` 按 `policyId` 创建策略，未知策略必须拒绝。悔棋状态继续由 `UndoManager` 持有并序列化。还需回归确认撤销后自动恢复数据是否及时持久化。
 
 ### 9.4 Replay
 
@@ -371,13 +371,13 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - 边界：保留传统搜索与 fallback；不启动神经网络推理、模型加载、训练、自我对弈或锦标赛。
 
 ### Phase 4 — Persistence & Replay <进行中>
-- [ ] 新存档升级为 Schema v3，明确记录 `modeId`、`rulesetId`、`rulesVersion` 与 `engineVersion`；地图生成版本继续独立记录。
-- [ ] 旧 v1/v2 与无 Schema 的已知历史格式通过显式迁移映射到 Classic，并保留 `legacyMetadata` 标记；新 Schema 缺少身份元数据时拒绝。
-- [ ] 通用数据完整性验证与 Ruleset 专属状态/行动语义验证分离；未知模式/规则身份不得回退到 Classic。
-- [ ] History 与 Replay 元数据绑定规则集身份和版本。
-- [ ] 引入模式专属 UndoPolicy，分离历史恢复机制与悔棋权限/次数/冷却策略。
+- [x] 新存档升级为 Schema v3，明确记录 `modeId`、`rulesetId`、`rulesVersion` 与 `engineVersion`；地图生成版本继续独立记录。
+- [x] 旧 v1/v2 与已知无 Schema 历史格式通过显式迁移映射到 Classic，并保留 `legacyMetadata` 标记；新 Schema 缺少身份元数据时拒绝。
+- [x] 通用存档/历史结构验证与 Ruleset 专属状态/行动语义验证拆分；通过 `ReplayValidatorRegistry` 解析语义验证器，未知身份不得回退到 Classic。
+- [x] MatchHistory 与 ReplaySession 元数据绑定规则集身份和版本；历史规则版本冲突保留来源信息，供兼容性门禁单独判断。
+- [x] 引入 `UndoPolicyRegistry` 与 `ClassicUndoPolicy`，分离历史恢复机制与悔棋权限/次数/冷却策略；新 Undo 存档记录 `policyId`，旧格式默认迁移到 Classic。
 - [ ] 验收：历史存档、自动恢复、悔棋、回放导入与播放兼容；Classic 固定 Seed 回归通过。
-- 当前实现切片：先完成 Schema v3 身份元数据和历史兼容，再继续验证器解耦与 UndoPolicy。
+- 当前实现 PR：#102（Draft，CI 与本地交互验收完成前不合并）。
 
 ### Phase 5 — Presentation & Tutorial
 - 逐步消除 UI 对 Classic 内部状态字段的直接依赖。
