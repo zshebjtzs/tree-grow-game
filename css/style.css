@@ -784,7 +784,6 @@ html[data-theme="light"] .replay-playback-status{color:#397e68!important;backgro
     .game-statusbar .status-row{flex:1 1 0}
     .game-statusbar .clock-hud{flex:0 0 auto}
     .game-statusbar .turn-indicator{min-width:112px;margin-left:0}
-    .replay-screen{height:100vh;height:100dvh;min-height:0;overflow:hidden}
     .replay-content[data-layout-mode="compact"]{min-height:64vh}
     .replay-content[data-layout-mode="compact"]>.replay-board-column{height:100%;min-height:0}
 }
