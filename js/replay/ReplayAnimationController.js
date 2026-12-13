@@ -90,10 +90,10 @@ export class ReplayAnimationController {
                     step,
                     nodes: segment.nodes,
                     animationState: segment.animationState
-                        ? { ...segment.animationState, progress }
+                        ? { ...segment.animationState, progress, style: this.animationStyle }
                         : null,
                     combatState: segment.type === 'combat'
-                        ? { ...segment.combatState, progress }
+                        ? { ...segment.combatState, progress, style: this.animationStyle }
                         : null
                 });
             };
