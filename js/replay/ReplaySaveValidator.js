@@ -69,6 +69,11 @@ export class ReplaySaveValidator {
             throw new TypeError('存档迁移结果无效');
         }
         const data = migration.data;
+        // Until additional modes register persistence providers, only the
+        // explicitly supported Classic identity may enter the Classic path.
+        if (data.modeId !== 'classic' || data.rulesetId !== 'classic' || data.rulesVersion !== 1) {
+            throw new TypeError('当前版本不支持该存档对应的游戏模式或规则版本');
+        }
         const clockSave = data.clock == null ? null : normalizeClockSaveData(data.clock);
         if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length < 20 || data.mapSeeds.length > 100 ||
             (data.areaCount != null && data.areaCount !== data.mapSeeds.length) ||
@@ -118,10 +123,17 @@ export class ReplaySaveValidator {
         let history;
         const warnings = [];
         if (data.matchHistory == null) {
-            history = MatchHistory.start(currentSnapshot, { historyIncomplete: true });
+            history = MatchHistory.start(currentSnapshot, {
+                rulesetId: data.rulesetId,
+                rulesetVersion: data.rulesVersion,
+                historyIncomplete: true
+            });
             warnings.push('该存档没有历史棋谱，只能查看保存时的局面，无法还原此前行动。');
         } else {
             history = MatchHistory.fromJSON(data.matchHistory);
+        }
+        if (history.rulesetId !== data.rulesetId || history.rulesetVersion !== data.rulesVersion) {
+            throw new TypeError('存档元数据与棋谱规则身份不一致');
         }
 
         let previousSnapshot = history.initialSnapshot;
@@ -213,6 +225,11 @@ export class ReplaySaveValidator {
             currentGame,
             warnings,
             metadata: {
+                modeId: data.modeId,
+                rulesetId: data.rulesetId,
+                rulesVersion: data.rulesVersion,
+                engineVersion: data.engineVersion,
+                legacyMetadata: data.legacyMetadata === true,
                 mode: getMatchMode({ players: playersConfig }),
                 playersConfig,
                 playerSide: data.playerSide === 'blue' ? 'blue' : 'red',
