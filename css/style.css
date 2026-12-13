@@ -537,3 +537,33 @@ html[data-theme="light"] .settings-dialog{--text:#25343d;--line:rgba(44,72,81,.1
 @media(max-width:600px){.menu-top-actions{top:12px;right:12px}.settings-dialog{padding:18px}.settings-dialog-header h2{font-size:21px}.settings-row{gap:10px;padding:9px}.settings-management-actions>*{flex:1 1 calc(50% - 8px)}}
 
 .menu-top-actions .menu-theme-host{width:auto;margin:0}
+
+
+/* Chess clock setup and in-match display */
+.clock-setup-panel{margin-top:18px;padding:18px 20px;border:1px solid var(--line,rgba(169,196,205,.14));border-radius:10px;background:rgba(255,255,255,.025)}
+.clock-setup-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+.clock-setup-heading h2{margin:5px 0 0;font-size:17px;color:var(--text,#e8edf3)}
+.clock-enable-toggle{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;cursor:pointer}
+.clock-enable-toggle input{width:18px;height:18px;accent-color:#8bd3b7}
+.clock-setup-fields{display:grid;grid-template-columns:minmax(180px,1fr) 2fr;gap:12px}
+.clock-custom-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.clock-custom-fields[hidden]{display:none!important}
+.clock-setup-panel select,.clock-setup-panel input[type=number]{width:100%;min-width:0;height:38px;padding:0 10px;border:1px solid var(--line,rgba(169,196,205,.2));border-radius:6px;color:inherit;background:rgba(255,255,255,.06)}
+.clock-setup-panel .map-setup-hint{margin:12px 0 0}
+html[data-theme="light"] .clock-setup-panel{--line:rgba(44,72,81,.16);background:rgba(30,60,65,.025)}
+html[data-theme="light"] .clock-setup-panel select,html[data-theme="light"] .clock-setup-panel input[type=number]{color:#25343d;background:#fff}
+.clock-hud{display:grid;grid-template-columns:repeat(2,minmax(94px,1fr));gap:6px;min-width:210px;margin:0 8px;padding:6px;border:1px solid rgba(139,211,183,.18);border-radius:9px;background:rgba(4,12,19,.38)}
+.clock-hud[hidden]{display:none!important}
+.clock-side{display:grid;gap:2px;padding:6px 9px;border:1px solid transparent;border-radius:6px}
+.clock-side span{font-size:10px;letter-spacing:.08em;color:#9aaab4}
+.clock-side strong{font-variant-numeric:tabular-nums;font-size:20px;line-height:1.1;letter-spacing:.04em;color:#e8edf3}
+.clock-side-red strong{color:#f0a0a0}.clock-side-blue strong{color:#8fc9ed}
+.clock-side[data-active="true"]{border-color:rgba(139,211,183,.55);background:rgba(139,211,183,.1)}
+.clock-side[data-low="true"] strong{color:#ffbd75}
+.clock-hud-status{grid-column:1/-1;margin:0;padding:0 5px 2px;text-align:center;color:#91a4af;font-size:10px}
+html[data-theme="light"] .clock-hud{background:#edf3ef;border-color:rgba(49,82,74,.18)}
+html[data-theme="light"] .clock-side strong{color:#30483f}
+html[data-theme="light"] .clock-side-red strong{color:#a94747}html[data-theme="light"] .clock-side-blue strong{color:#356f9a}
+html[data-theme="light"] .clock-hud-status{color:#71877c}
+@media(max-width:900px){.clock-hud{width:min(100%,360px);align-self:flex-start;margin:4px 0}.clock-setup-fields{grid-template-columns:1fr}}
+@media(max-width:520px){.clock-setup-panel{padding:14px}.clock-custom-fields{grid-template-columns:1fr}.clock-setup-heading{align-items:flex-start;flex-direction:column}.clock-side strong{font-size:18px}}
