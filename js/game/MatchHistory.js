@@ -6,9 +6,10 @@ function validSnapshot(value) {
         (value.matchTracker === null || typeof value.matchTracker === 'object');
 }
 export class MatchHistory {
-    constructor({ rulesetVersion = 1, historyIncomplete = false } = {}) {
+    constructor({ rulesetId = 'classic', rulesetVersion = 1, historyIncomplete = false } = {}) {
+        if (typeof rulesetId !== 'string' || rulesetId.trim().length === 0) throw new TypeError('规则集身份无效');
         if (!Number.isInteger(rulesetVersion) || rulesetVersion < 1) throw new TypeError('规则版本无效');
-        this.schemaVersion = 1; this.rulesetVersion = rulesetVersion;
+        this.schemaVersion = 1; this.rulesetId = rulesetId; this.rulesetVersion = rulesetVersion;
         this.historyIncomplete = !!historyIncomplete; this.initialSnapshot = null;
         this.actions = []; this.nextActionId = 1;
     }
@@ -46,7 +47,7 @@ export class MatchHistory {
             removedActionIds: removedActions.map(action => action.id) };
     }
     get actionCount() { return this.actions.length; }
-    toJSON() { return copy({ schemaVersion: this.schemaVersion, rulesetVersion: this.rulesetVersion,
+    toJSON() { return copy({ schemaVersion: this.schemaVersion, rulesetId: this.rulesetId, rulesetVersion: this.rulesetVersion,
         historyIncomplete: this.historyIncomplete, initialSnapshot: this.initialSnapshot,
         actions: this.actions, nextActionId: this.nextActionId }); }
     static fromJSON(data) {
@@ -54,7 +55,7 @@ export class MatchHistory {
             data.rulesetVersion < 1 || typeof data.historyIncomplete !== 'boolean' ||
             !validSnapshot(data.initialSnapshot) || !Array.isArray(data.actions) ||
             !Number.isInteger(data.nextActionId) || data.nextActionId < 1) throw new TypeError('棋谱数据无效');
-        const history = new MatchHistory({ rulesetVersion: data.rulesetVersion, historyIncomplete: data.historyIncomplete });
+        const history = new MatchHistory({ rulesetId: data.rulesetId ?? 'classic', rulesetVersion: data.rulesetVersion, historyIncomplete: data.historyIncomplete });
         const ids = new Set(); let maxId = 0; history.initialSnapshot = copy(data.initialSnapshot);
         history.actions = data.actions.map((raw, index) => {
             if (!raw || !Number.isInteger(raw.id) || raw.id < 1 || ids.has(raw.id) ||

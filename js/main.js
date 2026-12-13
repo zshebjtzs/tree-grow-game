@@ -30,7 +30,7 @@ import { ReplayAudioScheduler } from './replay/ReplayAudioScheduler.js';
 import { ReplayNavigationState } from './replay/ReplayNavigationState.js';
 import { ReplaySaveValidator } from './replay/ReplaySaveValidator.js';
 import { encodeSaveFile, decodeSaveFile } from './storage/SaveCodec.js';
-import { migrateSaveData } from './storage/SaveMigration.js';
+import { migrateSaveData, CURRENT_SAVE_SCHEMA_VERSION, CURRENT_ENGINE_VERSION } from './storage/SaveMigration.js';
 import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.js';
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 import { SettingsManager } from './settings/SettingsManager.js';
@@ -1282,6 +1282,22 @@ updateUI();
 showAppScreen('menu');
 
 // 存读档逻辑
+function getMatchPersistenceMetadata() {
+    const context = matchLifecycle.current;
+    if (!context) throw new TypeError('当前对局缺少 MatchContext');
+    const mode = modeRegistry.get(context.modeId);
+    const ruleset = rulesetRegistry.get(context.rulesetId);
+    if (mode.rulesetId !== ruleset.id || mode.rulesVersion !== ruleset.rulesVersion) {
+        throw new TypeError('当前对局的模式与规则身份不一致');
+    }
+    return {
+        modeId: context.modeId,
+        rulesetId: context.rulesetId,
+        rulesVersion: ruleset.rulesVersion,
+        engineVersion: CURRENT_ENGINE_VERSION
+    };
+}
+
 async function getGameBlob() {
     if (isAnimating || isAIThinking) {
         alert('当前战斗动画或 AI 运算尚未结束，请稍后再保存。');
@@ -1294,7 +1310,8 @@ async function getGameBlob() {
     const clockSave = getClockSaveData();
     if (matchClock && !clockSave) return null;
     const data = {
-        schemaVersion: 2,
+        schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
+        ...getMatchPersistenceMetadata(),
         gameState: game.toJSON(),
         mapSeeds: mapManager.seeds,
         areaCount: mapAreaCount,
@@ -1397,6 +1414,9 @@ async function loadGame() {
 function applyLoadedGameData(rawData, sourceName = '存档') {
         const migration = migrateSaveData(rawData);
         const data = migration.data;
+        if (data.modeId !== 'classic' || data.rulesetId !== 'classic' || data.rulesVersion !== 1) {
+            throw new TypeError('当前版本不支持该存档对应的游戏模式或规则版本');
+        }
         loadRequestId++;
         // 先在临时对象中完整验证存档，失败时不触碰当前游戏。
         if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length < 20 || data.mapSeeds.length > 100 ||
@@ -1438,7 +1458,15 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         };
         const restoredHistory = data.matchHistory
             ? MatchHistory.fromJSON(data.matchHistory)
-            : MatchHistory.start(restoredSnapshot, { historyIncomplete: true });
+            : MatchHistory.start(restoredSnapshot, {
+                rulesetId: data.rulesetId,
+                rulesetVersion: data.rulesVersion,
+                historyIncomplete: true
+            });
+        if (restoredHistory.rulesetId !== data.rulesetId ||
+            restoredHistory.rulesetVersion !== data.rulesVersion) {
+            throw new TypeError('存档元数据与棋谱规则身份不一致');
+        }
         const historyTip = restoredHistory.actions.length
             ? restoredHistory.actions[restoredHistory.actions.length - 1].after
             : restoredHistory.initialSnapshot;
@@ -2079,7 +2107,9 @@ function persistLastMatch() {
     if (game.isGameOver || !['selectBlue', 'playing'].includes(gamePhase) || !redBaseId) return;
     try {
         localStorage.setItem(LAST_MATCH_KEY, JSON.stringify({
-            schemaVersion: 2, gameState: game.toJSON(), mapSeeds: mapManager.seeds,
+            schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
+            ...getMatchPersistenceMetadata(),
+            gameState: game.toJSON(), mapSeeds: mapManager.seeds,
             areaCount: mapAreaCount, generationSeed, mapGeneratorVersion: MAP_GENERATOR_VERSION,
             redBaseId, blueBaseId, gamePhase, isAIMode,
             playersConfig: activeMatchConfig?.players || null,
@@ -2235,7 +2265,10 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         generateRootNodesInArea(blueBaseId, 'blue', 3);
         matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
         matchTracker = MatchTracker.start(game, activeMatchConfig || readSetupConfig());
-        matchHistory = MatchHistory.start(captureHistorySnapshot());
+        matchHistory = MatchHistory.start(captureHistorySnapshot(), {
+            rulesetId: matchLifecycle.current?.rulesetId || 'classic',
+            rulesetVersion: rulesetRegistry.get(matchLifecycle.current?.rulesetId || 'classic').rulesVersion
+        });
         undoManager = new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
         selectedNodeId = null;
         drawer.renderMap(mapAreas, redBaseId, blueBaseId);

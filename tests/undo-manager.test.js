@@ -38,3 +38,27 @@ test('legacy undo saves remain readable', () => {
     });
     assert.deepEqual(restored.getControlledSides(), ['red']);
 });
+
+
+test('new undo saves identify their policy and keep legacy schemas readable', () => {
+    const manager = new UndoManager();
+    const data = manager.toJSON();
+    assert.equal(data.schemaVersion, 3);
+    assert.equal(data.policyId, 'classic');
+    assert.equal(UndoManager.fromJSON(data).policy.id, 'classic');
+    const legacy = { ...data, schemaVersion: 2 };
+    delete legacy.policyId;
+    assert.equal(UndoManager.fromJSON(legacy).policy.id, 'classic');
+});
+
+test('unknown persisted undo policies are rejected instead of defaulting to Classic', () => {
+    const data = new UndoManager().toJSON();
+    data.policyId = 'unknown-policy';
+    assert.throws(() => UndoManager.fromJSON(data), /Unknown undo policy/);
+});
+
+test('schema v3 undo saves require an explicit policy identity', () => {
+    const data = new UndoManager().toJSON();
+    delete data.policyId;
+    assert.throws(() => UndoManager.fromJSON(data), /缺少 policyId/);
+});
