@@ -207,3 +207,51 @@ test('rejects malformed optional clock metadata during replay import', () => {
     data.clock = { version: 1, config: { initialTimeMs: 10_000, incrementMs: 0 }, remainingMs: { red: 1, blue: 1 } };
     assert.throws(() => ReplaySaveValidator.validate(data), /initialTimeMs/);
 });
+
+
+test('upgrades historical saves to an explicit legacy Classic replay identity', () => {
+    const { data } = createFixture();
+    const result = ReplaySaveValidator.validate(data);
+    assert.equal(result.data.schemaVersion, 3);
+    assert.equal(result.metadata.modeId, 'classic');
+    assert.equal(result.metadata.rulesetId, 'classic');
+    assert.equal(result.metadata.rulesVersion, 1);
+    assert.equal(result.metadata.legacyMetadata, true);
+});
+
+test('accepts complete schema v3 identity metadata and preserves it in replay metadata', () => {
+    const { data } = createFixture();
+    data.schemaVersion = 3;
+    data.modeId = 'classic';
+    data.rulesetId = 'classic';
+    data.rulesVersion = 1;
+    data.engineVersion = '2.0.0';
+    data.matchHistory.rulesetId = 'classic';
+    const result = ReplaySaveValidator.validate(data);
+    assert.equal(result.metadata.modeId, 'classic');
+    assert.equal(result.metadata.rulesetId, 'classic');
+    assert.equal(result.metadata.rulesVersion, 1);
+    assert.equal(result.metadata.engineVersion, '2.0.0');
+    assert.equal(result.metadata.legacyMetadata, false);
+});
+
+test('rejects unsupported explicit mode and ruleset identities instead of falling back to Classic', () => {
+    const { data } = createFixture();
+    data.schemaVersion = 3;
+    data.modeId = 'unknown-mode';
+    data.rulesetId = 'unknown-rules';
+    data.rulesVersion = 1;
+    data.engineVersion = '2.0.0';
+    assert.throws(() => ReplaySaveValidator.validate(data), /不支持该存档对应的游戏模式或规则版本/);
+});
+
+test('rejects replay metadata that conflicts with the embedded history ruleset identity', () => {
+    const { data } = createFixture();
+    data.schemaVersion = 3;
+    data.modeId = 'classic';
+    data.rulesetId = 'classic';
+    data.rulesVersion = 1;
+    data.engineVersion = '2.0.0';
+    data.matchHistory.rulesetId = 'other-rules';
+    assert.throws(() => ReplaySaveValidator.validate(data), /元数据与棋谱规则身份不一致/);
+});
