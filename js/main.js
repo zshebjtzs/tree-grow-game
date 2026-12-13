@@ -964,8 +964,8 @@ function updateUndoControls() {
         if (!visible || !undoManager) { button.disabled = true; continue; }
         const state = undoManager.getState(side);
         button.textContent = `${side === 'red' ? '红方' : '蓝方'}悔棋 · 剩余 ${state.remaining}`;
-        button.disabled = !undoManager.canUndo(side, { history: matchHistory, gamePhase, isAnimating, isAIThinking, isPaused });
-        button.title = state.coolingDown ? '完成一次新的有效生长后才能再次悔棋' :
+        button.disabled = Boolean(matchClock) || !undoManager.canUndo(side, { history: matchHistory, gamePhase, isAnimating, isAIThinking, isPaused });
+        button.title = matchClock ? '启用棋钟时暂不支持悔棋' : state.coolingDown ? '完成一次新的有效生长后才能再次悔棋' :
             state.remaining === 0 ? '本方悔棋次数已用完' : '撤销本方最近一次行动及其后的所有行动';
     }
 }
@@ -1249,6 +1249,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
                     ? null
                     : restoredGame.currentTurn
             });
+        } else if (restoredClock && restoredGame.isGameOver) {
+            matchClock?.restorePaused({ remainingMs: restoredClock.remainingMs, activeSide: null });
+            matchClock?.finish();
         } else if (restoredGame.isGameOver) {
             matchClock?.finish();
         }
@@ -1861,7 +1864,7 @@ function persistLastMatch() {
     } catch (error) { console.warn('最近对局自动保存失败：', error); }
 }
 
-function beginNewMatch(configOverride = null, mapConfigOverride = null, clockConfigOverride = null) {
+function beginNewMatch(configOverride = null, mapConfigOverride = null, clockConfigOverride = undefined) {
     lastMatchResult = null;
     loadRequestId++;
     const config = createRematchConfig(configOverride || readSetupConfig());
