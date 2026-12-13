@@ -60,7 +60,7 @@ function applyLayoutPreferenceStyles() {
 }
 const statusbarResizeHandle = document.getElementById('statusbar-resize-handle');
 function applyStatusbarHeight(value) {
-    const height = Math.max(56, Math.min(220, Math.round(value)));
+    const height = Math.max(56, Math.min(160, Math.round(value)));
     document.getElementById('game-screen')?.style.setProperty('--statusbar-height', `${height}px`);
     if (statusbarResizeHandle) statusbarResizeHandle.setAttribute('aria-valuenow', String(height));
     return height;
