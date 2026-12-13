@@ -46,3 +46,10 @@ test('match HUD height is fixed to its manual preference and cannot flex with ma
     assert.ok(css.includes('max-height:var(--statusbar-height,76px)'));
     assert.ok(css.includes('.game-screen{height:100vh;height:100dvh;min-height:0;overflow:hidden}'));
 });
+
+
+test('large manual status HUD cannot collapse the live workspace or its sidebars', async () => {
+    const css = await read('../css/style.css');
+    assert.match(css, /\.game-screen\{[\s\S]*?height:auto;min-height:100vh;min-height:100dvh;[\s\S]*?overflow-x:hidden;overflow-y:auto/);
+    assert.match(css, /\.game-workspace\{\s*flex:1 0 280px;min-height:280px\s*\}/);
+});
