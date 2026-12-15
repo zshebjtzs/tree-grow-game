@@ -26,7 +26,7 @@ export class TutorialLessonEngine {
     }
 
     evaluateAction({ parentNode, targetAreaId, ruleResult }) {
-        const opponentLabel = this.opponentSide === 'blue' ? '蓝方' : this.opponentSide === 'red' ? '红方' : '对手';
+        const opponentLabel = this.scenario.opponentLabel || (this.opponentSide === 'blue' ? '蓝方' : this.opponentSide === 'red' ? '红方' : '对手');
         const parent = this.validateParent(parentNode);
         if (!parent.accepted) return parent;
 
