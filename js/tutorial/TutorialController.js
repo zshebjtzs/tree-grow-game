@@ -114,7 +114,10 @@ export function buildScenario(mode, id) {
         game.addNode(null, ...areas[blueBaseId - 1].center, blueBaseId, 'blue');
         game.currentTurn = mode === 'turn' ? 'blue' : 'red';
     }
-    return { id, mapSeeds, gameState: game.toJSON(), redBaseId, blueBaseId, lessonTargetAreaId };
+    return {
+        id, mapSeeds, gameState: game.toJSON(), redBaseId, blueBaseId, lessonTargetAreaId,
+        playerSide: 'red', opponentSide: 'blue', opponentBaseId: blueBaseId
+    };
 }
 
 export class TutorialController {
