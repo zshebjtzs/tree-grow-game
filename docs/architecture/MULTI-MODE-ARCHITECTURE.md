@@ -409,7 +409,7 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 
 ### Phase 7 — Quick / Campaign Product Design & Implementation <进行中>
 - 先完成模式产品边界与规则设计，再分别建立 Quick、Campaign 的实现任务；不把两个模式捆绑为一个大功能。
-- **Quick：** Issue #88 棋盘规则已定稿。按 Q1–Q4 分步接入 Ruleset、模式注册与对局创建、AI、存档/自动恢复/回放；棋钟由独立 Issue #92 跟踪，不并入 Quick 规则或 Q4 存档回放实现。
+- **Quick：** Issue #88 棋盘规则已定稿。Q1–Q4 分步接入 Ruleset、模式注册与对局创建、AI、存档/自动恢复/回放；棋钟由独立 Issue #92 跟踪，作为 Classic/Quick 共用能力接入，不改变 Quick 棋盘规则。
 - **Campaign：** 逐一明确特殊节点的状态、行动、部署/获取、限制、反制和边界情况；优先解决特殊节点获取机制与每回合行动模型，再做小规模原型和平衡验证。
 - 每个模式独立定义 Ruleset、存档/回放身份、表现和验收范围；Classic 保持稳定，不因新模式设计而改变。
 - 产品玩法细节继续由 Issue #25 及专项 Issue 跟踪；本架构文档只维护接入边界与阶段状态。
@@ -418,8 +418,9 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - [x] **Q1 — Ruleset integration:** PR #106 merged into `develop-2.0`.
 - [x] **Q2 — Mode registration and match setup:** PR #108 merged; merge commit `e3fb9fe598f81a51de3f66e215ccb2da3106b913`.
 - [x] **Q3 — AI integration:** PR #111 merged; merge commit `713af6c732ef73def12b70feaabf1a029a68e2c9`. User browser acceptance passed; CI #2354 (513 tests) and Windows Smoke Test #146 passed.
-- [ ] **Q4 — Persistence and replay:** PR #113 open against `develop-2.0`; CI #2382 (523 tests), build/Pages checks, and Windows Smoke Test #149 passed. Awaiting user browser acceptance and PR merge.
-- Chess clock remains independent of mode rules. Its product design is tracked in Issue #92; integrate it after the mode-development work is complete, without coupling it to Quick's Q1–Q4 ruleset phases.
+- [x] **Q4 — Persistence and replay:** PR #113 open against `develop-2.0`; CI #2383 (523 tests), build/Pages checks, and Windows Smoke Test #150 passed. User browser acceptance passed; PR intentionally remains open for the clock integration.
+- [ ] **Quick clock integration:** Extend the existing `feature/chess-clock` implementation to Quick in the same PR #113. Enable the shared clock capability, expose setup controls, and validate/preserve clock metadata through Quick save, recovery, and replay. Browser re-acceptance and CI are pending.
+- Chess clock behavior remains independent of mode rules. Its product contract is tracked in Issue #92 and applies only to Classic and Quick.
 
 ## 14. 测试与验收门槛
 
