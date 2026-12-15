@@ -255,3 +255,49 @@ test('rejects replay metadata that conflicts with the embedded history ruleset i
     data.matchHistory.rulesetId = 'other-rules';
     assert.throws(() => ReplaySaveValidator.validate(data), /元数据与棋谱规则身份不一致/);
 });
+
+
+test('validates Quick save identity and carries its ruleset configuration into replay metadata', () => {
+    const { data } = createFixture({ includeHistory: false });
+    data.schemaVersion = 3;
+    data.modeId = 'quick';
+    data.rulesetId = 'quick';
+    data.rulesVersion = 1;
+    data.engineVersion = '2.0.0';
+    data.rulesetConfig = { maxFortresses: 1 };
+
+    const result = ReplaySaveValidator.validate(data);
+    assert.equal(result.metadata.modeId, 'quick');
+    assert.equal(result.metadata.rulesetId, 'quick');
+    assert.deepEqual(result.metadata.rulesetConfig, { maxFortresses: 1 });
+    assert.equal(result.history.historyIncomplete, true);
+});
+
+test('rejects Quick replay metadata with a fortress cap above the map-derived maximum', () => {
+    const { data } = createFixture({ includeHistory: false });
+    data.schemaVersion = 3;
+    data.modeId = 'quick';
+    data.rulesetId = 'quick';
+    data.rulesVersion = 1;
+    data.engineVersion = '2.0.0';
+    data.rulesetConfig = { maxFortresses: 3 };
+
+    assert.throws(() => ReplaySaveValidator.validate(data), /堡垒上限/);
+});
+
+test('rejects Quick replay data that attempts to enable the unsupported clock', () => {
+    const { data } = createFixture({ includeHistory: false });
+    data.schemaVersion = 3;
+    data.modeId = 'quick';
+    data.rulesetId = 'quick';
+    data.rulesVersion = 1;
+    data.engineVersion = '2.0.0';
+    data.rulesetConfig = { maxFortresses: 1 };
+    data.clock = {
+        version: 1,
+        config: { initialTimeMs: 300_000, incrementMs: 5_000 },
+        remainingMs: { red: 245_000, blue: 180_000 }
+    };
+
+    assert.throws(() => ReplaySaveValidator.validate(data), /不支持棋钟/);
+});
