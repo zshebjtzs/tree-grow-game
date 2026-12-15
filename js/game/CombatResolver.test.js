@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { GameState } from './GameState.js';
 import { resolveCombat } from './CombatResolver.js';
 import { createCombatEvent } from '../presentation/CombatEvent.js';
+import { ClassicCombatEventPresenter } from '../presentation/ClassicCombatEventPresenter.js';
+const combatPresenter = new ClassicCombatEventPresenter();
 
 function addChild(game, parent, areaId, owner) {
     game.currentTurn = owner;
@@ -131,7 +133,7 @@ test('combat event reports whole-tree destruction for direct branching-node atta
     const result = resolveCombat(game, attacker, branch);
     const event = createCombatEvent(game, attacker, branch, result);
     assert.equal(event.outcome, 'tree-destroyed');
-    assert.match(event.description, /整棵/);
+    assert.match(combatPresenter.present(event).description, /整棵/);
     assert.ok(event.affectedNodes.some(node => node.id === blueRoot.id));
 });
 

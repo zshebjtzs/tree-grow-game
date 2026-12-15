@@ -29,24 +29,27 @@ export class TutorialAIController {
         };
     }
 
-    request(runtime, difficulty = 'easy') {
+    request(runtime, difficulty = 'easy', playerSide = runtime?.opponentSide || 'blue') {
         if (this.disposed) throw new Error('教程 AI 控制器已经释放');
         if (this.pending) throw new Error('教程 AI 正在处理上一条请求');
-        if (!runtime?.game || !runtime?.ruleEngine || !Array.isArray(runtime.mapAreas)) {
+        if (!runtime?.game || !runtime?.ruleset || typeof runtime.ruleset.createAIRequestData !== 'function' || !Array.isArray(runtime.mapAreas)) {
             throw new TypeError('教程 AI 请求缺少有效的对局运行时');
+        }
+        if (typeof playerSide !== 'string' || !playerSide.trim()) {
+            throw new TypeError('教程 AI 请求缺少有效的行动方身份');
         }
         const requestId = ++this.requestId;
         this.pending = true;
         try {
-            this.worker.postMessage({
-                requestId,
-                gameStateData: runtime.game.toJSON(),
-                adjacency: runtime.ruleEngine.adjacency,
-                areaCenters: runtime.mapAreas.map(area => area.center),
-                difficulty,
-                playerSide: 'blue',
+            const requestData = runtime.ruleset.createAIRequestData(runtime.game, runtime.mapAreas, {
                 redBaseId: runtime.redBaseId,
                 blueBaseId: runtime.blueBaseId
+            });
+            this.worker.postMessage({
+                requestId,
+                ...requestData,
+                difficulty,
+                playerSide
             });
         } catch (error) {
             this.pending = false;

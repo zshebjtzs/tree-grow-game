@@ -11,6 +11,8 @@ import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { PresentationController } from './presentation/PresentationController.js';
 import { createCombatEvent } from './presentation/CombatEvent.js';
+import { ClassicCombatEventPresenter } from './presentation/ClassicCombatEventPresenter.js';
+import { RuleEventPresenterRegistry } from './presentation/RuleEventPresenterRegistry.js';
 import { getCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
 import { normalizeAnimationStyle } from './presentation/AnimationStyle.js';
 import { AudioController } from './presentation/AudioController.js';
@@ -549,6 +551,8 @@ const aiExplanationDetails = document.getElementById('ai-explanation-details');
 const aiExplanationStats = document.getElementById('ai-explanation-stats');
 
 presentation = new PresentationController({ render: () => renderGame() });
+const ruleEventPresenters = new RuleEventPresenterRegistry();
+ruleEventPresenters.register({ modeId: CLASSIC_MODE.id, eventType: 'combat', presenter: new ClassicCombatEventPresenter() });
 const audio = new AudioController();
 function applyGlobalSetting(key, value) {
     if (key === 'theme') applyTheme(value, false);
@@ -965,9 +969,10 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         const combat = ruleset.resolveCombat(game, newNode, rivalNode);
         const nodesToDelete = [...new Set(combat.nodesToDelete)];
         const combatEvent = createCombatEvent(game, newNode, rivalNode, combat);
+        const combatPresentation = ruleEventPresenters.present(CLASSIC_MODE.id, combatEvent);
         matchTracker?.recordCombat(combatEvent, combat);
-        showCombatExplanation(combatEvent);
-        showFeedback(combatEvent.title, 'warning', 2600);
+        showCombatExplanation(combatPresentation);
+        showFeedback(combatPresentation.title, 'warning', 2600);
         audio.play('combat');
 
         const finishCombat = () => {
@@ -1131,13 +1136,13 @@ function triggerAITurn() {
 
 // 界面更新函数
 function updateUndoControls() {
-    const matchInProgress = gamePhase === 'playing' && !game.isGameOver;
+    const matchInProgress = gamePhase === 'playing' && !ruleset.isGameOver(game);
     const controls = [
         { button: undoRedBtn, side: 'red', visible: matchInProgress && !isAIPlayer('red') && (undoManager?.getState('red').remaining ?? 0) > 0 },
         { button: undoBlueBtn, side: 'blue', visible: matchInProgress && !isAIPlayer('blue') && (undoManager?.getState('blue').remaining ?? 0) > 0 },
         { button: undoPlayerBtn, side: 'red', visible: false },
-        { button: resultUndoRedBtn, side: 'red', visible: !isAIPlayer('red') && game.isGameOver },
-        { button: resultUndoBlueBtn, side: 'blue', visible: !isAIPlayer('blue') && game.isGameOver },
+        { button: resultUndoRedBtn, side: 'red', visible: !isAIPlayer('red') && ruleset.isGameOver(game) },
+        { button: resultUndoBlueBtn, side: 'blue', visible: !isAIPlayer('blue') && ruleset.isGameOver(game) },
         { button: resultUndoPlayerBtn, side: 'red', visible: false }
     ];
     for (const { button, side, visible } of controls) {
@@ -1153,8 +1158,9 @@ function updateUndoControls() {
 }
 
 function updateUI() {
-    const matchInProgress = gamePhase === 'playing' && !game.isGameOver;
-    const humanTurn = matchInProgress && !isPaused && !isAnimating && !isAIThinking && !isAIPlayer(game.currentTurn);
+    const view = ruleset.getPresentationSnapshot(game, selectedNodeId);
+    const matchInProgress = gamePhase === 'playing' && !view.isGameOver;
+    const humanTurn = matchInProgress && !isPaused && !isAnimating && !isAIThinking && !isAIPlayer(view.currentTurn);
     if (pauseBtn) {
         pauseBtn.hidden = !matchInProgress;
         pauseBtn.textContent = isPaused ? '继续' : '暂停';
@@ -1168,35 +1174,35 @@ function updateUI() {
     renderClockHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
-    if (redNodeCount) redNodeCount.textContent = String(game.getAliveNodesByOwner('red').length);
-    if (blueNodeCount) blueNodeCount.textContent = String(game.getAliveNodesByOwner('blue').length);
+    if (redNodeCount) redNodeCount.textContent = String(view.aliveNodeCounts.red);
+    if (blueNodeCount) blueNodeCount.textContent = String(view.aliveNodeCounts.blue);
     if (modeIndicator) {
         const mode = getMatchMode(activeMatchConfig || { players: { red: { control: 'human' }, blue: { control: 'human' } } });
         modeIndicator.textContent = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
     }
     if (isPaused) turnIndicator.textContent = '对局已暂停';
-    else if (game.isGameOver) turnIndicator.textContent = '对局已结束';
+    else if (view.isGameOver) turnIndicator.textContent = '对局已结束';
     else if (gamePhase === 'selectRed') turnIndicator.textContent = '请为红方选择基地';
     else if (gamePhase === 'selectBlue') turnIndicator.textContent = '请为蓝方选择基地';
     else if (isAIThinking) turnIndicator.innerHTML = `AI 对手正在思考…<small class="ai-progress-detail">${formatAIProgress(aiProgress)}</small>`;
     else if (isAnimating) turnIndicator.textContent = '行动结算中';
     else {
-        const currentLabel = game.currentTurn === 'red' ? '红方' : '蓝方';
-        const playerLabel = isAIPlayer(game.currentTurn) ? `AI ${currentLabel}` : `玩家 ${currentLabel}`;
+        const currentLabel = view.currentTurn === 'red' ? '红方' : '蓝方';
+        const playerLabel = isAIPlayer(view.currentTurn) ? `AI ${currentLabel}` : `玩家 ${currentLabel}`;
         turnIndicator.textContent = `当前回合：${playerLabel}`;
     }
     updateUndoControls();
 
     let phaseText = '行动中', phaseState = 'active';
     if (isPaused) { phaseText = '已暂停'; phaseState = 'paused'; }
-    else if (game.isGameOver) { phaseText = '对局结束'; phaseState = 'finished'; }
+    else if (view.isGameOver) { phaseText = '对局结束'; phaseState = 'finished'; }
     else if (gamePhase === 'selectRed') { phaseText = '红方部署'; phaseState = 'setup'; }
     else if (gamePhase === 'selectBlue') { phaseText = '蓝方部署'; phaseState = 'setup'; }
     else if (isAIThinking) { phaseText = 'AI 思考'; phaseState = 'thinking'; }
     else if (isAnimating) { phaseText = '行动处理中'; phaseState = 'busy'; }
     if (phaseIndicator) { phaseIndicator.textContent = phaseText; phaseIndicator.dataset.state = phaseState; }
 
-    const selectedNode = selectedNodeId === null ? null : game.getNode(selectedNodeId);
+    const selectedNode = view.selectedNode;
     if (selectionIndicator) {
         if (selectedNode && !selectedNode.isDestroyed) {
             selectionIndicator.textContent = `${selectedNode.isRoot ? '根节点' : '节点'} #${selectedNode.id} · ${legalAreaIds.size} 个合法目标`;
@@ -1205,7 +1211,7 @@ function updateUI() {
             selectionIndicator.textContent = '等待红方部署基地'; selectionIndicator.dataset.state = 'idle';
         } else if (gamePhase === 'selectBlue') {
             selectionIndicator.textContent = '等待蓝方部署基地'; selectionIndicator.dataset.state = 'idle';
-        } else if (isPaused || game.isGameOver || isAIThinking || isAnimating) {
+        } else if (isPaused || view.isGameOver || isAIThinking || isAnimating) {
             selectionIndicator.textContent = '当前不可选择节点'; selectionIndicator.dataset.state = 'inactive';
         } else {
             selectionIndicator.textContent = '尚未选择节点'; selectionIndicator.dataset.state = 'idle';
@@ -1213,14 +1219,14 @@ function updateUI() {
     }
     if (threatIndicator) {
         const warnings = matchInProgress ? ['red', 'blue'].map(side => ({
-            label: side === 'red' ? '红方' : '蓝方', count: game.getPlayerRootNodes(side).length
+            label: side === 'red' ? '红方' : '蓝方', count: view.rootCounts[side]
         })).filter(item => item.count === 1) : [];
         threatIndicator.hidden = warnings.length === 0;
         threatIndicator.textContent = warnings.length ? `根节点警戒：${warnings.map(item => `${item.label}仅剩 1 个`).join(' · ')}` : '';
     }
     if (stageCaption && gameHint) {
         if (isPaused) { stageCaption.textContent = '已暂停'; gameHint.textContent = '对局已暂停。点击“继续”恢复操作。'; }
-        else if (game.isGameOver) { stageCaption.textContent = '对局结束'; gameHint.textContent = '本局已结束。可查看结果，或进入回放分析行动记录。'; }
+        else if (view.isGameOver) { stageCaption.textContent = '对局结束'; gameHint.textContent = '本局已结束。可查看结果，或进入回放分析行动记录。'; }
         else if (gamePhase === 'selectRed') { stageCaption.textContent = '基地部署'; gameHint.textContent = '点击地图区域，为红方选择基地。'; }
         else if (gamePhase === 'selectBlue') { stageCaption.textContent = '基地部署'; gameHint.textContent = '红方基地已确定。点击另一个区域，为蓝方选择基地。'; }
         else if (isAIThinking) { stageCaption.textContent = 'AI 思考'; gameHint.textContent = `AI 对手正在分析局面。当前进度：${formatAIProgress(aiProgress)}`; }
@@ -1232,7 +1238,7 @@ function updateUI() {
                 : `节点 #${selectedNode.id} 当前没有合法目标。请选择其他节点，或跳过回合。`;
         } else {
             stageCaption.textContent = '对局进行中';
-            gameHint.textContent = `${game.currentTurn === 'red' ? '红方' : '蓝方'}行动：选择一个未冻结且可生长的己方节点，地图将显示合法目标区域。`;
+            gameHint.textContent = `${view.currentTurn === 'red' ? '红方' : '蓝方'}行动：选择一个未冻结且可生长的己方节点，地图将显示合法目标区域。`;
         }
     }
 }
@@ -1277,7 +1283,7 @@ function generateRootNodesInArea(areaId, owner, count = 3) {
 }
 
 drawer.renderMap(mapAreas);
-drawer.renderNodes(game.getAliveNodes(), selectedNodeId);
+drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
 updateUI();
 showAppScreen('menu');
 
@@ -2176,7 +2182,7 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
 
     // 重新渲染地图
     drawer.renderMap(mapAreas);
-    drawer.renderNodes(game.getAliveNodes(), selectedNodeId);
+    drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
     updateUI();
     showAppScreen('game');
     console.log('【新游戏】已重置，等待红方选择基地。');
@@ -2249,7 +2255,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         redBaseId = clickedAreaId;
         gamePhase = 'selectBlue';
         drawer.renderMap(mapAreas, redBaseId, null); 
-        drawer.renderNodes(game.getAliveNodes(), selectedNodeId);
+        drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
         updateUI();
         persistLastMatch();
 
@@ -2272,7 +2278,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         undoManager = new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
         selectedNodeId = null;
         drawer.renderMap(mapAreas, redBaseId, blueBaseId);
-        drawer.renderNodes(game.getAliveNodes(), selectedNodeId);
+        drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
         updateUI();
         persistLastMatch();
         if (isAIPlayer(game.currentTurn)) {
@@ -2428,22 +2434,23 @@ endTurnBtn.addEventListener('click', () => {
 });
 
 function refreshLegalAreaHighlights() {
+    const view = ruleset.getPresentationSnapshot(game, selectedNodeId);
     legalAreaIds = new Set();
 
     // The preview is for the human player's current action only. In PVE,
     // never expose the AI's legal destinations while it is thinking or acting.
-    if (gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking ||
-        (isAIPlayer(game.currentTurn)) || selectedNodeId === null) {
+    if (gamePhase !== 'playing' || view.isGameOver || isAnimating || isAIThinking ||
+        (isAIPlayer(view.currentTurn)) || selectedNodeId === null) {
         return;
     }
 
-    const parentNode = game.getNode(selectedNodeId);
-    if (!parentNode || parentNode.isDestroyed || parentNode.owner !== game.currentTurn) {
+    const parentNode = view.selectedNode;
+    if (!parentNode || parentNode.isDestroyed || parentNode.owner !== view.currentTurn) {
         return;
     }
 
-    const ownBaseId = game.currentTurn === 'red' ? redBaseId : blueBaseId;
-    const enemyBaseId = game.currentTurn === 'red' ? blueBaseId : redBaseId;
+    const ownBaseId = view.currentTurn === 'red' ? redBaseId : blueBaseId;
+    const enemyBaseId = view.currentTurn === 'red' ? blueBaseId : redBaseId;
     const areaIds = mapAreas.map(area => area.id);
     legalAreaIds = new Set(ruleset.getLegalGrowthAreas(
         game,
@@ -2465,7 +2472,7 @@ function renderGame() {
         hoverAreaId,
         aiTargetAreaId
     );
-    drawer.renderNodes(game.getAliveNodes(), selectedNodeId, dyingNodes, mapManager.portals, presentation?.animationState || null, presentation?.combatState || null);
+    drawer.renderNodes(ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes, mapManager.portals, presentation?.animationState || null, presentation?.combatState || null);
     persistLastMatch();
 }
 // Expose a lightweight startup diagnostic after the game module and UI event

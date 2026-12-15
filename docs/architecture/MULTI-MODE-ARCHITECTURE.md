@@ -370,20 +370,28 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - [x] Worker 启动开销评估：用户完成本地验收并确认 Phase 3 整体验收通过。
 - 边界：保留传统搜索与 fallback；不启动神经网络推理、模型加载、训练、自我对弈或锦标赛。
 
-### Phase 4 — Persistence & Replay <进行中>
+### Phase 4 — Persistence & Replay <完成：2026-12-14>
 - [x] 新存档升级为 Schema v3，明确记录 `modeId`、`rulesetId`、`rulesVersion` 与 `engineVersion`；地图生成版本继续独立记录。
 - [x] 旧 v1/v2 与已知无 Schema 历史格式通过显式迁移映射到 Classic，并保留 `legacyMetadata` 标记；新 Schema 缺少身份元数据时拒绝。
 - [x] 通用存档/历史结构验证与 Ruleset 专属状态/行动语义验证拆分；通过 `ReplayValidatorRegistry` 解析语义验证器，未知身份不得回退到 Classic。
 - [x] MatchHistory 与 ReplaySession 元数据绑定规则集身份和版本；历史规则版本冲突保留来源信息，供兼容性门禁单独判断。
 - [x] 引入 `UndoPolicyRegistry` 与 `ClassicUndoPolicy`，分离历史恢复机制与悔棋权限/次数/冷却策略；新 Undo 存档记录 `policyId`，旧格式默认迁移到 Classic。
-- [ ] 验收：历史存档、自动恢复、悔棋、回放导入与播放兼容；Classic 固定 Seed 回归通过。
-- 当前实现 PR：#102（Draft，CI 与本地交互验收完成前不合并）。
+- [x] 验收：用户确认本地交互验收通过，覆盖新旧存档、读档与自动恢复、悔棋持久化、回放导入/播放及 Classic 固定 Seed 回归。
+- [x] 自动化验收：PR #102 的 CI Run #2207 与 Windows Offline Launcher Smoke Test #85 均通过。
+- [x] PR #102 已于 2026-12-14 合并至 `develop-2.0`；合并提交：`841d812276ccc418bd0d5b1d1c80f3efbf9897d9`。
+- [x] 已通过普通 merge commit 将 `develop-2.0` 同步至 `feature/neural-ai`；PR #45 保持 Open Draft。
 
-### Phase 5 — Presentation & Tutorial
-- 逐步消除 UI 对 Classic 内部状态字段的直接依赖。
-- 引入规则事件表现解释边界。
-- 为模式专属面板和教程提供接入点。
-- 验收：Classic 表现与教程回归通过。
+### Phase 5 — Presentation & Tutorial <实现完成，待用户交互验收：2026-12-15>
+- [x] 规则事件事实与表现文案分离：`CombatEvent` 只输出结构化战斗事实；`ClassicCombatEventPresenter` 负责 Classic 文案；`RuleEventPresenterRegistry` 按 modeId/eventType 解析表现器，未知/重复身份明确拒绝。
+- [x] 主对局战斗说明通过 Presenter Registry 生成，事实事件不再携带 UI 文案。
+- [x] 对局 UI 的状态展示、节点计数、根节点警戒、选中节点、合法区域预览和节点绘制通过 Ruleset 提供的只读 presentation snapshot；UI 展示函数不再直接读取 GameState 字段。
+- [x] Classic Ruleset 提供只读状态查询与表现快照；快照节点为分离副本，规则查询会按 ID 解析回权威状态节点，避免把 UI 快照传入规则引擎造成身份不匹配。
+- [x] TutorialSession 的行动执行委托给 Ruleset；TutorialController 的状态查询、合法行动查询、战斗结算和回合推进均通过 Ruleset；教程 AI 输入数据由 Ruleset 投影，不再暴露 RuleEngine。
+- [x] 教程玩家/对手阵营、基地身份和显示标签由场景元数据提供；目标校验与胜负流程不再在教程控制器和目标评估器中固定假设红方/蓝方。
+- [x] 增加 presentation snapshot、教程 Ruleset 接口、AI 请求和边界回归测试；保留独立 Tutorial Runtime，不接管正式对局。
+- [x] 自动化回归覆盖 Classic 表现、教程行动/战斗/胜负、未知 Presenter 身份拒绝及 UI/教程边界静态检查。
+- [x] 用户本地浏览器交互验收：用户已确认通过，覆盖 Phase 5 对应交互验收。
+- 当前开发分支：`feature/phase5-presentation-tutorial`；PR #103 已 Ready，CI #2286（482 项测试）与 Windows Smoke Test #121 通过，等待合并。
 
 ### Phase 6 — Extension Proof
 - 创建不对玩家发布的最小测试 Ruleset。
