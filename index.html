@@ -54,7 +54,15 @@
 <section id="setup-screen" class="app-screen setup-screen" hidden>
 <div class="setup-card">
 <div class="setup-topbar"><button id="back-to-menu-btn" class="back-link">← 返回主菜单</button><div class="theme-toggle-host" data-theme-host="setup"></div></div>
-<p class="eyebrow">NEW MATCH</p><h1>对局配置</h1><p class="setup-description">分别配置双方控制方式，开始一场新的对局。</p>
+<p class="eyebrow">NEW MATCH</p><h1>对局配置</h1><p class="setup-description">选择游戏模式、配置双方控制方式与地图，开始一场新的对局。</p>
+<section class="mode-setup-panel" aria-labelledby="mode-setup-title">
+<div class="map-setup-heading"><span class="map-setup-kicker">GAME MODE</span><h2 id="mode-setup-title">游戏模式</h2></div>
+<div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option></select></div>
+<div id="quick-mode-options" class="quick-mode-options" hidden>
+<div class="setup-field"><label for="max-fortresses-select">每方堡垒数量上限</label><select id="max-fortresses-select"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></div>
+<p class="map-setup-hint">可选范围根据地图区域数量动态计算。快攻模式当前支持双人对战；AI、存档/回放与棋钟将在后续阶段接入。</p>
+</div>
+</section>
 <div class="side-setup-grid">
 <section class="side-setup-card red-side-setup" aria-labelledby="red-side-title">
 <div class="side-setup-heading"><span class="side-setup-marker"></span><div><p class="side-setup-kicker">RED SIDE</p><h2 id="red-side-title">红方</h2></div></div>
