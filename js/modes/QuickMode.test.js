@@ -32,6 +32,15 @@ test('Quick mode registers its own AI provider without clock capability', () => 
     assert.equal(mode.capabilities.maxAISides, 1);
 });
 
+test('ModeRegistry rejects invalid maximum AI-side capabilities', () => {
+    const registry = new ModeRegistry();
+    assert.throws(() => registry.register({
+        ...QUICK_MODE,
+        id: 'invalid-quick',
+        capabilities: { clock: false, maxAISides: 3 }
+    }), /maxAISides/);
+});
+
 test('Quick mode resolves only its matching Quick ruleset runtime', () => {
     const modes = new ModeRegistry();
     modes.register(QUICK_MODE);
