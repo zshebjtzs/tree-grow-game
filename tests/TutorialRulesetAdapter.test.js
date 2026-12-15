@@ -46,7 +46,8 @@ test('tutorial Ruleset owns AI input projection rather than exposing RuleEngine 
     });
 
     assert.ok(request.gameStateData);
-    assert.ok(Array.isArray(request.adjacency));
+    assert.ok(request.adjacency && typeof request.adjacency === 'object');
+    assert.equal(Array.isArray(request.adjacency), false);
     assert.equal(request.areaCenters.length, runtime.mapAreas.length);
     assert.equal(request.redBaseId, runtime.redBaseId);
     assert.equal(request.blueBaseId, runtime.blueBaseId);
