@@ -36,8 +36,14 @@ function normalizeModeDefinition(definition) {
     if (capabilities.clock !== undefined && typeof capabilities.clock !== 'boolean') {
         throw new TypeError('Invalid mode definition: capabilities.clock must be a boolean');
     }
+    if (capabilities.maxAISides !== undefined &&
+        (!Number.isSafeInteger(capabilities.maxAISides) ||
+            capabilities.maxAISides < 0 || capabilities.maxAISides > 2)) {
+        throw new TypeError('Invalid mode definition: capabilities.maxAISides must be an integer from 0 to 2');
+    }
     normalized.capabilities = Object.freeze({
-        clock: capabilities.clock === true
+        clock: capabilities.clock === true,
+        ...(capabilities.maxAISides === undefined ? {} : { maxAISides: capabilities.maxAISides })
     });
 
     return Object.freeze(normalized);

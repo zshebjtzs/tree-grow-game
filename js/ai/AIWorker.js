@@ -30,7 +30,7 @@ self.onmessage = function(event) {
         activeRequestIdentity = identity;
         const {
             gameStateData, adjacency, areaCenters, difficulty,
-            playerSide, redBaseId, blueBaseId, modeId, rulesetId, aiProviderId
+            playerSide, redBaseId, blueBaseId, modeId, rulesetId, aiProviderId, rulesetConfig
         } = request;
 
         if (!gameStateData || typeof gameStateData !== 'object' ||
@@ -45,7 +45,7 @@ self.onmessage = function(event) {
         }
 
         const provider = AI_PROVIDER_REGISTRY.create(aiProviderId, {
-            modeId, rulesetId, difficulty, adjacency, areaCenters
+            modeId, rulesetId, difficulty, adjacency, areaCenters, rulesetConfig
         });
         postWorkerMessage(identity, {
             type: 'progress',

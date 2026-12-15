@@ -381,11 +381,25 @@ function getSideDifficulty(side) {
     return getAIConfig(activeMatchConfig, side)?.difficulty || 'medium';
 }
 function syncPlayerSetupFields() {
-    const quickMode = modeSelect.value === 'quick';
-    for (const select of [redControlSelect, blueControlSelect]) {
+    const mode = modeRegistry.get(modeSelect.value);
+    const aiAvailable = Boolean(mode.aiProviderId);
+    const maxAISides = Number.isSafeInteger(mode.capabilities.maxAISides)
+        ? mode.capabilities.maxAISides
+        : 2;
+    const selectedControls = [redControlSelect, blueControlSelect];
+    let selectedAISides = selectedControls.filter(select => select.value === 'ai').length;
+    for (const select of [blueControlSelect, redControlSelect]) {
+        if (selectedAISides <= maxAISides) break;
+        if (select.value === 'ai') {
+            select.value = 'human';
+            selectedAISides--;
+        }
+    }
+    for (const select of selectedControls) {
         const aiOption = select.querySelector('option[value="ai"]');
-        if (aiOption) aiOption.disabled = quickMode;
-        if (quickMode && select.value === 'ai') select.value = 'human';
+        const atLimit = selectedAISides >= maxAISides && select.value !== 'ai';
+        if (aiOption) aiOption.disabled = !aiAvailable || atLimit;
+        if (!aiAvailable && select.value === 'ai') select.value = 'human';
     }
     redDifficultyGroup.hidden = redControlSelect.value !== 'ai';
     blueDifficultyGroup.hidden = blueControlSelect.value !== 'ai';
@@ -429,14 +443,21 @@ function applyModeSetupConfig(modeConfig) {
     }
 }
 function readSetupConfig() {
-    if (modeSelect.value === 'quick' &&
-        (redControlSelect.value === 'ai' || blueControlSelect.value === 'ai')) {
-        throw new TypeError('快攻模式当前仅支持双人对战，AI 支持将在后续阶段接入。');
-    }
-    return normalizeMatchConfig({ players: {
+    const mode = modeRegistry.get(modeSelect.value);
+    const config = normalizeMatchConfig({ players: {
         red: { control: redControlSelect.value, difficulty: redControlSelect.value === 'ai' ? redDifficultySelect.value : null },
         blue: { control: blueControlSelect.value, difficulty: blueControlSelect.value === 'ai' ? blueDifficultySelect.value : null }
     }});
+    if (!mode.aiProviderId && getAISides(config).length > 0) {
+        throw new TypeError(`${mode.name}当前尚未接入 AI 对战。`);
+    }
+    const maxAISides = Number.isSafeInteger(mode.capabilities.maxAISides)
+        ? mode.capabilities.maxAISides
+        : 2;
+    if (getAISides(config).length > maxAISides) {
+        throw new TypeError(`${mode.name}最多支持 ${maxAISides} 方使用 AI。`);
+    }
+    return config;
 }
 function applySetupConfig(config) {
     const normalized = normalizeMatchConfig(config);
@@ -1185,6 +1206,7 @@ function triggerAITurn() {
             gameStateData: gameStateData,
             adjacency: adjacency,
             areaCenters: areaCenters,
+            rulesetConfig: context.config.rulesetConfig || {},
             difficulty: getSideDifficulty(aiSide),
             playerSide: aiSide,
             redBaseId: redBaseId,
@@ -2217,6 +2239,12 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
     const mode = modeRegistry.get(selectedModeConfig.modeId);
     if (!mode.aiProviderId && getAISides(config).length > 0) {
         throw new TypeError(`${mode.name}当前尚未接入 AI 对战。`);
+    }
+    const maxAISides = Number.isSafeInteger(mode.capabilities.maxAISides)
+        ? mode.capabilities.maxAISides
+        : 2;
+    if (getAISides(config).length > maxAISides) {
+        throw new TypeError(`${mode.name}最多支持 ${maxAISides} 方使用 AI。`);
     }
     const selectedClockConfig = mode.capabilities.clock
         ? (clockConfigOverride === undefined ? readClockSetupConfig() : clockConfigOverride)
