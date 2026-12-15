@@ -381,11 +381,12 @@ function getSideDifficulty(side) {
     return getAIConfig(activeMatchConfig, side)?.difficulty || 'medium';
 }
 function syncPlayerSetupFields() {
-    const quickMode = modeSelect.value === 'quick';
+    const mode = modeRegistry.get(modeSelect.value);
+    const aiAvailable = Boolean(mode.aiProviderId);
     for (const select of [redControlSelect, blueControlSelect]) {
         const aiOption = select.querySelector('option[value="ai"]');
-        if (aiOption) aiOption.disabled = quickMode;
-        if (quickMode && select.value === 'ai') select.value = 'human';
+        if (aiOption) aiOption.disabled = !aiAvailable;
+        if (!aiAvailable && select.value === 'ai') select.value = 'human';
     }
     redDifficultyGroup.hidden = redControlSelect.value !== 'ai';
     blueDifficultyGroup.hidden = blueControlSelect.value !== 'ai';
@@ -429,9 +430,10 @@ function applyModeSetupConfig(modeConfig) {
     }
 }
 function readSetupConfig() {
-    if (modeSelect.value === 'quick' &&
+    const mode = modeRegistry.get(modeSelect.value);
+    if (!mode.aiProviderId &&
         (redControlSelect.value === 'ai' || blueControlSelect.value === 'ai')) {
-        throw new TypeError('快攻模式当前仅支持双人对战，AI 支持将在后续阶段接入。');
+        throw new TypeError(`${mode.name}当前尚未接入 AI 对战。`);
     }
     return normalizeMatchConfig({ players: {
         red: { control: redControlSelect.value, difficulty: redControlSelect.value === 'ai' ? redDifficultySelect.value : null },
@@ -1185,6 +1187,7 @@ function triggerAITurn() {
             gameStateData: gameStateData,
             adjacency: adjacency,
             areaCenters: areaCenters,
+            rulesetConfig: context.config.rulesetConfig || {},
             difficulty: getSideDifficulty(aiSide),
             playerSide: aiSide,
             redBaseId: redBaseId,
