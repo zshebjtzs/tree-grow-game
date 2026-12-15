@@ -10,5 +10,5 @@ export const CLASSIC_MODE = Object.freeze({
     rulesetId: 'classic',
     rulesVersion: 1,
     aiProviderId: 'classic-search',
-    capabilities: Object.freeze({ clock: true })
+    capabilities: Object.freeze({ clock: true, persistence: true, replay: true })
 });
