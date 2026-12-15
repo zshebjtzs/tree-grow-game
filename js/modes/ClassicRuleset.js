@@ -81,6 +81,27 @@ export class ClassicRuleset {
         });
     }
 
+    getPresentationSnapshot(gameState, selectedNodeId = null) {
+        if (!gameState || typeof gameState.getAliveNodes !== 'function') {
+            throw new TypeError('Classic presentation query requires a GameState');
+        }
+        const aliveNodes = this.getAliveNodes(gameState);
+        return Object.freeze({
+            currentTurn: this.getCurrentTurn(gameState),
+            isGameOver: this.isGameOver(gameState),
+            aliveNodes,
+            aliveNodeCounts: Object.freeze({
+                red: gameState.getAliveNodesByOwner('red').length,
+                blue: gameState.getAliveNodesByOwner('blue').length
+            }),
+            rootCounts: Object.freeze({
+                red: gameState.getPlayerRootNodes('red').length,
+                blue: gameState.getPlayerRootNodes('blue').length
+            }),
+            selectedNode: selectedNodeId === null ? null : this.getNode(gameState, selectedNodeId)
+        });
+    }
+
     getCurrentTurn(gameState) {
         if (!gameState || !['red', 'blue'].includes(gameState.currentTurn)) {
             throw new TypeError('Classic turn query requires a valid GameState');
