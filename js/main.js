@@ -1574,6 +1574,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             mapManager: restoredMapManager,
             ...rulesetConfig
         });
+        if (mode.id === 'quick' && data.gamePhase === 'playing') {
+            ReplaySaveValidator.validate(data);
+        }
         for (const side of ['red', 'blue']) {
             if (restoredGame.getPlayerRootNodes(side).length > restoredRuleset.getInitialRootCount()) {
                 throw new TypeError('存档根节点数量超过当前模式限制');
@@ -1780,6 +1783,10 @@ function renderReplayMetadata(fileName, warnings) {
     const replayModeLabel = replayMetadata.mode === 'ai-vs-ai' ? 'AI vs AI'
         : replayMetadata.mode === 'pve' ? '人机对战' : '双人对战';
     appendReplayMeta('对战模式', replayModeLabel);
+    appendReplayMeta('游戏模式', replayMetadata.modeId === 'quick' ? '快攻模式' : '经典模式');
+    if (replayMetadata.modeId === 'quick') {
+        appendReplayMeta('每方堡垒上限', String(replayMetadata.rulesetConfig?.maxFortresses ?? '未知'));
+    }
     if (replayMetadata.playersConfig) {
         for (const side of ['red', 'blue']) {
             const player = replayMetadata.playersConfig[side];
