@@ -4,7 +4,7 @@ import { MatchTracker } from '../js/game/MatchTracker.js';
 import { DIFFICULTY_LEVELS } from '../js/ai/DifficultyProfiles.js';
 
 test('MatchTracker records a chess clock timeout as a valid victory result', () => {
-    const tracker = new MatchTracker({ mode: 'pvp' });
+    const tracker = new MatchTracker({ mode: 'pvp', startedAt: 1000 });
     const game = {
         getPlayerRootNodes: () => [],
         getAliveNodesByOwner: () => []
