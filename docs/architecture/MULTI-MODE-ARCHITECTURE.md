@@ -262,7 +262,7 @@ requestId 用于关联请求，sessionId 防止旧对局响应污染新对局。
 
 保留 MatchHistory 的行动前后快照机制作为初始实现。快照易于恢复复杂结算后的状态，后续再依据真实存储压力评估压缩或增量记录。
 
-Undo 的底层历史定位和状态恢复能力可以共享，但权限、次数、冷却和撤销目标由模式专属 UndoPolicy 决定。当前已将 Classic 的控制方权限、每方次数上限、冷却和行动完成处理抽取到 `ClassicUndoPolicy`；`UndoPolicyRegistry` 按 `policyId` 创建策略，未知策略必须拒绝。悔棋状态继续由 `UndoManager` 持有并序列化。还需回归确认撤销后自动恢复数据是否及时持久化。
+Undo 的底层历史定位和状态恢复能力可以共享，但权限、次数、冷却和撤销目标由模式专属 UndoPolicy 决定。当前已将 Classic 的控制方权限、每方次数上限、冷却和行动完成处理抽取到 `ClassicUndoPolicy`；`UndoPolicyRegistry` 按 `policyId` 创建策略，未知策略必须拒绝。悔棋状态继续由 `UndoManager` 持有并序列化。UndoManager schema v4 将行动方身份从固定 red/blue 扩展为显式 actor 列表，并继续读取 v1–v3 历史格式；Classic 仍使用 red/blue 与 ClassicUndoPolicy。
 
 ### 9.4 Replay
 
@@ -401,7 +401,7 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - 为 ReplaySaveValidator 增加显式 replayProtocol: "ruleset-owned" 扩展入口：身份仍由公共 Registry 解析，规则集负责验证其不透明状态与行动历史；ReplaySession 可消费已验证的规则集自有历史。
 - SaveMigration 对规则集自有存档不再注入 Classic 红/蓝玩家侧和难度默认值；Schema v3 的 mode/ruleset/version/engine 身份要求保持不变。
 - 验证自有存档经共享 SaveCodec 编码/解码、公共回放入口验证、ReplaySession 时间轴读取；篡改行动、末端状态、未知身份和不支持规则版本必须拒绝。
-- 当前明确边界：MatchHistory 与 UndoManager 的现有通用类仍含 Classic 红/蓝语义；测试 Ruleset 使用自有历史协议，不宣称这些 Classic 组件已完成通用化。测试规则集不启用 Undo/AI/Clock 能力。
+- 当前明确边界：MatchHistory 仍包含 Classic 快照、红蓝行动方和 action.owner 语义；测试 Ruleset 使用自有历史协议，不伪造 Classic MatchHistory。UndoManager 已在本阶段扩展为 actor-agnostic schema v4，并保留 v1–v3 读取兼容；测试 Ruleset 以 amber/violet actor 和独立 UndoPolicy 验证其运行与持久化。测试规则集不声明 AI/Clock 能力。
 - 验收：独立生命周期与规则语义测试通过；Classic 全量回归、AI baseline、Web/Pages 和 Windows Smoke Test 通过；无 Classic 规则代码修改。
 
 ### Phase 7 — Quick / Campaign Product Design & Implementation
