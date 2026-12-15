@@ -114,10 +114,10 @@ test('at the limit, only growth that would create another fortress is blocked', 
 
     assert.equal(ruleset.getFortressCount(state, 'red'), 1);
     assert.equal(ruleset.canGrow(state, candidate.branch, 11).allowed, false);
-    const ordinary = state.addNode(candidate.branch.childrenIds[0], 0, 0, 12, 'red');
-    state.currentTurn = 'red';
-    assert.equal(ordinary.getDegree(), 2);
-    assert.equal(ruleset.canGrow(state, ordinary, 13).allowed, true);
+    const ordinaryParent = state.getNode(candidate.branch.childrenIds[0]);
+    state.addNode(ordinaryParent.id, 0, 0, 12, 'red');
+    assert.equal(ordinaryParent.getDegree(), 2);
+    assert.equal(ruleset.canGrow(state, ordinaryParent, 13).allowed, true);
 });
 
 test('destroying a fortress connection immediately releases its slot', () => {
@@ -153,9 +153,10 @@ test('zero fortress capacity blocks fortress creation but leaves ordinary growth
     const { root, branch } = addDegreeThreeBranch(state);
 
     assert.equal(ruleset.canGrow(state, branch, 5).allowed, false);
-    const ordinary = state.addNode(branch.childrenIds[0], 0, 0, 6, 'red');
-    assert.equal(ordinary.getDegree(), 2);
-    assert.equal(ruleset.canGrow(state, ordinary, 7).allowed, true);
+    const ordinaryParent = state.getNode(branch.childrenIds[0]);
+    state.addNode(ordinaryParent.id, 0, 0, 6, 'red');
+    assert.equal(ordinaryParent.getDegree(), 2);
+    assert.equal(ruleset.canGrow(state, ordinaryParent, 7).allowed, true);
 });
 
 test('Classic rules remain unchanged by Quick-specific restrictions', () => {
