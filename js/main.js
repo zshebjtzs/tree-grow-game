@@ -1283,7 +1283,7 @@ function generateRootNodesInArea(areaId, owner, count = 3) {
 }
 
 drawer.renderMap(mapAreas);
-drawer.renderNodes(game.getAliveNodes(), selectedNodeId);
+drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
 updateUI();
 showAppScreen('menu');
 
@@ -2182,7 +2182,7 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
 
     // 重新渲染地图
     drawer.renderMap(mapAreas);
-    drawer.renderNodes(game.getAliveNodes(), selectedNodeId);
+    drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
     updateUI();
     showAppScreen('game');
     console.log('【新游戏】已重置，等待红方选择基地。');
@@ -2255,7 +2255,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         redBaseId = clickedAreaId;
         gamePhase = 'selectBlue';
         drawer.renderMap(mapAreas, redBaseId, null); 
-        drawer.renderNodes(game.getAliveNodes(), selectedNodeId);
+        drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
         updateUI();
         persistLastMatch();
 
@@ -2278,7 +2278,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         undoManager = new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
         selectedNodeId = null;
         drawer.renderMap(mapAreas, redBaseId, blueBaseId);
-        drawer.renderNodes(game.getAliveNodes(), selectedNodeId);
+        drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
         updateUI();
         persistLastMatch();
         if (isAIPlayer(game.currentTurn)) {
