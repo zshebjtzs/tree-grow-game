@@ -46,3 +46,21 @@ test('imports a valid legacy JSON replay larger than 20 MiB without a size rejec
     assert.equal(result.metadata.mode, 'pve');
     assert.equal(result.data.matchHistory.actions.length, 0);
 });
+
+
+test('imports a Quick save through its registered replay validator', async () => {
+    const data = createSave();
+    data.schemaVersion = 3;
+    data.modeId = 'quick';
+    data.rulesetId = 'quick';
+    data.rulesVersion = 1;
+    data.engineVersion = '2.0.0';
+    data.rulesetConfig = { maxFortresses: 1 };
+    data.matchHistory.rulesetId = 'quick';
+
+    const result = await runReplayImport(await encodeSaveFile(data));
+    assert.equal(result.metadata.modeId, 'quick');
+    assert.deepEqual(result.metadata.rulesetConfig, { maxFortresses: 1 });
+    assert.equal(result.history, undefined);
+    assert.equal(result.data.matchHistory.rulesetId, 'quick');
+});

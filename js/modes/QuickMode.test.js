@@ -18,7 +18,7 @@ const areas = Array.from({ length: 20 }, (_, index) => ({
     center: [index * 10, 0]
 }));
 
-test('Quick mode registers its own AI provider without clock capability', () => {
+test('Quick mode registers its own AI provider and shared clock capability', () => {
     const registry = new ModeRegistry();
     registry.register(QUICK_MODE);
 
@@ -28,8 +28,10 @@ test('Quick mode registers its own AI provider without clock capability', () => 
     assert.equal(mode.rulesetId, 'quick');
     assert.equal(mode.rulesVersion, 1);
     assert.equal(mode.aiProviderId, 'quick-search');
-    assert.equal(mode.capabilities.clock, false);
+    assert.equal(mode.capabilities.clock, true);
     assert.equal(mode.capabilities.maxAISides, 1);
+    assert.equal(mode.capabilities.persistence, true);
+    assert.equal(mode.capabilities.replay, true);
 });
 
 test('ModeRegistry rejects invalid maximum AI-side capabilities', () => {
