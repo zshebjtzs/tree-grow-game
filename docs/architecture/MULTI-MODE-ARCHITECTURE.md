@@ -275,7 +275,7 @@ Undo 的底层历史定位和状态恢复能力可以共享，但权限、次数
 - 模式专属状态重建适配。
 - 规则事件的表现解释。
 
-Replay 依赖 Action Envelope 与对应 Ruleset 的解释能力，而不是假设所有模式共享相同的 Action Payload 或 GameState。
+Replay 依赖 Action Envelope 与对应 Ruleset 的解释能力，而不是假设所有模式共享相同的 Action Payload 或 GameState。Classic 兼容协议继续使用 MatchHistory 与地图/基地元数据；确有独立状态模型的 Ruleset 可显式选择 replayProtocol: ruleset-owned，由其语义验证器完整验证自有历史链，并将已验证的历史交给共享 ReplaySession。不得仅为通过通用入口而伪造 Classic gameState。
 
 ## 10. Presentation、UI 与 Tutorial
 
@@ -381,7 +381,7 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - [x] PR #102 已于 2026-12-14 合并至 `develop-2.0`；合并提交：`841d812276ccc418bd0d5b1d1c80f3efbf9897d9`。
 - [x] 已通过普通 merge commit 将 `develop-2.0` 同步至 `feature/neural-ai`；PR #45 保持 Open Draft。
 
-### Phase 5 — Presentation & Tutorial <实现完成，待用户交互验收：2026-12-15>
+### Phase 5 — Presentation & Tutorial <完成：2026-12-15>
 - [x] 规则事件事实与表现文案分离：`CombatEvent` 只输出结构化战斗事实；`ClassicCombatEventPresenter` 负责 Classic 文案；`RuleEventPresenterRegistry` 按 modeId/eventType 解析表现器，未知/重复身份明确拒绝。
 - [x] 主对局战斗说明通过 Presenter Registry 生成，事实事件不再携带 UI 文案。
 - [x] 对局 UI 的状态展示、节点计数、根节点警戒、选中节点、合法区域预览和节点绘制通过 Ruleset 提供的只读 presentation snapshot；UI 展示函数不再直接读取 GameState 字段。
@@ -391,13 +391,18 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - [x] 增加 presentation snapshot、教程 Ruleset 接口、AI 请求和边界回归测试；保留独立 Tutorial Runtime，不接管正式对局。
 - [x] 自动化回归覆盖 Classic 表现、教程行动/战斗/胜负、未知 Presenter 身份拒绝及 UI/教程边界静态检查。
 - [x] 用户本地浏览器交互验收：用户已确认通过，覆盖 Phase 5 对应交互验收。
-- 当前开发分支：`feature/phase5-presentation-tutorial`；PR #103 已 Ready，CI #2286（482 项测试）与 Windows Smoke Test #121 通过，等待合并。
+- [x] PR #103 已合并至 `develop-2.0`；Merge commit：`f51a1ba6c1e733073aef0230b6980321d49c11c0`。
+- [x] 合并前 CI #2286（482 项测试）与 Windows Offline Launcher Smoke Test #121 通过；用户浏览器交互验收通过。
 
-### Phase 6 — Extension Proof
-- 创建不对玩家发布的最小测试 Ruleset。
-- 使用独立状态模型和行动 Payload。
-- 验证注册、对局、AI（如支持）、存档、回放与销毁。
-- 验收：测试模式不修改 Classic 规则代码，Classic 回归结果不变。
+### Phase 6 — Extension Proof <实现中>
+- 创建仅用于架构验证、不对玩家发布的 extension-proof-grid Ruleset：独立 3×3 状态模型、amber/violet 行动方和 claim-cell Action Payload；不导入 GameState、RuleEngine、GrowthActionService、CombatResolver 或 MatchHistory。
+- 通过 ModeRegistry、RulesetRegistry 和 MatchLifecycle 验证模式注册、Runtime 创建、独立行动执行、只读表现快照及资源销毁。
+- 规则事件通过独立 RuleEventPresenterRegistry 注册；测试 Ruleset 不声明 AI 能力，不伪装复用 Classic AI。
+- 为 ReplaySaveValidator 增加显式 replayProtocol: "ruleset-owned" 扩展入口：身份仍由公共 Registry 解析，规则集负责验证其不透明状态与行动历史；ReplaySession 可消费已验证的规则集自有历史。
+- SaveMigration 对规则集自有存档不再注入 Classic 红/蓝玩家侧和难度默认值；Schema v3 的 mode/ruleset/version/engine 身份要求保持不变。
+- 验证自有存档经共享 SaveCodec 编码/解码、公共回放入口验证、ReplaySession 时间轴读取；篡改行动、末端状态、未知身份和不支持规则版本必须拒绝。
+- 当前明确边界：MatchHistory 与 UndoManager 的现有通用类仍含 Classic 红/蓝语义；测试 Ruleset 使用自有历史协议，不宣称这些 Classic 组件已完成通用化。测试规则集不启用 Undo/AI/Clock 能力。
+- 验收：独立生命周期与规则语义测试通过；Classic 全量回归、AI baseline、Web/Pages 和 Windows Smoke Test 通过；无 Classic 规则代码修改。
 
 ### Phase 7 — Quick / Campaign Product Design & Implementation
 - Quick 和 Campaign 分别进行玩法规则设计、边界定义和原型验证。
