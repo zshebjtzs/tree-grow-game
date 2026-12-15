@@ -348,6 +348,12 @@
 @media(max-width:520px){.side-setup-grid{grid-template-columns:1fr;gap:10px}.side-setup-card{padding:15px}.setup-card{padding:24px}}
 
 /* Configurable map generation */
+.mode-setup-panel{margin:20px 0 18px;padding:18px;border:1px solid rgba(131,210,181,.22);border-radius:11px;background:rgba(131,210,181,.035)}
+.mode-setup-panel .setup-field{margin:12px 0 6px}
+.mode-setup-panel select{width:100%;height:43px;padding:0 12px;border:1px solid rgba(174,199,204,.2);border-radius:7px;color:#e5eeee;background:#172533}
+.quick-mode-options{margin-top:10px;padding-top:10px;border-top:1px solid rgba(174,199,204,.12)}
+.quick-mode-options[hidden]{display:none!important}
+.quick-mode-options .setup-field{max-width:260px}
 .map-setup-panel{margin:24px 0 18px;padding:18px;border:1px solid rgba(174,199,204,.16);border-radius:11px;background:rgba(255,255,255,.025)}
 .map-setup-heading{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
 .map-setup-kicker{color:#8199a4;font-size:8px;font-weight:750;letter-spacing:.2em}
