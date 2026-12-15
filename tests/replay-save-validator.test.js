@@ -285,7 +285,7 @@ test('rejects Quick replay metadata with a fortress cap above the map-derived ma
     assert.throws(() => ReplaySaveValidator.validate(data), /堡垒上限/);
 });
 
-test('rejects Quick replay data that attempts to enable the unsupported clock', () => {
+test('accepts Quick replay clock metadata without starting a live clock', () => {
     const { data } = createFixture({ includeHistory: false });
     data.schemaVersion = 3;
     data.modeId = 'quick';
@@ -299,5 +299,7 @@ test('rejects Quick replay data that attempts to enable the unsupported clock', 
         remainingMs: { red: 245_000, blue: 180_000 }
     };
 
-    assert.throws(() => ReplaySaveValidator.validate(data), /不支持棋钟/);
+    const result = ReplaySaveValidator.validate(data);
+    assert.deepEqual(result.metadata.clock, data.clock);
+    assert.deepEqual(result.data.clock, data.clock);
 });
