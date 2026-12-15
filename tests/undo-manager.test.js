@@ -43,7 +43,7 @@ test('legacy undo saves remain readable', () => {
 test('new undo saves identify their policy and keep legacy schemas readable', () => {
     const manager = new UndoManager();
     const data = manager.toJSON();
-    assert.equal(data.schemaVersion, 3);
+    assert.equal(data.schemaVersion, 4);
     assert.equal(data.policyId, 'classic');
     assert.equal(UndoManager.fromJSON(data).policy.id, 'classic');
     const legacy = { ...data, schemaVersion: 2 };
@@ -57,8 +57,19 @@ test('unknown persisted undo policies are rejected instead of defaulting to Clas
     assert.throws(() => UndoManager.fromJSON(data), /Unknown undo policy/);
 });
 
-test('schema v3 undo saves require an explicit policy identity', () => {
+test('schema v4 undo saves require explicit policy and actor identities', () => {
     const data = new UndoManager().toJSON();
     delete data.policyId;
     assert.throws(() => UndoManager.fromJSON(data), /缺少 policyId/);
+    const missingActors = new UndoManager().toJSON();
+    delete missingActors.actors;
+    assert.throws(() => UndoManager.fromJSON(missingActors), /缺少 actors/);
+});
+
+test('schema v3 undo saves remain readable with the Classic actor defaults', () => {
+    const data = new UndoManager().toJSON();
+    data.schemaVersion = 3;
+    delete data.actors;
+    const restored = UndoManager.fromJSON(data);
+    assert.deepEqual(restored.getControlledActors(), ['red', 'blue']);
 });
