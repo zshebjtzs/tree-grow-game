@@ -1,8 +1,8 @@
 /**
  * Quick mode identity and provider capabilities.
  *
- * Quick uses its own search AI provider. Persistence/replay and clock
- * integration remain intentionally unavailable until their dedicated phases.
+ * Quick uses its own search AI provider and the shared GameState-based
+ * persistence/replay protocol. Clock integration remains a separate phase.
  */
 export const QUICK_MODE = Object.freeze({
     id: 'quick',
