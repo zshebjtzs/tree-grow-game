@@ -2434,22 +2434,23 @@ endTurnBtn.addEventListener('click', () => {
 });
 
 function refreshLegalAreaHighlights() {
+    const view = ruleset.getPresentationSnapshot(game, selectedNodeId);
     legalAreaIds = new Set();
 
     // The preview is for the human player's current action only. In PVE,
     // never expose the AI's legal destinations while it is thinking or acting.
-    if (gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking ||
-        (isAIPlayer(game.currentTurn)) || selectedNodeId === null) {
+    if (gamePhase !== 'playing' || view.isGameOver || isAnimating || isAIThinking ||
+        (isAIPlayer(view.currentTurn)) || selectedNodeId === null) {
         return;
     }
 
-    const parentNode = game.getNode(selectedNodeId);
-    if (!parentNode || parentNode.isDestroyed || parentNode.owner !== game.currentTurn) {
+    const parentNode = view.selectedNode;
+    if (!parentNode || parentNode.isDestroyed || parentNode.owner !== view.currentTurn) {
         return;
     }
 
-    const ownBaseId = game.currentTurn === 'red' ? redBaseId : blueBaseId;
-    const enemyBaseId = game.currentTurn === 'red' ? blueBaseId : redBaseId;
+    const ownBaseId = view.currentTurn === 'red' ? redBaseId : blueBaseId;
+    const enemyBaseId = view.currentTurn === 'red' ? blueBaseId : redBaseId;
     const areaIds = mapAreas.map(area => area.id);
     legalAreaIds = new Set(ruleset.getLegalGrowthAreas(
         game,
