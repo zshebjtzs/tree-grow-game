@@ -19,6 +19,25 @@ test('tutorial runtime exposes read-only state queries through its Ruleset', () 
     assert.equal(roots.length, 1);
 });
 
+test('presentation snapshot is immutable and contains only the UI-facing state projection', () => {
+    const runtime = createTutorialScenario(buildScenario('practice', 'ruleset-presentation'));
+    const root = runtime.ruleset.getPlayerRootNodes(runtime.game, 'red')[0];
+    const view = runtime.ruleset.getPresentationSnapshot(runtime.game, root.id);
+
+    assert.equal(view.currentTurn, 'red');
+    assert.equal(view.isGameOver, false);
+    assert.equal(view.aliveNodeCounts.red, 1);
+    assert.equal(view.aliveNodeCounts.blue, 1);
+    assert.equal(view.rootCounts.red, 1);
+    assert.equal(view.rootCounts.blue, 1);
+    assert.equal(view.selectedNode.id, root.id);
+    assert.ok(Object.isFrozen(view));
+    assert.ok(Object.isFrozen(view.aliveNodes));
+    assert.ok(Object.isFrozen(view.aliveNodeCounts));
+    assert.ok(Object.isFrozen(view.rootCounts));
+    assert.ok(Object.isFrozen(view.selectedNode));
+});
+
 test('tutorial Ruleset owns AI input projection rather than exposing RuleEngine internals', () => {
     const runtime = createTutorialScenario(buildScenario('practice', 'ruleset-ai-input'));
     const request = runtime.ruleset.createAIRequestData(runtime.game, runtime.mapAreas, {
