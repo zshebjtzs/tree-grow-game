@@ -1558,6 +1558,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('存档悔棋配置与对局模式不一致');
         }
 
+        activeModeConfig = Object.freeze({ modeId: 'classic', rulesetConfig: Object.freeze({}) });
         startClassicMatchContext(restoredConfig, {
             areaCount: restoredMapAreas.length,
             seed: data.generationSeed ?? null
@@ -1595,6 +1596,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         generationSeed = data.generationSeed ?? null;
         openingRandom = generationSeed == null ? Math.random : createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
         applyMapSetupConfig({ areaCount: mapAreaCount, seed: generationSeed });
+        applyModeSetupConfig(activeModeConfig);
         updateMapSeedIndicator();
         game = restoredGame;
 
