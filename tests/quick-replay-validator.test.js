@@ -62,6 +62,7 @@ test('accepts a valid Quick replay using the shared Classic state protocol', () 
 test('rejects a Quick save containing more than two roots for one side', () => {
     const game = createStateWithRoots();
     game.addNode(null, 10, 100, 1, 'red');
+    assert.equal(game.getPlayerRootNodes('red').length, 3);
     const snapshot = MatchHistory.capture({
         gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
     });
