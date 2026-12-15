@@ -390,8 +390,8 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - [x] 教程玩家/对手阵营、基地身份和显示标签由场景元数据提供；目标校验与胜负流程不再在教程控制器和目标评估器中固定假设红方/蓝方。
 - [x] 增加 presentation snapshot、教程 Ruleset 接口、AI 请求和边界回归测试；保留独立 Tutorial Runtime，不接管正式对局。
 - [x] 自动化回归覆盖 Classic 表现、教程行动/战斗/胜负、未知 Presenter 身份拒绝及 UI/教程边界静态检查。
-- [ ] 用户本地浏览器交互验收：Classic 对局、战斗说明、教程各章节、教程 AI、重置/重试/退出流程；确认不改变现有 Classic 行为。
-- 当前开发分支：`feature/phase5-presentation-tutorial`；PR #103 保持 Draft，等待自动化验证和用户交互验收。
+- [x] 用户本地浏览器交互验收：用户已确认通过，覆盖 Phase 5 对应交互验收。
+- 当前开发分支：`feature/phase5-presentation-tutorial`；PR #103 已 Ready，CI #2286（482 项测试）与 Windows Smoke Test #121 通过，等待合并。
 
 ### Phase 6 — Extension Proof
 - 创建不对玩家发布的最小测试 Ruleset。
