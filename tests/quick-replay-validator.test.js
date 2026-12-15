@@ -66,8 +66,11 @@ test('rejects a Quick save containing more than two roots for one side', () => {
     });
     const history = MatchHistory.start(snapshot, { rulesetId: 'quick', rulesetVersion: 1 });
     const data = createData(game, history);
-    const extraRoot = { ...data.gameState.nodes[0], id: 3, childrenIds: [] };
-    data.gameState.nodes.push(extraRoot);
+    data.gameState.nodes.push({
+        id: 3, x: 10, y: 100, owner: 'red', parentId: null,
+        childrenIds: [], isRoot: true, hasUsedRootGrowth: false,
+        isDestroyed: false, isFrozen: false, areaId: 1
+    });
     data.gameState.nodeIdCounter = 3;
     assert.equal(GameState.fromJSON(data.gameState).getAliveNodesByOwner('red').filter(node => node.isRoot).length, 3);
     assert.throws(() => validate(data), /根节点数量超过/);
