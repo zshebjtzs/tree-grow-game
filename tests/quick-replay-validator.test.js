@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { GameState } from '../js/game/GameState.js';
 import { MatchHistory } from '../js/game/MatchHistory.js';
 import { QuickReplayValidator } from '../js/replay/QuickReplayValidator.js';
+import { normalizeClockSaveData } from '../js/clock/ClockConfig.js';
 
 const mapSeeds = Array.from({ length: 20 }, (_, index) => [index * 10 + 10, 100]);
 const areaIds = new Set(mapSeeds.map((_, index) => index + 1));
@@ -57,6 +58,39 @@ test('accepts a valid Quick replay using the shared Classic state protocol', () 
     const history = MatchHistory.start(snapshot, { rulesetId: 'quick', rulesetVersion: 1 });
     const data = createData(game, history);
     assert.equal(validate(data).nodes.length, 2);
+});
+
+test('accepts valid Quick clock metadata without starting a replay clock', () => {
+    const game = createStateWithRoots();
+    const snapshot = MatchHistory.capture({
+        gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    const history = MatchHistory.start(snapshot, { rulesetId: 'quick', rulesetVersion: 1 });
+    const data = createData(game, history);
+    data.clock = {
+        version: 1,
+        config: { initialTimeMs: 300_000, incrementMs: 5_000 },
+        remainingMs: { red: 245_000, blue: 180_000 }
+    };
+
+    assert.deepEqual(normalizeClockSaveData(data.clock), data.clock);
+    assert.equal(validate(data).nodes.length, 2);
+});
+
+test('rejects malformed Quick clock metadata', () => {
+    const game = createStateWithRoots();
+    const snapshot = MatchHistory.capture({
+        gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    const history = MatchHistory.start(snapshot, { rulesetId: 'quick', rulesetVersion: 1 });
+    const data = createData(game, history);
+    data.clock = {
+        version: 1,
+        config: { initialTimeMs: 10_000, incrementMs: 0 },
+        remainingMs: { red: 1, blue: 1 }
+    };
+
+    assert.throws(() => validate(data), /initialTimeMs/);
 });
 
 test('rejects a Quick save containing more than two roots for one side', () => {
