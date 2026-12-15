@@ -27,6 +27,9 @@ export function createTutorialScenario(scenario, { width = 1800, height = 1200 }
 
     const areaIds = new Set(mapAreas.map(area => area.id));
     const { redBaseId, blueBaseId, lessonTargetAreaId = null } = scenario;
+    const playerSide = scenario.playerSide || 'red';
+    const opponentSide = scenario.opponentSide || (playerSide === 'red' ? 'blue' : 'red');
+    const opponentBaseId = scenario.opponentBaseId ?? blueBaseId;
     if (!Number.isInteger(redBaseId) || !areaIds.has(redBaseId) ||
         !Number.isInteger(blueBaseId) || !areaIds.has(blueBaseId) ||
         redBaseId === blueBaseId) {
@@ -67,6 +70,9 @@ export function createTutorialScenario(scenario, { width = 1800, height = 1200 }
         ruleset: new ClassicRuleset({ mapManager }),
         redBaseId,
         blueBaseId,
-        lessonTargetAreaId
+        lessonTargetAreaId,
+        playerSide,
+        opponentSide,
+        opponentBaseId
     };
 }
