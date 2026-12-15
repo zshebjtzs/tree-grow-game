@@ -381,14 +381,17 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - [x] PR #102 已于 2026-12-14 合并至 `develop-2.0`；合并提交：`841d812276ccc418bd0d5b1d1c80f3efbf9897d9`。
 - [x] 已通过普通 merge commit 将 `develop-2.0` 同步至 `feature/neural-ai`；PR #45 保持 Open Draft。
 
-### Phase 5 — Presentation & Tutorial <进行中：2026-12-14>
-- [x] 建立规则事件事实与本地化表现文案的第一条隔离边界：`CombatEvent` 只输出结构化战斗事实；`ClassicCombatEventPresenter` 负责 Classic 文案；`RuleEventPresenterRegistry` 按 modeId/eventType 解析表现器。
-- [x] 主对局战斗说明改为通过 Presenter Registry 生成，不再由事实事件直接携带 UI 文案。
-- [ ] 审计并逐步消除 UI 对 Classic GameState 内部字段的直接依赖；优先迁移真实存在的跨模式变化点。
-- [ ] 将教程的规则执行、状态查询和阵营/目标假设迁移到 Ruleset/Mode 接口；保留教程独立 Runtime，不接管正式对局。
-- [ ] 为模式专属面板、规则事件表现和教程提供接入点。
-- [ ] 验收：Classic 表现与教程回归通过；未知 Presenter 身份明确拒绝；不改变 Classic 规则行为。
-- 当前开发分支：`feature/phase5-presentation-tutorial`。
+### Phase 5 — Presentation & Tutorial <实现完成，待用户交互验收：2026-12-15>
+- [x] 规则事件事实与表现文案分离：`CombatEvent` 只输出结构化战斗事实；`ClassicCombatEventPresenter` 负责 Classic 文案；`RuleEventPresenterRegistry` 按 modeId/eventType 解析表现器，未知/重复身份明确拒绝。
+- [x] 主对局战斗说明通过 Presenter Registry 生成，事实事件不再携带 UI 文案。
+- [x] 对局 UI 的状态展示、节点计数、根节点警戒、选中节点、合法区域预览和节点绘制通过 Ruleset 提供的只读 presentation snapshot；UI 展示函数不再直接读取 GameState 字段。
+- [x] Classic Ruleset 提供只读状态查询与表现快照；快照节点为分离副本，规则查询会按 ID 解析回权威状态节点，避免把 UI 快照传入规则引擎造成身份不匹配。
+- [x] TutorialSession 的行动执行委托给 Ruleset；TutorialController 的状态查询、合法行动查询、战斗结算和回合推进均通过 Ruleset；教程 AI 输入数据由 Ruleset 投影，不再暴露 RuleEngine。
+- [x] 教程玩家/对手阵营、基地身份和显示标签由场景元数据提供；目标校验与胜负流程不再在教程控制器和目标评估器中固定假设红方/蓝方。
+- [x] 增加 presentation snapshot、教程 Ruleset 接口、AI 请求和边界回归测试；保留独立 Tutorial Runtime，不接管正式对局。
+- [x] 自动化回归覆盖 Classic 表现、教程行动/战斗/胜负、未知 Presenter 身份拒绝及 UI/教程边界静态检查。
+- [ ] 用户本地浏览器交互验收：Classic 对局、战斗说明、教程各章节、教程 AI、重置/重试/退出流程；确认不改变现有 Classic 行为。
+- 当前开发分支：`feature/phase5-presentation-tutorial`；PR #103 保持 Draft，等待自动化验证和用户交互验收。
 
 ### Phase 6 — Extension Proof
 - 创建不对玩家发布的最小测试 Ruleset。
