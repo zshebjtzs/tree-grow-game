@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ModeRegistry } from './ModeRegistry.js';
+import { MatchContext } from '../app/MatchContext.js';
 import { QUICK_MODE } from './QuickMode.js';
 import { QuickRuleset, QUICK_RULESET } from './QuickRuleset.js';
 import { RulesetRegistry } from './RulesetRegistry.js';
@@ -63,4 +64,19 @@ test('Quick mode registration does not replace or mutate Classic identity', () =
     assert.equal(registry.get('classic').aiProviderId, 'classic-search');
     assert.equal(registry.get('classic').capabilities.clock, true);
     assert.equal(registry.list().length, 2);
+});
+
+test('Quick ruleset configuration is retained immutably by MatchContext', () => {
+    const context = new MatchContext({
+        modeId: 'quick',
+        rulesetId: 'quick',
+        config: {
+            rulesVersion: 1,
+            rulesetConfig: { maxFortresses: 2 }
+        }
+    });
+
+    assert.deepEqual(context.config.rulesetConfig, { maxFortresses: 2 });
+    assert.equal(Object.isFrozen(context.config), true);
+    assert.equal(Object.isFrozen(context.config.rulesetConfig), true);
 });
