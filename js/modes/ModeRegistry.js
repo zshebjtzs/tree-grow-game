@@ -41,8 +41,15 @@ function normalizeModeDefinition(definition) {
             capabilities.maxAISides < 0 || capabilities.maxAISides > 2)) {
         throw new TypeError('Invalid mode definition: capabilities.maxAISides must be an integer from 0 to 2');
     }
+    for (const capability of ['persistence', 'replay']) {
+        if (capabilities[capability] !== undefined && typeof capabilities[capability] !== 'boolean') {
+            throw new TypeError(`Invalid mode definition: capabilities.${capability} must be a boolean`);
+        }
+    }
     normalized.capabilities = Object.freeze({
         clock: capabilities.clock === true,
+        persistence: capabilities.persistence === true,
+        replay: capabilities.replay === true,
         ...(capabilities.maxAISides === undefined ? {} : { maxAISides: capabilities.maxAISides })
     });
 
