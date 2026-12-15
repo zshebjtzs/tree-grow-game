@@ -18,7 +18,7 @@ const areas = Array.from({ length: 20 }, (_, index) => ({
     center: [index * 10, 0]
 }));
 
-test('Quick mode registers a separate identity without Classic AI or clock capabilities', () => {
+test('Quick mode registers its own AI provider without clock capability', () => {
     const registry = new ModeRegistry();
     registry.register(QUICK_MODE);
 
@@ -27,7 +27,7 @@ test('Quick mode registers a separate identity without Classic AI or clock capab
     assert.equal(mode.name, '快攻模式');
     assert.equal(mode.rulesetId, 'quick');
     assert.equal(mode.rulesVersion, 1);
-    assert.equal(mode.aiProviderId, undefined);
+    assert.equal(mode.aiProviderId, 'quick-search');
     assert.equal(mode.capabilities.clock, false);
 });
 
