@@ -394,23 +394,25 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - [x] PR #103 已合并至 `develop-2.0`；Merge commit：`f51a1ba6c1e733073aef0230b6980321d49c11c0`。
 - [x] 合并前 CI #2286（482 项测试）与 Windows Offline Launcher Smoke Test #121 通过；用户浏览器交互验收通过。
 
-### Phase 6 — Extension Proof <实现与自动化验收完成，PR #104 待合并>
-- 创建仅用于架构验证、不对玩家发布的 extension-proof-grid Ruleset：独立 3×3 状态模型、amber/violet 行动方和 claim-cell Action Payload；不导入 GameState、RuleEngine、GrowthActionService、CombatResolver 或 MatchHistory。
-- 通过 ModeRegistry、RulesetRegistry 和 MatchLifecycle 验证模式注册、Runtime 创建、独立行动执行、只读表现快照及资源销毁。
-- 规则事件通过独立 RuleEventPresenterRegistry 注册；测试 Ruleset 不声明 AI 能力，不伪装复用 Classic AI。
-- 为 ReplaySaveValidator 增加显式 replayProtocol: "ruleset-owned" 扩展入口：身份仍由公共 Registry 解析，规则集负责验证其不透明状态与行动历史；ReplaySession 可消费已验证的规则集自有历史。
-- SaveMigration 对规则集自有存档不再注入 Classic 红/蓝玩家侧和难度默认值；Schema v3 的 mode/ruleset/version/engine 身份要求保持不变。
-- 验证自有存档经共享 SaveCodec 编码/解码、公共回放入口验证、ReplaySession 时间轴读取；篡改行动、末端状态、未知身份和不支持规则版本必须拒绝。
-- 当前明确边界：MatchHistory 仍包含 Classic 快照、红蓝行动方和 action.owner 语义；测试 Ruleset 使用自有历史协议，不伪造 Classic MatchHistory。UndoManager 已在本阶段扩展为 actor-agnostic schema v4，并保留 v1–v3 读取兼容；测试 Ruleset 以 amber/violet actor 和独立 UndoPolicy 验证其运行与持久化。测试规则集不声明 AI/Clock 能力。
-- [x] 自动化验收：PR #104 CI Run #2303，491 项测试全部通过；AI baseline comparison、Replay 性能基线、AI 决策时间基线、生产构建和 GitHub Pages 输出验证通过。
+### Phase 6 — Extension Proof <完成：2026-12-15>
+- [x] 创建仅用于架构验证、不对玩家发布的 extension-proof-grid Ruleset：独立 3×3 状态模型、amber/violet 行动方和 claim-cell Action Payload；不导入 GameState、RuleEngine、GrowthActionService、CombatResolver 或 MatchHistory。
+- [x] 通过 ModeRegistry、RulesetRegistry 和 MatchLifecycle 验证模式注册、Runtime 创建、独立行动执行、只读表现快照及资源销毁。
+- [x] 规则事件通过独立 RuleEventPresenterRegistry 注册；测试 Ruleset 不声明 AI 能力，不伪装复用 Classic AI。
+- [x] ReplaySaveValidator 支持显式 replayProtocol: "ruleset-owned"：身份由公共 Registry 解析，规则集负责验证自有状态与行动历史；ReplaySession 消费已验证历史。
+- [x] SaveMigration 对规则集自有存档不注入 Classic 红/蓝玩家侧和难度默认值；Schema v3 身份要求保持不变。
+- [x] 自有存档经共享 SaveCodec、公共回放验证和 ReplaySession 时间轴读取；篡改行动、末端状态、未知身份和不支持规则版本均被拒绝。
+- [x] MatchHistory 仍是 Classic 专属快照/行动协议；独立 Ruleset 使用自有历史协议。UndoManager 升级为 actor-agnostic schema v4，并保留 v1–v3 读取兼容。
+- [x] CI #2303：491 项测试全部通过；AI baseline comparison、Replay 性能基线、AI 决策时间基线、生产构建和 GitHub Pages 输出验证通过。
 - [x] Windows Offline Launcher Smoke Test #129 通过。
-- [x] 测试规则集没有导入或修改 Classic GameState/RuleEngine/CombatResolver/MatchHistory；Classic 规则代码未改变。
-- PR #104 已完成实现与自动化验收，Ready for review，等待合并；本阶段不要求玩家浏览器交互验收，因为测试 Ruleset 不进入玩家 UI 或生产模式注册。
+- [x] PR #104 已合并至 `develop-2.0`；Merge commit：`a05544a32403688d6347bd769006810f504d0d3e`。
+- 本阶段不要求玩家浏览器交互验收：测试 Ruleset 不进入玩家 UI 或生产模式注册。
 
-### Phase 7 — Quick / Campaign Product Design & Implementation
-- Quick 和 Campaign 分别进行玩法规则设计、边界定义和原型验证。
-- 只有对应规则文档通过评审后，才进入各自实现。
-- 产品玩法细节继续由 Issue #25 跟踪，不在本架构文档中提前定案。
+### Phase 7 — Quick / Campaign Product Design & Implementation <下一阶段>
+- 先完成模式产品边界与规则设计，再分别建立 Quick、Campaign 的实现任务；不把两个模式捆绑为一个大功能。
+- Quick：以已定稿的 Issue #88 棋盘规则为基础，单独设计棋钟状态机、时间控制档位、超时判定、暂停/后台节流/存档恢复语义；完成规则文档与测试矩阵后再实现。
+- Campaign：逐一明确特殊节点的状态、行动、部署/获取、限制、反制和边界情况；优先解决特殊节点获取机制与每回合行动模型，再做小规模原型和平衡验证。
+- 每个模式独立定义 Ruleset、存档/回放身份、表现和验收范围；Classic 保持稳定，不因新模式设计而改变。
+- 产品玩法细节继续由 Issue #25 及专项 Issue 跟踪；本架构文档只维护接入边界与阶段状态。
 
 ## 14. 测试与验收门槛
 
