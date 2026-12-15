@@ -61,7 +61,7 @@ test('accepts a valid Quick replay using the shared Classic state protocol', () 
 
 test('rejects a Quick save containing more than two roots for one side', () => {
     const game = createStateWithRoots();
-    game.addNode(null, 30, 100, 3, 'red');
+    game.addNode(null, 10, 100, 1, 'red');
     const snapshot = MatchHistory.capture({
         gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
     });
@@ -92,7 +92,9 @@ test('rejects a recorded growth action that creates a fortress beyond the cap', 
     });
 
     const afterGame = beforeGame.clone();
-    afterGame.addNode(branch.id, 60, 100, 6, 'red');
+    // The snapshot remains within the fortress cap; the action envelope itself
+    // is forged to claim an otherwise illegal fortress-forming move.
+    afterGame.addNode(4, 60, 100, 6, 'red');
     afterGame.currentTurn = 'blue';
     const after = MatchHistory.capture({
         gameState: afterGame.toJSON(), matchTracker: null, lastMatchResult: null
