@@ -1,6 +1,7 @@
 import { GameState } from '../game/GameState.js';
 import { ClassicReplayValidator } from './ClassicReplayValidator.js';
 import { QuickRuleEngine, getQuickFortressLimit } from '../modes/QuickRuleset.js';
+import { normalizeClockSaveData } from '../clock/ClockConfig.js';
 
 function readQuickConfig(data) {
     const config = data.rulesetConfig;
@@ -40,9 +41,8 @@ function validateQuickState(snapshot, maxFortresses, label) {
 export class QuickReplayValidator {
     static validate({ data, history, mapManager, areaIds }) {
         const maxFortresses = readQuickConfig(data);
-        if (data.clock != null) {
-            throw new TypeError('快攻模式当前不支持棋钟存档');
-        }
+        // Clock metadata is validated and retained, but replay playback never starts a live clock.
+        if (data.clock != null) normalizeClockSaveData(data.clock);
         const currentGame = ClassicReplayValidator.validate({
             data, history, mapManager, areaIds
         });
