@@ -1517,7 +1517,12 @@ async function loadGame() {
 function applyLoadedGameData(rawData, sourceName = '存档') {
         const migration = migrateSaveData(rawData);
         const data = migration.data;
-        if (data.modeId !== 'classic' || data.rulesetId !== 'classic' || data.rulesVersion !== 1) {
+        const mode = modeRegistry.get(data.modeId);
+        const rulesetDefinition = rulesetRegistry.get(data.rulesetId);
+        if (mode.capabilities.persistence !== true ||
+            mode.rulesetId !== data.rulesetId ||
+            mode.rulesVersion !== data.rulesVersion ||
+            rulesetDefinition.rulesVersion !== data.rulesVersion) {
             throw new TypeError('当前版本不支持该存档对应的游戏模式或规则版本');
         }
         loadRequestId++;
@@ -1535,11 +1540,49 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('存档地图或阶段字段无效');
         }
 
+        const rawRulesetConfig = data.rulesetConfig ?? (mode.id === 'classic' ? {} : null);
+        if (!rawRulesetConfig || typeof rawRulesetConfig !== 'object' ||
+            Array.isArray(rawRulesetConfig) ||
+            Object.getPrototypeOf(rawRulesetConfig) !== Object.prototype) {
+            throw new TypeError('存档规则配置无效');
+        }
+        let rulesetConfig;
+        if (mode.id === 'classic') {
+            if (Object.keys(rawRulesetConfig).length !== 0) {
+                throw new TypeError('经典模式存档包含未知规则配置');
+            }
+            rulesetConfig = {};
+        } else if (mode.id === 'quick') {
+            const maximum = getQuickFortressLimit(data.mapSeeds.length);
+            if (Object.keys(rawRulesetConfig).length !== 1 ||
+                !Number.isSafeInteger(rawRulesetConfig.maxFortresses) ||
+                rawRulesetConfig.maxFortresses < 0 ||
+                rawRulesetConfig.maxFortresses > maximum) {
+                throw new TypeError(`快攻模式存档的堡垒上限必须在 0 至 ${maximum} 之间`);
+            }
+            rulesetConfig = { maxFortresses: rawRulesetConfig.maxFortresses };
+        } else {
+            throw new TypeError('当前版本不支持该模式的存档协议');
+        }
+
         const restoredGame = GameState.fromJSON(data.gameState);
         // Rebuild on a temporary manager so a bad save cannot mutate the active map.
         const restoredMapManager = new MapManager(1800, 1200);
         const restoredMapAreas = restoredMapManager.loadMapFromSeeds(data.mapSeeds);
         const areaIds = new Set(restoredMapAreas.map(area => area.id));
+        const restoredRuleset = rulesetRegistry.create(data.rulesetId, {
+            mapManager: restoredMapManager,
+            ...rulesetConfig
+        });
+        for (const side of ['red', 'blue']) {
+            if (restoredGame.getPlayerRootNodes(side).length > restoredRuleset.getInitialRootCount()) {
+                throw new TypeError('存档根节点数量超过当前模式限制');
+            }
+            if (typeof restoredRuleset.getFortressCount === 'function' &&
+                restoredRuleset.getFortressCount(restoredGame, side) > (rulesetConfig.maxFortresses ?? Number.MAX_SAFE_INTEGER)) {
+                throw new TypeError('存档堡垒数量超过当前模式限制');
+            }
+        }
         if (!areaIds.has(data.redBaseId) ||
             (data.blueBaseId !== null && (!areaIds.has(data.blueBaseId) || data.blueBaseId === data.redBaseId)) ||
             restoredGame.nodes.some(node => !areaIds.has(node.areaId))) {
@@ -1549,11 +1592,22 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         // Validate all persisted match metadata against the detached game before
         // mutating the currently active match.
         const restoredConfig = normalizeMatchConfig({ players: data.playersConfig });
-        const restoredIsAIMode = getAISides(restoredConfig).length > 0;
+        const restoredAISides = getAISides(restoredConfig);
+        const maxAISides = Number.isSafeInteger(mode.capabilities.maxAISides)
+            ? mode.capabilities.maxAISides
+            : 2;
+        if ((!mode.aiProviderId && restoredAISides.length > 0) ||
+            restoredAISides.length > maxAISides) {
+            throw new TypeError('存档玩家配置与当前模式的 AI 能力不兼容');
+        }
+        const restoredIsAIMode = restoredAISides.length > 0;
         const restoredTracker = MatchTracker.fromJSON(data.matchTracker) ||
             MatchTracker.start(restoredGame, restoredConfig, { historyIncomplete: true });
         const restoredResult = data.lastMatchResult || null;
         const restoredClock = data.clock == null ? null : normalizeClockSaveData(data.clock);
+        if (restoredClock && !mode.capabilities.clock) {
+            throw new TypeError('该模式不支持存档中的棋钟配置');
+        }
         const restoredSnapshot = {
             gameState: restoredGame.toJSON(),
             matchTracker: restoredTracker?.toJSON() || null,
@@ -1583,11 +1637,14 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('存档悔棋配置与对局模式不一致');
         }
 
-        activeModeConfig = Object.freeze({ modeId: 'classic', rulesetConfig: Object.freeze({}) });
-        startClassicMatchContext(restoredConfig, {
+        activeModeConfig = Object.freeze({
+            modeId: mode.id,
+            rulesetConfig: Object.freeze({ ...rulesetConfig })
+        });
+        startModeMatchContext(mode.id, restoredConfig, {
             areaCount: restoredMapAreas.length,
             seed: data.generationSeed ?? null
-        }, restoredClock?.config ?? null);
+        }, rulesetConfig, restoredClock?.config ?? null);
         if (restoredClock && !restoredGame.isGameOver && data.gamePhase === 'playing') {
             matchClock?.restorePaused({
                 remainingMs: restoredClock.remainingMs,
@@ -1638,7 +1695,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         legalAreaIds = new Set();
 
         // 重建规则引擎
-        ruleset = createRulesetForMode('classic');
+        ruleset = createRulesetForMode(mode.id, rulesetConfig);
 
         activeMatchConfig = restoredConfig;
         matchTracker = restoredTracker;
