@@ -198,6 +198,7 @@ export class ReplaySaveValidator {
                 modeId: data.modeId,
                 rulesetId: data.rulesetId,
                 rulesVersion: data.rulesVersion,
+                rulesetConfig: data.rulesetConfig ?? {},
                 rulesVersionSupported,
                 engineVersion: data.engineVersion,
                 legacyMetadata: data.legacyMetadata === true,
