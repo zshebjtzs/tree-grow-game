@@ -61,13 +61,15 @@ test('accepts a valid Quick replay using the shared Classic state protocol', () 
 
 test('rejects a Quick save containing more than two roots for one side', () => {
     const game = createStateWithRoots();
-    game.addNode(null, 10, 100, 1, 'red');
-    assert.equal(game.getPlayerRootNodes('red').length, 3);
     const snapshot = MatchHistory.capture({
         gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
     });
     const history = MatchHistory.start(snapshot, { rulesetId: 'quick', rulesetVersion: 1 });
-    assert.throws(() => validate(createData(game, history)), /根节点数量超过/);
+    const data = createData(game, history);
+    const extraRoot = { ...data.gameState.nodes[0], id: 3, childrenIds: [] };
+    data.gameState.nodes.push(extraRoot);
+    data.gameState.nodeIdCounter = 3;
+    assert.throws(() => validate(data), /根节点数量超过/);
 });
 
 test('rejects a Quick save whose fortress count exceeds its configured cap', () => {
