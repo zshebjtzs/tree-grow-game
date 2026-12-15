@@ -56,8 +56,8 @@ test('Quick Search provider rejects unsupported mode and ruleset identities', ()
     };
     assert.throws(() => new QuickSearchAIProvider({
         ...options, modeId: 'classic', rulesetId: 'quick'
-    }), /does not support mode\\/ruleset/);
+    }), /does not support mode\/ruleset/);
     assert.throws(() => new QuickSearchAIProvider({
         ...options, modeId: 'quick', rulesetId: 'classic'
-    }), /does not support mode\\/ruleset/);
+    }), /does not support mode\/ruleset/);
 });
