@@ -20,15 +20,14 @@ test('match HUD exposes phase, selection, and critical-root status', async () =>
 test('match presentation reads GameState only through the Ruleset view contract', async () => {
     const main = await read('../js/main.js');
     for (const name of ['updateUI', 'refreshLegalAreaHighlights', 'renderGame', 'updateUndoControls']) {
-        const start = main.indexOf(`function ${name}(`);
+        const start = main.indexOf(\`function \${name}(\`);
         assert.notEqual(start, -1, name + ' should exist');
-        const end = main.indexOf('\\nfunction ', start + 10);
+        const end = main.indexOf('\nfunction ', start + 10);
         const body = main.slice(start, end < 0 ? main.length : end);
-        assert.doesNotMatch(body, /\\bgame\\./, name + ' must not read GameState directly');
+        assert.doesNotMatch(body, /\bgame\./, name + ' must not read GameState directly');
     }
-    assert.match(main, /ruleset\\.getPresentationSnapshot\\(game/);
+    assert.match(main, /ruleset\.getPresentationSnapshot\(game/);
 });
-
 test('contextual match actions are hidden outside their valid states', async () => {
     const main = await read('../js/main.js');
     assert.match(main, /pauseBtn\.hidden = !matchInProgress/);
