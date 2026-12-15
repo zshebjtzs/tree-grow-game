@@ -69,7 +69,11 @@ test('normalizes optional mode capabilities and defaults clock support to false'
     });
 
     assert.equal(classic.capabilities.clock, true);
+    assert.equal(classic.capabilities.persistence, true);
+    assert.equal(classic.capabilities.replay, true);
     assert.equal(campaign.capabilities.clock, false);
+    assert.equal(campaign.capabilities.persistence, false);
+    assert.equal(campaign.capabilities.replay, false);
     assert.equal(Object.isFrozen(classic.capabilities), true);
     assert.equal(Object.isFrozen(campaign.capabilities), true);
 });
@@ -83,5 +87,15 @@ test('validates declared mode capabilities', () => {
     assert.throws(() => registry.register({
         ...CLASSIC_MODE,
         capabilities: { clock: 'yes' }
+    }), TypeError);
+    assert.throws(() => registry.register({
+        ...CLASSIC_MODE,
+        id: 'invalid-persistence',
+        capabilities: { persistence: 'yes' }
+    }), TypeError);
+    assert.throws(() => registry.register({
+        ...CLASSIC_MODE,
+        id: 'invalid-replay',
+        capabilities: { replay: 1 }
     }), TypeError);
 });
