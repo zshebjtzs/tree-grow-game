@@ -116,7 +116,7 @@ export function buildScenario(mode, id) {
     }
     return {
         id, mapSeeds, gameState: game.toJSON(), redBaseId, blueBaseId, lessonTargetAreaId,
-        playerSide: 'red', opponentSide: 'blue', opponentBaseId: blueBaseId
+        playerSide: 'red', opponentSide: 'blue', playerLabel: '红方', opponentLabel: '蓝方', opponentBaseId: blueBaseId
     };
 }
 
@@ -193,14 +193,16 @@ export class TutorialController {
         this.session = new TutorialSession(scenario, { width: WIDTH, height: HEIGHT });
         this.playerSide = this.session.runtime.playerSide;
         this.opponentSide = this.session.runtime.opponentSide;
+        this.playerLabel = this.session.runtime.playerLabel;
+        this.opponentLabel = this.session.runtime.opponentLabel;
         this.chapter.textContent = lesson.chapter;
         this.title.textContent = lesson.title;
         this.body.textContent = lesson.body;
         this.instruction.textContent = lesson.instruction;
-        this.feedback.textContent = lesson.mode === 'turn' ? '蓝方 AI 即将行动，请观察回合交替。' :
+        this.feedback.textContent = lesson.mode === 'turn' ? `${this.opponentLabel} AI 即将行动，请观察回合交替。` :
             lesson.mode === 'info' || lesson.mode === 'structures' ? '阅读本节内容后继续。' :
             lesson.mode === 'finish' ? '教程已完成。' :
-            lesson.mode === 'practice' ? '你执红方先手。完成行动后，蓝方 AI 会自动回应。' : '等待你的操作。';
+            lesson.mode === 'practice' ? `你执${this.playerLabel}先手。完成行动后，${this.opponentLabel} AI 会自动回应。` : '等待你的操作。';
         this.nextButton.textContent = lesson.mode === 'finish' ? '完成教程' : '继续 →';
         this.nextButton.disabled = !this.completed;
         if (lesson.mode === 'turn' && this.session.runtime.ruleset.getCurrentTurn(this.session.runtime.game) === this.opponentSide) this.requestAIAction();
@@ -257,18 +259,18 @@ export class TutorialController {
                 return;
             }
             this.selectedNodeId = clickedNode.id;
-            this.feedback.textContent = '已选中红色节点。现在点击绿色高亮区域。';
+            this.feedback.textContent = '已选中己方节点。现在点击绿色高亮区域。';
             this.render();
             return;
         }
         if (this.selectedNodeId === null) {
-            this.feedback.textContent = '请先点击红色根节点。';
+            this.feedback.textContent = '请先点击己方根节点。';
             return;
         }
         const parentNode = runtime.ruleset.getNode(runtime.game, this.selectedNodeId);
         const ruleResult = runtime.ruleset.canGrow(runtime.game, parentNode, areaId, {
-            ownBaseId: runtime.redBaseId,
-            enemyBaseId: runtime.blueBaseId
+            ownBaseId: runtime.playerBaseId,
+            enemyBaseId: runtime.opponentBaseId
         });
         const teachingDecision = this.lessonEngine.evaluateAction({
             parentNode,
@@ -310,7 +312,7 @@ export class TutorialController {
         } else {
             this.finishTutorialTurn(runtime.playerSide);
             this.completed = true;
-            this.feedback.textContent = '生长成功。行动权已切换给蓝方，双方按回合轮流行动。';
+            this.feedback.textContent = `生长成功。行动权已切换给${this.opponentLabel}，双方按回合轮流行动。`;
             this.nextButton.disabled = false;
         }
         this.render();
@@ -325,7 +327,7 @@ export class TutorialController {
                     this.aiThinking = false;
                     this.completed = true;
                     this.nextButton.disabled = false;
-                    this.feedback.textContent = '蓝方 AI 暂时无法行动：' + error + '。本节可以继续，或重置后重试。';
+                    this.feedback.textContent = `${this.opponentLabel} AI 暂时无法行动：` + error + '。本节可以继续，或重置后重试。';
                     this.render();
                 }
             });
@@ -344,14 +346,14 @@ export class TutorialController {
         this.aiThinking = true;
         this.selectedNodeId = null;
         this.nextButton.disabled = true;
-        this.feedback.textContent = '蓝方 AI 正在分析当前局面……';
+        this.feedback.textContent = `${this.opponentLabel} AI 正在分析当前局面……`;
         this.render();
         try { this.aiController.request(runtime, 'easy', runtime.opponentSide); }
         catch (error) {
             this.aiThinking = false;
             this.completed = true;
             this.nextButton.disabled = false;
-            this.feedback.textContent = '蓝方 AI 请求失败：' + (error?.message || String(error)) + '。你可以继续教程。';
+            this.feedback.textContent = `${this.opponentLabel} AI 请求失败：` + (error?.message || String(error)) + '。你可以继续教程。';
         }
     }
 
@@ -369,7 +371,7 @@ export class TutorialController {
         if (!result.ok) {
             this.completed = true;
             this.nextButton.disabled = false;
-            this.feedback.textContent = '蓝方 AI 行动未通过规则验证：' + result.reason + '。本节可以继续，建议记录此问题。';
+            this.feedback.textContent = `${this.opponentLabel} AI 行动未通过规则验证：` + result.reason + '。本节可以继续，建议记录此问题。';
             this.render();
             return;
         }
@@ -402,22 +404,21 @@ export class TutorialController {
 
     afterOpponentTurn() {
         const lesson = LESSONS[this.index];
-        const game = this.session?.runtime?.game;
-        if (!game) return;
+        const runtime = this.session?.runtime;
+        if (!runtime || runtime.ruleset.isGameOver(runtime.game)) return;
         this.render();
-        if (game.isGameOver) return;
         if (lesson.mode === 'turn') {
             this.completed = true;
             this.nextButton.disabled = false;
-            this.feedback.textContent = '蓝方 AI 已完成行动。现在轮到红方，双方按回合交替行动。';
+            this.feedback.textContent = `${this.opponentLabel} AI 已完成行动。现在轮到${this.playerLabel}，双方按回合交替行动。`;
         } else if (['practice', 'combat', 'attack'].includes(lesson.mode)) {
             if (lesson.mode === 'practice') {
-                this.feedback.textContent = '蓝方 AI 已完成行动。现在轮到你，请继续选择红色节点并生长。';
+                this.feedback.textContent = `${this.opponentLabel} AI 已完成行动。现在轮到你，请继续选择己方节点并生长。`;
             } else {
                 const explanation = this.pendingLessonFeedback;
                 this.pendingLessonFeedback = null;
                 this.feedback.textContent = (explanation ? explanation + ' ' : '') +
-                    '蓝方 AI 已完成回应。观察局面变化，继续尝试完成本节教学目标。';
+                    `${this.opponentLabel} AI 已完成回应。观察局面变化，继续尝试完成本节教学目标。`;
             }
             this.nextButton.disabled = true;
         }
@@ -430,7 +431,7 @@ export class TutorialController {
         this.completed = true;
         this.aiThinking = false;
         this.nextButton.disabled = false;
-        const winnerLabel = winner === this.playerSide ? '你（玩家方）' : '对手 AI';
+        const winnerLabel = winner === this.playerSide ? '你（玩家方）' : `${this.opponentLabel} AI`;
         const reasonLabel = reason === 'enemy_base_reached' ? '成功突入敌方基地' : '摧毁对方全部根节点';
         const deviationFeedback = winner === this.opponentSide && this.pendingLessonFeedback
             ? '此前的行动虽然符合规则，但偏离了本节目标。' + this.pendingLessonFeedback + ' 蓝方随后取得胜利。'
