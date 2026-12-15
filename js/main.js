@@ -405,9 +405,10 @@ function syncPlayerSetupFields() {
     blueDifficultyGroup.hidden = blueControlSelect.value !== 'ai';
 }
 function syncModeSetupFields() {
-    const quickMode = modeSelect.value === 'quick';
+    const mode = modeRegistry.get(modeSelect.value);
+    const quickMode = mode.id === 'quick';
     quickModeOptions.hidden = !quickMode;
-    if (clockSetupPanel) clockSetupPanel.hidden = quickMode;
+    if (clockSetupPanel) clockSetupPanel.hidden = mode.capabilities.clock !== true;
 
     const areaCount = Number(areaCountInput.value);
     const resolvedAreaCount = Number.isSafeInteger(areaCount) && areaCount > 0 ? areaCount : 50;
@@ -862,7 +863,7 @@ function describeMatchEvent(event, result) {
         case 'COMBAT': return { title: side + ' 触发战斗 · ' + event.destroyedNodes + ' 个节点被摧毁', detail: event.outcome === 'branch-cut' ? '切断目标枝条' : event.outcome === 'branch-destroyed' ? '摧毁分叉节点及其后代' : event.outcome === 'tree-destroyed' ? '摧毁整棵防守树' : '完成战斗结算' };
         case 'FREEZE': return { title: side + ' 的节点被冻结', detail: '节点 #' + event.nodeId + ' · 由' + resultSideLabel(event.causedBy, result) + '的攻击造成' };
         case 'ROOT_DESTROYED': return { title: side + ' 根节点被摧毁', detail: '本次损失 ' + event.count + ' 个，剩余 ' + event.remaining + ' 个' };
-        case 'VICTORY': return { title: side + ' 获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地' : '摧毁对方全部根节点' };
+        case 'VICTORY': return { title: side + ' 获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地' : event.reason === 'timeout' ? '对方棋钟耗尽' : '摧毁对方全部根节点' };
         default: return null;
     }
 }
@@ -872,7 +873,7 @@ function renderMatchResult(result) {
     resultTitle.textContent = aiPlayerCount === 1
         ? (isAIPlayer(result.winner) ? 'AI 获胜' : '胜利')
         : winnerLabel + '获胜';
-    resultSubtitle.textContent = result.winReason === 'enemy_base_reached' ? '胜利条件：成功突入敌方基地' : '胜利条件：摧毁对方全部根节点';
+    resultSubtitle.textContent = result.winReason === 'enemy_base_reached' ? '胜利条件：成功突入敌方基地' : result.winReason === 'timeout' ? '胜利条件：对方棋钟耗尽' : '胜利条件：摧毁对方全部根节点';
     resultMeta.replaceChildren(); const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
         `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
@@ -1257,10 +1258,11 @@ function updateUI() {
     renderClockHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
-    const persistenceAvailable = activeModeConfig?.modeId === 'classic';
-    if (saveBtn) { saveBtn.disabled = !persistenceAvailable; saveBtn.title = persistenceAvailable ? '保存对局' : '快攻模式存档支持将在后续阶段接入'; }
-    if (loadBtn) { loadBtn.disabled = !persistenceAvailable; loadBtn.title = persistenceAvailable ? '读取存档' : '快攻模式存档支持将在后续阶段接入'; }
-    if (resultSaveBtn) { resultSaveBtn.disabled = !persistenceAvailable; resultSaveBtn.title = persistenceAvailable ? '保存对局' : '快攻模式存档支持将在后续阶段接入'; }
+    const currentMode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
+    const persistenceAvailable = currentMode?.capabilities.persistence === true;
+    if (saveBtn) { saveBtn.disabled = !persistenceAvailable; saveBtn.title = persistenceAvailable ? '保存对局' : '当前模式暂不支持存档'; }
+    if (loadBtn) { loadBtn.disabled = !persistenceAvailable; loadBtn.title = persistenceAvailable ? '读取存档' : '当前模式暂不支持存档'; }
+    if (resultSaveBtn) { resultSaveBtn.disabled = !persistenceAvailable; resultSaveBtn.title = persistenceAvailable ? '保存对局' : '当前模式暂不支持存档'; }
     if (redNodeCount) redNodeCount.textContent = String(view.aliveNodeCounts.red);
     if (blueNodeCount) blueNodeCount.textContent = String(view.aliveNodeCounts.blue);
     if (modeIndicator) {
@@ -1390,13 +1392,15 @@ function getMatchPersistenceMetadata() {
         modeId: context.modeId,
         rulesetId: context.rulesetId,
         rulesVersion: ruleset.rulesVersion,
+        rulesetConfig: { ...(context.config.rulesetConfig || {}) },
         engineVersion: CURRENT_ENGINE_VERSION
     };
 }
 
 async function getGameBlob() {
-    if (activeModeConfig?.modeId !== 'classic') {
-        alert('快攻模式的存档支持将在后续阶段接入。');
+    const mode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
+    if (mode?.capabilities.persistence !== true) {
+        alert('当前模式暂不支持存档。');
         return null;
     }
     if (isAnimating || isAIThinking) {
@@ -1514,7 +1518,12 @@ async function loadGame() {
 function applyLoadedGameData(rawData, sourceName = '存档') {
         const migration = migrateSaveData(rawData);
         const data = migration.data;
-        if (data.modeId !== 'classic' || data.rulesetId !== 'classic' || data.rulesVersion !== 1) {
+        const mode = modeRegistry.get(data.modeId);
+        const rulesetDefinition = rulesetRegistry.get(data.rulesetId);
+        if (mode.capabilities.persistence !== true ||
+            mode.rulesetId !== data.rulesetId ||
+            mode.rulesVersion !== data.rulesVersion ||
+            rulesetDefinition.rulesVersion !== data.rulesVersion) {
             throw new TypeError('当前版本不支持该存档对应的游戏模式或规则版本');
         }
         loadRequestId++;
@@ -1532,11 +1541,52 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('存档地图或阶段字段无效');
         }
 
+        const rawRulesetConfig = data.rulesetConfig ?? (mode.id === 'classic' ? {} : null);
+        if (!rawRulesetConfig || typeof rawRulesetConfig !== 'object' ||
+            Array.isArray(rawRulesetConfig) ||
+            Object.getPrototypeOf(rawRulesetConfig) !== Object.prototype) {
+            throw new TypeError('存档规则配置无效');
+        }
+        let rulesetConfig;
+        if (mode.id === 'classic') {
+            if (Object.keys(rawRulesetConfig).length !== 0) {
+                throw new TypeError('经典模式存档包含未知规则配置');
+            }
+            rulesetConfig = {};
+        } else if (mode.id === 'quick') {
+            const maximum = getQuickFortressLimit(data.mapSeeds.length);
+            if (Object.keys(rawRulesetConfig).length !== 1 ||
+                !Number.isSafeInteger(rawRulesetConfig.maxFortresses) ||
+                rawRulesetConfig.maxFortresses < 0 ||
+                rawRulesetConfig.maxFortresses > maximum) {
+                throw new TypeError(`快攻模式存档的堡垒上限必须在 0 至 ${maximum} 之间`);
+            }
+            rulesetConfig = { maxFortresses: rawRulesetConfig.maxFortresses };
+        } else {
+            throw new TypeError('当前版本不支持该模式的存档协议');
+        }
+
         const restoredGame = GameState.fromJSON(data.gameState);
         // Rebuild on a temporary manager so a bad save cannot mutate the active map.
         const restoredMapManager = new MapManager(1800, 1200);
         const restoredMapAreas = restoredMapManager.loadMapFromSeeds(data.mapSeeds);
         const areaIds = new Set(restoredMapAreas.map(area => area.id));
+        const restoredRuleset = rulesetRegistry.create(data.rulesetId, {
+            mapManager: restoredMapManager,
+            ...rulesetConfig
+        });
+        if (mode.id === 'quick' && data.gamePhase === 'playing') {
+            ReplaySaveValidator.validate(data);
+        }
+        for (const side of ['red', 'blue']) {
+            if (restoredGame.getPlayerRootNodes(side).length > restoredRuleset.getInitialRootCount()) {
+                throw new TypeError('存档根节点数量超过当前模式限制');
+            }
+            if (typeof restoredRuleset.getFortressCount === 'function' &&
+                restoredRuleset.getFortressCount(restoredGame, side) > (rulesetConfig.maxFortresses ?? Number.MAX_SAFE_INTEGER)) {
+                throw new TypeError('存档堡垒数量超过当前模式限制');
+            }
+        }
         if (!areaIds.has(data.redBaseId) ||
             (data.blueBaseId !== null && (!areaIds.has(data.blueBaseId) || data.blueBaseId === data.redBaseId)) ||
             restoredGame.nodes.some(node => !areaIds.has(node.areaId))) {
@@ -1546,11 +1596,22 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         // Validate all persisted match metadata against the detached game before
         // mutating the currently active match.
         const restoredConfig = normalizeMatchConfig({ players: data.playersConfig });
-        const restoredIsAIMode = getAISides(restoredConfig).length > 0;
+        const restoredAISides = getAISides(restoredConfig);
+        const maxAISides = Number.isSafeInteger(mode.capabilities.maxAISides)
+            ? mode.capabilities.maxAISides
+            : 2;
+        if ((!mode.aiProviderId && restoredAISides.length > 0) ||
+            restoredAISides.length > maxAISides) {
+            throw new TypeError('存档玩家配置与当前模式的 AI 能力不兼容');
+        }
+        const restoredIsAIMode = restoredAISides.length > 0;
         const restoredTracker = MatchTracker.fromJSON(data.matchTracker) ||
             MatchTracker.start(restoredGame, restoredConfig, { historyIncomplete: true });
         const restoredResult = data.lastMatchResult || null;
         const restoredClock = data.clock == null ? null : normalizeClockSaveData(data.clock);
+        if (restoredClock && !mode.capabilities.clock) {
+            throw new TypeError('该模式不支持存档中的棋钟配置');
+        }
         const restoredSnapshot = {
             gameState: restoredGame.toJSON(),
             matchTracker: restoredTracker?.toJSON() || null,
@@ -1580,11 +1641,14 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('存档悔棋配置与对局模式不一致');
         }
 
-        activeModeConfig = Object.freeze({ modeId: 'classic', rulesetConfig: Object.freeze({}) });
-        startClassicMatchContext(restoredConfig, {
+        activeModeConfig = Object.freeze({
+            modeId: mode.id,
+            rulesetConfig: Object.freeze({ ...rulesetConfig })
+        });
+        startModeMatchContext(mode.id, restoredConfig, {
             areaCount: restoredMapAreas.length,
             seed: data.generationSeed ?? null
-        }, restoredClock?.config ?? null);
+        }, rulesetConfig, restoredClock?.config ?? null);
         if (restoredClock && !restoredGame.isGameOver && data.gamePhase === 'playing') {
             matchClock?.restorePaused({
                 remainingMs: restoredClock.remainingMs,
@@ -1635,7 +1699,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         legalAreaIds = new Set();
 
         // 重建规则引擎
-        ruleset = createRulesetForMode('classic');
+        ruleset = createRulesetForMode(mode.id, rulesetConfig);
 
         activeMatchConfig = restoredConfig;
         matchTracker = restoredTracker;
@@ -1720,6 +1784,17 @@ function renderReplayMetadata(fileName, warnings) {
     const replayModeLabel = replayMetadata.mode === 'ai-vs-ai' ? 'AI vs AI'
         : replayMetadata.mode === 'pve' ? '人机对战' : '双人对战';
     appendReplayMeta('对战模式', replayModeLabel);
+    appendReplayMeta('游戏模式', replayMetadata.modeId === 'quick' ? '快攻模式' : '经典模式');
+    if (replayMetadata.modeId === 'quick') {
+        appendReplayMeta('每方堡垒上限', String(replayMetadata.rulesetConfig?.maxFortresses ?? '未知'));
+    }
+    if (replayMetadata.clock) {
+        const clock = replayMetadata.clock;
+        const incrementSeconds = clock.config.incrementMs / 1000;
+        appendReplayMeta('棋钟方案', `${formatClockTime(clock.config.initialTimeMs)} + ${incrementSeconds}s`);
+        appendReplayMeta('红方保存时剩余', formatClockTime(clock.remainingMs.red));
+        appendReplayMeta('蓝方保存时剩余', formatClockTime(clock.remainingMs.blue));
+    }
     if (replayMetadata.playersConfig) {
         for (const side of ['red', 'blue']) {
             const player = replayMetadata.playersConfig[side];
@@ -2206,7 +2281,8 @@ function updateMenuUI() {
 }
 
 function persistLastMatch() {
-    if (activeModeConfig?.modeId !== 'classic') return;
+    const mode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
+    if (mode?.capabilities.persistence !== true) return;
     if (isAnimating || isAIThinking) return;
     const clockSave = getClockSaveData();
     if (matchClock && !clockSave) return;
@@ -2510,10 +2586,9 @@ restartBtn.addEventListener('click', () => {
         matchLifecycle.current?.config?.clock ?? null, activeModeConfig);
 });
 menuBtn.addEventListener('click', () => {
-    const quickMode = activeModeConfig?.modeId === 'quick';
-    const message = quickMode
-        ? '返回主菜单？当前快攻对局暂不支持自动保存。'
-        : '返回主菜单？当前对局会自动保存，可从主菜单继续。';
+    const message = modeRegistry.get(activeModeConfig.modeId).capabilities.persistence
+        ? '返回主菜单？当前对局会自动保存，可从主菜单继续。'
+        : '返回主菜单？当前对局不会自动保存。';
     if (isAnimating || isAIThinking || !confirm(message)) return;
     if (matchClock) {
         matchClock.pause();

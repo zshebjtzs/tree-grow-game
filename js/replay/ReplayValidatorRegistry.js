@@ -1,4 +1,5 @@
 import { ClassicReplayValidator } from './ClassicReplayValidator.js';
+import { QuickReplayValidator } from './QuickReplayValidator.js';
 
 function requireId(value, field) {
     if (typeof value !== 'string' || value.trim().length === 0) {
@@ -60,4 +61,10 @@ DEFAULT_REPLAY_VALIDATORS.register({
     rulesetId: 'classic',
     supportedVersions: [1],
     validate: options => ClassicReplayValidator.validate(options)
+});
+DEFAULT_REPLAY_VALIDATORS.register({
+    modeId: 'quick',
+    rulesetId: 'quick',
+    supportedVersions: [1],
+    validate: options => QuickReplayValidator.validate(options)
 });
