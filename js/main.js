@@ -1257,10 +1257,11 @@ function updateUI() {
     renderClockHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
-    const persistenceAvailable = activeModeConfig?.modeId === 'classic';
-    if (saveBtn) { saveBtn.disabled = !persistenceAvailable; saveBtn.title = persistenceAvailable ? '保存对局' : '快攻模式存档支持将在后续阶段接入'; }
-    if (loadBtn) { loadBtn.disabled = !persistenceAvailable; loadBtn.title = persistenceAvailable ? '读取存档' : '快攻模式存档支持将在后续阶段接入'; }
-    if (resultSaveBtn) { resultSaveBtn.disabled = !persistenceAvailable; resultSaveBtn.title = persistenceAvailable ? '保存对局' : '快攻模式存档支持将在后续阶段接入'; }
+    const currentMode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
+    const persistenceAvailable = currentMode?.capabilities.persistence === true;
+    if (saveBtn) { saveBtn.disabled = !persistenceAvailable; saveBtn.title = persistenceAvailable ? '保存对局' : '当前模式暂不支持存档'; }
+    if (loadBtn) { loadBtn.disabled = !persistenceAvailable; loadBtn.title = persistenceAvailable ? '读取存档' : '当前模式暂不支持存档'; }
+    if (resultSaveBtn) { resultSaveBtn.disabled = !persistenceAvailable; resultSaveBtn.title = persistenceAvailable ? '保存对局' : '当前模式暂不支持存档'; }
     if (redNodeCount) redNodeCount.textContent = String(view.aliveNodeCounts.red);
     if (blueNodeCount) blueNodeCount.textContent = String(view.aliveNodeCounts.blue);
     if (modeIndicator) {
@@ -1390,13 +1391,15 @@ function getMatchPersistenceMetadata() {
         modeId: context.modeId,
         rulesetId: context.rulesetId,
         rulesVersion: ruleset.rulesVersion,
+        rulesetConfig: { ...(context.config.rulesetConfig || {}) },
         engineVersion: CURRENT_ENGINE_VERSION
     };
 }
 
 async function getGameBlob() {
-    if (activeModeConfig?.modeId !== 'classic') {
-        alert('快攻模式的存档支持将在后续阶段接入。');
+    const mode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
+    if (mode?.capabilities.persistence !== true) {
+        alert('当前模式暂不支持存档。');
         return null;
     }
     if (isAnimating || isAIThinking) {
@@ -2206,7 +2209,8 @@ function updateMenuUI() {
 }
 
 function persistLastMatch() {
-    if (activeModeConfig?.modeId !== 'classic') return;
+    const mode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
+    if (mode?.capabilities.persistence !== true) return;
     if (isAnimating || isAIThinking) return;
     const clockSave = getClockSaveData();
     if (matchClock && !clockSave) return;
@@ -2510,10 +2514,9 @@ restartBtn.addEventListener('click', () => {
         matchLifecycle.current?.config?.clock ?? null, activeModeConfig);
 });
 menuBtn.addEventListener('click', () => {
-    const quickMode = activeModeConfig?.modeId === 'quick';
-    const message = quickMode
-        ? '返回主菜单？当前快攻对局暂不支持自动保存。'
-        : '返回主菜单？当前对局会自动保存，可从主菜单继续。';
+    const message = modeRegistry.get(activeModeConfig.modeId).capabilities.persistence
+        ? '返回主菜单？当前对局会自动保存，可从主菜单继续。'
+        : '返回主菜单？当前对局不会自动保存。';
     if (isAnimating || isAIThinking || !confirm(message)) return;
     if (matchClock) {
         matchClock.pause();
