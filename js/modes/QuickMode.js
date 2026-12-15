@@ -10,5 +10,5 @@ export const QUICK_MODE = Object.freeze({
     rulesetId: 'quick',
     rulesVersion: 1,
     aiProviderId: 'quick-search',
-    capabilities: Object.freeze({ clock: false, maxAISides: 1 })
+    capabilities: Object.freeze({ clock: false, maxAISides: 1, persistence: true, replay: true })
 });
