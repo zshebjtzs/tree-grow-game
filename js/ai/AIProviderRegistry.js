@@ -62,6 +62,8 @@ export class AIProviderRegistry {
 }
 
 import { CLASSIC_SEARCH_AI_PROVIDER } from './ClassicSearchAIProvider.js';
+import { QUICK_SEARCH_AI_PROVIDER } from './QuickSearchAIProvider.js';
 
 export const AI_PROVIDER_REGISTRY = new AIProviderRegistry();
 AI_PROVIDER_REGISTRY.register(CLASSIC_SEARCH_AI_PROVIDER);
+AI_PROVIDER_REGISTRY.register(QUICK_SEARCH_AI_PROVIDER);
