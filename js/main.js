@@ -4,11 +4,13 @@ import { AppState } from './app/AppState.js';
 import { MatchLifecycle } from './app/MatchLifecycle.js';
 import { ModeRegistry } from './modes/ModeRegistry.js';
 import { CLASSIC_MODE } from './modes/ClassicMode.js';
+import { QUICK_MODE } from './modes/QuickMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
+import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
 import { PresentationController } from './presentation/PresentationController.js';
 import { createCombatEvent } from './presentation/CombatEvent.js';
 import { ClassicCombatEventPresenter } from './presentation/ClassicCombatEventPresenter.js';
@@ -211,8 +213,10 @@ for (const handle of document.querySelectorAll('[data-resize-handle]')) {
 const appState = new AppState();
 const modeRegistry = new ModeRegistry();
 modeRegistry.register(CLASSIC_MODE);
+modeRegistry.register(QUICK_MODE);
 const rulesetRegistry = new RulesetRegistry();
 rulesetRegistry.register(CLASSIC_RULESET);
+rulesetRegistry.register(QUICK_RULESET);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
 let settingsManager = null;
@@ -257,6 +261,7 @@ themeHostObserver.observe(document.getElementById('app'), {
 mountThemeToggle();
 
 let activeMatchConfig = null;
+let activeModeConfig = Object.freeze({ modeId: 'classic', rulesetConfig: Object.freeze({}) });
 let matchTracker = null;
 let matchHistory = null;
 let matchClock = null;
@@ -264,9 +269,9 @@ let undoManager = null;
 let lastMatchResult = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
 const mapManager = new MapManager(1800, 1200);
-function createRulesetForMode(modeId = 'classic') {
+function createRulesetForMode(modeId = 'classic', rulesetConfig = {}) {
     const mode = modeRegistry.get(modeId);
-    return rulesetRegistry.create(mode.rulesetId, { mapManager });
+    return rulesetRegistry.create(mode.rulesetId, { mapManager, ...rulesetConfig });
 }
 let ruleset = createRulesetForMode();
 let game = ruleset.createInitialState();
@@ -344,6 +349,10 @@ const fitMapBtn = document.getElementById('fit-map-btn');
 const zoomLevel = document.getElementById('zoom-level');
 const viewportModeBtn = document.getElementById('viewport-mode-btn');
 const resetViewportBtn = document.getElementById('reset-viewport-btn');
+const modeSelect = document.getElementById('mode-select');
+const quickModeOptions = document.getElementById('quick-mode-options');
+const maxFortressesSelect = document.getElementById('max-fortresses-select');
+const clockSetupPanel = document.querySelector('.clock-setup-panel');
 const redControlSelect = document.getElementById('red-control-select');
 const blueControlSelect = document.getElementById('blue-control-select');
 const redDifficultySelect = document.getElementById('red-difficulty-select');
@@ -372,10 +381,58 @@ function getSideDifficulty(side) {
     return getAIConfig(activeMatchConfig, side)?.difficulty || 'medium';
 }
 function syncPlayerSetupFields() {
+    const quickMode = modeSelect.value === 'quick';
+    for (const select of [redControlSelect, blueControlSelect]) {
+        const aiOption = select.querySelector('option[value="ai"]');
+        if (aiOption) aiOption.disabled = quickMode;
+        if (quickMode && select.value === 'ai') select.value = 'human';
+    }
     redDifficultyGroup.hidden = redControlSelect.value !== 'ai';
     blueDifficultyGroup.hidden = blueControlSelect.value !== 'ai';
 }
+function syncModeSetupFields() {
+    const quickMode = modeSelect.value === 'quick';
+    quickModeOptions.hidden = !quickMode;
+    if (clockSetupPanel) clockSetupPanel.hidden = quickMode;
+
+    const areaCount = Number(areaCountInput.value);
+    const resolvedAreaCount = Number.isSafeInteger(areaCount) && areaCount > 0 ? areaCount : 50;
+    const maximum = getQuickFortressLimit(resolvedAreaCount);
+    const previous = Number(maxFortressesSelect.value);
+    maxFortressesSelect.replaceChildren(...Array.from({ length: maximum + 1 }, (_, value) => {
+        const option = document.createElement('option');
+        option.value = String(value);
+        option.textContent = String(value);
+        return option;
+    }));
+    maxFortressesSelect.value = String(Number.isSafeInteger(previous) && previous >= 0 && previous <= maximum
+        ? previous
+        : Math.min(1, maximum));
+    syncPlayerSetupFields();
+}
+function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
+    const modeId = modeSelect.value;
+    if (modeId === 'classic') return { modeId, rulesetConfig: {} };
+    if (modeId !== 'quick') throw new RangeError(`未知游戏模式：${modeId}`);
+    const maximum = getQuickFortressLimit(areaCount);
+    const maxFortresses = Number(maxFortressesSelect.value);
+    if (!Number.isSafeInteger(maxFortresses) || maxFortresses < 0 || maxFortresses > maximum) {
+        throw new RangeError(`快攻模式堡垒上限必须在 0 至 ${maximum} 之间。`);
+    }
+    return { modeId, rulesetConfig: { maxFortresses } };
+}
+function applyModeSetupConfig(modeConfig) {
+    modeSelect.value = modeConfig?.modeId === 'quick' ? 'quick' : 'classic';
+    syncModeSetupFields();
+    if (modeSelect.value === 'quick' && Number.isSafeInteger(modeConfig?.rulesetConfig?.maxFortresses)) {
+        maxFortressesSelect.value = String(modeConfig.rulesetConfig.maxFortresses);
+    }
+}
 function readSetupConfig() {
+    if (modeSelect.value === 'quick' &&
+        (redControlSelect.value === 'ai' || blueControlSelect.value === 'ai')) {
+        throw new TypeError('快攻模式当前仅支持双人对战，AI 支持将在后续阶段接入。');
+    }
     return normalizeMatchConfig({ players: {
         red: { control: redControlSelect.value, difficulty: redControlSelect.value === 'ai' ? redDifficultySelect.value : null },
         blue: { control: blueControlSelect.value, difficulty: blueControlSelect.value === 'ai' ? blueDifficultySelect.value : null }
@@ -577,11 +634,11 @@ const matchLifecycle = new MatchLifecycle({
         isPaused = false;
     }
 });
-function startClassicMatchContext(config, mapConfig, clockConfig = null) {
-    const mode = modeRegistry.get('classic');
-    const normalizedClockConfig = clockConfig == null
-        ? null
-        : normalizeClockConfig(clockConfig);
+function startModeMatchContext(modeId, config, mapConfig, rulesetConfig = {}, clockConfig = null) {
+    const mode = modeRegistry.get(modeId);
+    const normalizedClockConfig = mode.capabilities.clock && clockConfig != null
+        ? normalizeClockConfig(clockConfig)
+        : null;
     const context = matchLifecycle.start({
         modeId: mode.id,
         rulesetId: mode.rulesetId,
@@ -593,7 +650,8 @@ function startClassicMatchContext(config, mapConfig, clockConfig = null) {
                 generatorVersion: MAP_GENERATOR_VERSION
             },
             rulesVersion: mode.rulesVersion,
-            aiProviderId: mode.aiProviderId,
+            ...(mode.aiProviderId ? { aiProviderId: mode.aiProviderId } : {}),
+            rulesetConfig,
             clock: mode.capabilities.clock ? normalizedClockConfig : null
         }
     });
@@ -613,6 +671,9 @@ function startClassicMatchContext(config, mapConfig, clockConfig = null) {
         });
     }
     return context;
+}
+function startClassicMatchContext(config, mapConfig, clockConfig = null) {
+    return startModeMatchContext('classic', config, mapConfig, {}, clockConfig);
 }
 const audioMuteBtn = document.getElementById('audio-mute-btn');
 const audioVolume = document.getElementById('audio-volume');
@@ -1174,11 +1235,18 @@ function updateUI() {
     renderClockHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
+    const persistenceAvailable = activeModeConfig?.modeId === 'classic';
+    if (saveBtn) { saveBtn.disabled = !persistenceAvailable; saveBtn.title = persistenceAvailable ? '保存对局' : '快攻模式存档支持将在后续阶段接入'; }
+    if (loadBtn) { loadBtn.disabled = !persistenceAvailable; loadBtn.title = persistenceAvailable ? '读取存档' : '快攻模式存档支持将在后续阶段接入'; }
+    if (resultSaveBtn) { resultSaveBtn.disabled = !persistenceAvailable; resultSaveBtn.title = persistenceAvailable ? '保存对局' : '快攻模式存档支持将在后续阶段接入'; }
     if (redNodeCount) redNodeCount.textContent = String(view.aliveNodeCounts.red);
     if (blueNodeCount) blueNodeCount.textContent = String(view.aliveNodeCounts.blue);
     if (modeIndicator) {
         const mode = getMatchMode(activeMatchConfig || { players: { red: { control: 'human' }, blue: { control: 'human' } } });
-        modeIndicator.textContent = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
+        const matchTypeLabel = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
+        modeIndicator.textContent = activeModeConfig?.modeId === 'quick'
+            ? `快攻模式 · ${matchTypeLabel}`
+            : matchTypeLabel;
     }
     if (isPaused) turnIndicator.textContent = '对局已暂停';
     else if (view.isGameOver) turnIndicator.textContent = '对局已结束';
@@ -1244,7 +1312,7 @@ function updateUI() {
 }
 
 
-function generateRootNodesInArea(areaId, owner, count = 3) {
+function generateRootNodesInArea(areaId, owner, count = ruleset.getInitialRootCount?.() ?? 3) {
     const area = mapAreas.find(a => a.id === areaId);
     if (!area) return [];
     const center = area.center;
@@ -1305,6 +1373,10 @@ function getMatchPersistenceMetadata() {
 }
 
 async function getGameBlob() {
+    if (activeModeConfig?.modeId !== 'classic') {
+        alert('快攻模式的存档支持将在后续阶段接入。');
+        return null;
+    }
     if (isAnimating || isAIThinking) {
         alert('当前战斗动画或 AI 运算尚未结束，请稍后再保存。');
         return null;
@@ -1570,6 +1642,9 @@ resultSaveBtn?.addEventListener('click', saveGame);
 loadBtn.addEventListener('click', loadGame);
 redControlSelect.addEventListener('change', syncPlayerSetupFields);
 blueControlSelect.addEventListener('change', syncPlayerSetupFields);
+modeSelect.addEventListener('change', syncModeSetupFields);
+areaCountInput.addEventListener('input', syncModeSetupFields);
+syncModeSetupFields();
 
 function showAppScreen(screen) {
     if (screen !== 'replay') {
@@ -2107,6 +2182,7 @@ function updateMenuUI() {
 }
 
 function persistLastMatch() {
+    if (activeModeConfig?.modeId !== 'classic') return;
     if (isAnimating || isAIThinking) return;
     const clockSave = getClockSaveData();
     if (matchClock && !clockSave) return;
@@ -2130,18 +2206,31 @@ function persistLastMatch() {
     } catch (error) { console.warn('最近对局自动保存失败：', error); }
 }
 
-function beginNewMatch(configOverride = null, mapConfigOverride = null, clockConfigOverride = undefined) {
+function beginNewMatch(configOverride = null, mapConfigOverride = null, clockConfigOverride = undefined, modeConfigOverride = null) {
     lastMatchResult = null;
     loadRequestId++;
     const config = createRematchConfig(configOverride || readSetupConfig());
     const selectedMapConfig = mapConfigOverride || readMapSetupConfig();
-    const selectedClockConfig = clockConfigOverride === undefined ? readClockSetupConfig() : clockConfigOverride;
+    const selectedModeConfig = modeConfigOverride || readModeSetupConfig(selectedMapConfig.areaCount);
+    const mode = modeRegistry.get(selectedModeConfig.modeId);
+    if (!mode.aiProviderId && getAISides(config).length > 0) {
+        throw new TypeError(`${mode.name}当前尚未接入 AI 对战。`);
+    }
+    const selectedClockConfig = mode.capabilities.clock
+        ? (clockConfigOverride === undefined ? readClockSetupConfig() : clockConfigOverride)
+        : null;
     const nextAreaCount = selectedMapConfig.areaCount;
     const nextGenerationSeed = selectedMapConfig.seed == null ? createRandomSeed() : normalizeSeed(selectedMapConfig.seed);
-    startClassicMatchContext(config, { areaCount: nextAreaCount, seed: nextGenerationSeed }, selectedClockConfig);
+    startModeMatchContext(mode.id, config, { areaCount: nextAreaCount, seed: nextGenerationSeed },
+        selectedModeConfig.rulesetConfig || {}, selectedClockConfig);
+    activeModeConfig = Object.freeze({
+        modeId: mode.id,
+        rulesetConfig: Object.freeze({ ...(selectedModeConfig.rulesetConfig || {}) })
+    });
     mapAreaCount = nextAreaCount;
     generationSeed = nextGenerationSeed;
     applyMapSetupConfig({ areaCount: mapAreaCount, seed: selectedMapConfig.seed });
+    applyModeSetupConfig(activeModeConfig);
     openingRandom = createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
     updateMapSeedIndicator();
     applySetupConfig(config);
@@ -2158,7 +2247,7 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
     matchHistory = null;
     undoManager = null;
     mapAreas = mapManager.generateMap(mapAreaCount, 6, createRandom(generationSeed));
-    ruleset = createRulesetForMode('classic');
+    ruleset = createRulesetForMode(mode.id, activeModeConfig.rulesetConfig);
     game = ruleset.createInitialState();
     
     gamePhase = 'selectRed';
@@ -2194,9 +2283,12 @@ newGameBtn.addEventListener('click', () => {
     blueControlSelect.value = 'human';
     redDifficultySelect.value = 'medium';
     blueDifficultySelect.value = 'medium';
+    modeSelect.value = 'classic';
     syncPlayerSetupFields();
     areaCountInput.value = '50';
     generationSeedInput.value = '';
+    maxFortressesSelect.value = '1';
+    syncModeSetupFields();
     appState.openSetup();
     showAppScreen('setup');
 });
@@ -2234,7 +2326,7 @@ resultMenuBtn.addEventListener('click', () => { isPaused = false; showAppScreen(
 resultRematchBtn.addEventListener('click', () => {
     if (!activeMatchConfig) return;
     beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed },
-        matchLifecycle.current?.config?.clock ?? null);
+        matchLifecycle.current?.config?.clock ?? null, activeModeConfig);
 });
 
 // ==========================================
@@ -2267,8 +2359,8 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         if (clickedAreaId === redBaseId) { showFeedback('该区域已经被红方占领，请选择其他区域。', 'warning'); return; }
         blueBaseId = clickedAreaId;
         gamePhase = 'playing';
-        generateRootNodesInArea(redBaseId, 'red', 3);
-        generateRootNodesInArea(blueBaseId, 'blue', 3);
+        generateRootNodesInArea(redBaseId, 'red');
+        generateRootNodesInArea(blueBaseId, 'blue');
         matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
         matchTracker = MatchTracker.start(game, activeMatchConfig || readSetupConfig());
         matchHistory = MatchHistory.start(captureHistorySnapshot(), {
@@ -2385,10 +2477,14 @@ pauseBtn.addEventListener('click', () => {
 restartBtn.addEventListener('click', () => {
     if (isAnimating || isAIThinking || !confirm('重新开始将结束当前对局并生成新地图，是否继续？')) return;
     beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed },
-        matchLifecycle.current?.config?.clock ?? null);
+        matchLifecycle.current?.config?.clock ?? null, activeModeConfig);
 });
 menuBtn.addEventListener('click', () => {
-    if (isAnimating || isAIThinking || !confirm('返回主菜单？当前对局会自动保存，可从主菜单继续。')) return;
+    const quickMode = activeModeConfig?.modeId === 'quick';
+    const message = quickMode
+        ? '返回主菜单？当前快攻对局暂不支持自动保存。'
+        : '返回主菜单？当前对局会自动保存，可从主菜单继续。';
+    if (isAnimating || isAIThinking || !confirm(message)) return;
     if (matchClock) {
         matchClock.pause();
         isPaused = true;
