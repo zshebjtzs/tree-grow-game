@@ -73,6 +73,7 @@ export function createTutorialScenario(scenario, { width = 1800, height = 1200 }
         lessonTargetAreaId,
         playerSide,
         opponentSide,
-        opponentBaseId
+        opponentBaseId,
+        playerBaseId: scenario.playerBaseId ?? redBaseId
     };
 }
