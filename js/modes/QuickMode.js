@@ -2,7 +2,7 @@
  * Quick mode identity and provider capabilities.
  *
  * Quick uses its own search AI provider and the shared GameState-based
- * persistence/replay protocol. Clock integration remains a separate phase.
+ * persistence/replay protocol and supports the shared optional chess clock.
  */
 export const QUICK_MODE = Object.freeze({
     id: 'quick',
@@ -10,5 +10,5 @@ export const QUICK_MODE = Object.freeze({
     rulesetId: 'quick',
     rulesVersion: 1,
     aiProviderId: 'quick-search',
-    capabilities: Object.freeze({ clock: false, maxAISides: 1, persistence: true, replay: true })
+    capabilities: Object.freeze({ clock: true, maxAISides: 1, persistence: true, replay: true })
 });
