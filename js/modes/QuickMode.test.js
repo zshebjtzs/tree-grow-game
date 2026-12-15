@@ -18,7 +18,7 @@ const areas = Array.from({ length: 20 }, (_, index) => ({
     center: [index * 10, 0]
 }));
 
-test('Quick mode registers its own AI provider without clock capability', () => {
+test('Quick mode registers its own AI provider and shared clock capability', () => {
     const registry = new ModeRegistry();
     registry.register(QUICK_MODE);
 
