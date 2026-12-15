@@ -130,6 +130,7 @@ test('ruleset-owned replay envelopes pass the shared save and replay entry point
     });
     assert.equal(validated.metadata.modeId, MODE.id);
     assert.equal(validated.metadata.rulesetId, ruleset.id);
+    assert.equal(validated.data.playersConfig, null);
     assert.equal(validated.currentGame.winner, 'amber');
 
     const replay = new ReplaySession(validated.data, {
