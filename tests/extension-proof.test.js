@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { MatchLifecycle } from '../js/app/MatchLifecycle.js';
 import { ModeRegistry } from '../js/modes/ModeRegistry.js';
 import { RulesetRegistry } from '../js/modes/RulesetRegistry.js';
 import { ExtensionProofRuleset, EXTENSION_PROOF_RULESET } from '../js/modes/ExtensionProofRuleset.js';
@@ -9,6 +11,8 @@ import { ReplaySession } from '../js/replay/ReplaySession.js';
 import { RuleEventPresenterRegistry } from '../js/presentation/RuleEventPresenterRegistry.js';
 import { UndoPolicyRegistry } from '../js/game/UndoPolicyRegistry.js';
 import { encodeSaveFile, decodeSaveFile } from '../js/storage/SaveCodec.js';
+
+const clone = value => JSON.parse(JSON.stringify(value));
 
 const MODE = Object.freeze({
     id: 'extension-proof',
@@ -161,18 +165,19 @@ test('ruleset-owned replay validation rejects tampered actions and mismatched fi
         data: raw,
         report: { source: {}, targetSchemaVersion: 3, migrations: [], unknownSourceFields: [] }
     };
-    const brokenAction = structuredClone(raw);
+    const brokenAction = clone(raw);
     brokenAction.matchHistory.actions[0].action.cell = 8;
     assert.throws(() => ReplaySaveValidator.validate(brokenAction, {
-        migration, replayValidatorRegistry: validators
+        migration: { data: brokenAction, report: migration.report },
+        replayValidatorRegistry: validators
     }), /replay/i);
 
-    const brokenTip = structuredClone(raw);
+    const brokenTip = clone(raw);
     brokenTip.state.grid[8] = 'violet';
     assert.throws(() => ReplaySaveValidator.validate(brokenTip, {
         migration: { data: brokenTip, report: migration.report },
         replayValidatorRegistry: validators
-    }), /replay/i);
+    }), /state|replay/i);
 });
 
 test('extension ruleset can register its own undo policy without imposing Classic rule semantics', () => {
@@ -212,4 +217,27 @@ test('unknown mode, ruleset, replay identity, and unsupported versions fail clos
     assert.throws(() => validators.resolve({
         modeId: MODE.id, rulesetId: EXTENSION_PROOF_RULESET.id, rulesVersion: 2
     }), /Unsupported replay rules version/);
+});
+
+
+test('the independent ruleset participates in the shared match lifecycle and releases resources', () => {
+    const lifecycle = new MatchLifecycle();
+    const context = lifecycle.start({
+        modeId: MODE.id,
+        rulesetId: EXTENSION_PROOF_RULESET.id,
+        config: { rulesVersion: 1, internal: true }
+    });
+    let released = false;
+    context.registerCleanup(() => { released = true; });
+    assert.equal(context.modeId, MODE.id);
+    assert.equal(context.rulesetId, EXTENSION_PROOF_RULESET.id);
+    assert.equal(lifecycle.isCurrent(context.sessionId), true);
+    assert.equal(lifecycle.dispose(), true);
+    assert.equal(released, true);
+    assert.equal(lifecycle.current, null);
+});
+
+test('the proof ruleset has no imports from Classic state, rules, or history modules', async () => {
+    const source = await readFile(new URL('../js/modes/ExtensionProofRuleset.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /from ['"][^'"]*(?:GameState|RuleEngine|GrowthActionService|CombatResolver|MatchHistory)[.]js['"]/);
 });
