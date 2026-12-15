@@ -74,6 +74,8 @@ export function createTutorialScenario(scenario, { width = 1800, height = 1200 }
         playerSide,
         opponentSide,
         opponentBaseId,
+        playerLabel: scenario.playerLabel || '玩家方',
+        opponentLabel: scenario.opponentLabel || '对手',
         playerBaseId: scenario.playerBaseId ?? (playerSide === 'red' ? redBaseId : blueBaseId)
     };
 }
