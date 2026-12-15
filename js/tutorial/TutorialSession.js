@@ -41,8 +41,8 @@ export class TutorialSession {
             parentNodeId,
             targetAreaId,
             owner,
-            ownBaseId: owner === 'red' ? this.runtime.redBaseId : this.runtime.blueBaseId,
-            enemyBaseId: owner === 'red' ? this.runtime.blueBaseId : this.runtime.redBaseId
+            ownBaseId: owner === this.runtime.playerSide ? this.runtime.playerBaseId : this.runtime.opponentBaseId,
+            enemyBaseId: owner === this.runtime.playerSide ? this.runtime.opponentBaseId : this.runtime.playerBaseId
         });
 
         if (result.ok) this.actions.push({ ...result.action, path: [...result.action.path] });
