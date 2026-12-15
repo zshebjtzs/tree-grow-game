@@ -30,6 +30,8 @@ test('Quick mode registers its own AI provider without clock capability', () => 
     assert.equal(mode.aiProviderId, 'quick-search');
     assert.equal(mode.capabilities.clock, false);
     assert.equal(mode.capabilities.maxAISides, 1);
+    assert.equal(mode.capabilities.persistence, true);
+    assert.equal(mode.capabilities.replay, true);
 });
 
 test('ModeRegistry rejects invalid maximum AI-side capabilities', () => {
