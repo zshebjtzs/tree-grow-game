@@ -13,7 +13,7 @@ test('match HUD exposes phase, selection, and critical-root status', async () =>
     }
     assert.match(main, /phaseIndicator\.dataset\.state = phaseState/);
     assert.match(main, /selectionIndicator\.dataset\.state = 'selected'/);
-    assert.match(main, /game\.getPlayerRootNodes\(side\)\.length/);
+    assert.match(main, /view\.rootCounts\[side\]/);
     assert.match(css, /\.threat-chip/);
 });
 
