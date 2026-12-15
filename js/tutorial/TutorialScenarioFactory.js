@@ -1,5 +1,5 @@
 import { GameState } from '../game/GameState.js';
-import { RuleEngine } from '../game/RuleEngine.js';
+import { ClassicRuleset } from '../modes/ClassicRuleset.js';
 import { MapManager } from '../core/MapManager.js';
 
 /**
@@ -64,7 +64,7 @@ export function createTutorialScenario(scenario, { width = 1800, height = 1200 }
         mapAreas,
         mapSeeds: mapManager.seeds.map(seed => [...seed]),
         game,
-        ruleEngine: new RuleEngine(mapManager),
+        ruleset: new ClassicRuleset({ mapManager }),
         redBaseId,
         blueBaseId,
         lessonTargetAreaId
