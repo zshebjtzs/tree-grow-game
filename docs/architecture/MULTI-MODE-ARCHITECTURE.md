@@ -419,7 +419,7 @@ Campaign 内部的关卡或阶段切换属于 Campaign 自己的规则生命周�
 - [x] **Q2 — Mode registration and match setup:** PR #108 merged; merge commit `e3fb9fe598f81a51de3f66e215ccb2da3106b913`.
 - [x] **Q3 — AI integration:** PR #111 merged; merge commit `713af6c732ef73def12b70feaabf1a029a68e2c9`. User browser acceptance passed; CI #2354 (513 tests) and Windows Smoke Test #146 passed.
 - [x] **Q4 — Persistence and replay:** PR #113 open against `develop-2.0`; CI #2383 (523 tests), build/Pages checks, and Windows Smoke Test #150 passed. User browser acceptance passed; PR intentionally remains open for the clock integration.
-- [ ] **Quick clock integration:** Extend the existing `feature/chess-clock` implementation to Quick in the same PR #113. Enable the shared clock capability, expose setup controls, and validate/preserve clock metadata through Quick save, recovery, and replay. Browser re-acceptance and CI are pending.
+- [x] **Quick clock integration implementation:** Extended the existing `feature/chess-clock` implementation to Quick in the same PR #113. Enabled the shared clock capability, exposed setup controls, and validated/preserved clock metadata through Quick save, recovery, and replay. CI #2395 (tests, AI baselines, production build, and Pages verification) and Windows Smoke Test #154 passed; updated browser acceptance is pending.
 - Chess clock behavior remains independent of mode rules. Its product contract is tracked in Issue #92 and applies only to Classic and Quick.
 
 ## 14. 测试与验收门槛
