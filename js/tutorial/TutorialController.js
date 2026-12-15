@@ -1,9 +1,7 @@
 import { MapManager } from '../core/MapManager.js';
 import { CanvasDrawer } from '../renderer/CanvasDrawer.js';
 import { GameState } from '../game/GameState.js';
-import { RuleEngine } from '../game/RuleEngine.js';
 import { TutorialSession } from './TutorialSession.js';
-import { resolveCombat } from '../game/CombatResolver.js';
 import { TutorialAIController } from './TutorialAIController.js';
 import { TutorialLessonEngine } from './TutorialLessonEngine.js';
 
@@ -116,7 +114,10 @@ export function buildScenario(mode, id) {
         game.addNode(null, ...areas[blueBaseId - 1].center, blueBaseId, 'blue');
         game.currentTurn = mode === 'turn' ? 'blue' : 'red';
     }
-    return { id, mapSeeds, gameState: game.toJSON(), redBaseId, blueBaseId, lessonTargetAreaId };
+    return {
+        id, mapSeeds, gameState: game.toJSON(), redBaseId, blueBaseId, lessonTargetAreaId,
+        playerSide: 'red', opponentSide: 'blue', playerLabel: '红方', opponentLabel: '蓝方', opponentBaseId: blueBaseId
+    };
 }
 
 export class TutorialController {
@@ -190,17 +191,21 @@ export class TutorialController {
         const scenario = buildScenario(lesson.mode, 'lesson-' + this.index);
         this.lessonEngine = new TutorialLessonEngine(lesson, scenario);
         this.session = new TutorialSession(scenario, { width: WIDTH, height: HEIGHT });
+        this.playerSide = this.session.runtime.playerSide;
+        this.opponentSide = this.session.runtime.opponentSide;
+        this.playerLabel = this.session.runtime.playerLabel;
+        this.opponentLabel = this.session.runtime.opponentLabel;
         this.chapter.textContent = lesson.chapter;
         this.title.textContent = lesson.title;
         this.body.textContent = lesson.body;
         this.instruction.textContent = lesson.instruction;
-        this.feedback.textContent = lesson.mode === 'turn' ? '蓝方 AI 即将行动，请观察回合交替。' :
+        this.feedback.textContent = lesson.mode === 'turn' ? `${this.opponentLabel} AI 即将行动，请观察回合交替。` :
             lesson.mode === 'info' || lesson.mode === 'structures' ? '阅读本节内容后继续。' :
             lesson.mode === 'finish' ? '教程已完成。' :
-            lesson.mode === 'practice' ? '你执红方先手。完成行动后，蓝方 AI 会自动回应。' : '等待你的操作。';
+            lesson.mode === 'practice' ? `你执${this.playerLabel}先手。完成行动后，${this.opponentLabel} AI 会自动回应。` : '等待你的操作。';
         this.nextButton.textContent = lesson.mode === 'finish' ? '完成教程' : '继续 →';
         this.nextButton.disabled = !this.completed;
-        if (lesson.mode === 'turn' && this.session.runtime.game.currentTurn === 'blue') this.requestAIAction();
+        if (lesson.mode === 'turn' && this.session.runtime.ruleset.getCurrentTurn(this.session.runtime.game) === this.opponentSide) this.requestAIAction();
         this.progress.textContent = '第 ' + (this.index + 1) + ' / ' + LESSONS.length + ' 节';
         this.render();
     }
@@ -209,41 +214,41 @@ export class TutorialController {
         if (!this.session?.runtime) return;
         const runtime = this.session.runtime;
         this.legalAreaIds = new Set();
-        if (this.selectedNodeId !== null && !this.completed && !this.aiThinking && runtime.game.currentTurn === 'red') {
-            const parent = runtime.game.getNode(this.selectedNodeId);
+        if (this.selectedNodeId !== null && !this.completed && !this.aiThinking && runtime.ruleset.getCurrentTurn(runtime.game) === runtime.playerSide) {
+            const parent = runtime.ruleset.getNode(runtime.game, this.selectedNodeId);
             if (parent) {
-                this.legalAreaIds = new Set(runtime.ruleEngine.getLegalGrowthAreas(
+                this.legalAreaIds = new Set(runtime.ruleset.getLegalGrowthAreas(
                     runtime.game, parent, runtime.mapAreas.map(area => area.id),
-                    { ownBaseId: runtime.redBaseId, enemyBaseId: runtime.blueBaseId }
+                    { ownBaseId: runtime.playerBaseId, enemyBaseId: runtime.opponentBaseId }
                 ));
             }
         }
         this.drawer.renderMap(runtime.mapAreas, runtime.redBaseId, runtime.blueBaseId,
             runtime.mapManager.shortEdges || [], this.legalAreaIds, null,
             ['attack', 'combat'].includes(LESSONS[this.index].mode) ? runtime.lessonTargetAreaId ?? (LESSONS[this.index].mode === 'attack' ? runtime.blueBaseId : null) : null);
-        this.drawer.renderNodes(runtime.game.getAliveNodes(), this.selectedNodeId, [],
+        this.drawer.renderNodes(runtime.ruleset.getAliveNodes(runtime.game), this.selectedNodeId, [],
             runtime.mapManager.portals);
     }
 
     handleCanvasClick(event) {
         const lesson = LESSONS[this.index];
         if (this.completed || this.aiThinking || !['grow', 'combat', 'attack', 'practice'].includes(lesson.mode)) return;
-        if (this.session.runtime.game.currentTurn !== 'red') return;
+        if (this.session.runtime.ruleset.getCurrentTurn(this.session.runtime.game) !== this.session.runtime.playerSide) return;
         const point = this.drawer.getLogicalPoint(event.clientX, event.clientY);
         if (!point) return;
         const runtime = this.session.runtime;
         const areaId = runtime.mapManager.getAreaAtPoint(point.x, point.y);
         if (!areaId) return;
-        const nodes = runtime.game.getAliveNodes();
+        const nodes = runtime.ruleset.getAliveNodes(runtime.game);
         let clickedNode = [...nodes].reverse().find(node =>
             Math.hypot(node.x - point.x, node.y - point.y) <= 22
         );
         // An enemy-occupied legal destination is an attack target, not a selectable parent.
-        if (clickedNode && clickedNode.owner !== 'red' && this.selectedNodeId !== null &&
+        if (clickedNode && clickedNode.owner !== runtime.playerSide && this.selectedNodeId !== null &&
             this.legalAreaIds.has(clickedNode.areaId)) clickedNode = null;
         if (clickedNode) {
-            if (clickedNode.owner !== 'red') {
-                this.feedback.textContent = '这是蓝方节点。请选择红色己方节点作为生长起点。';
+            if (clickedNode.owner !== runtime.playerSide) {
+                this.feedback.textContent = '这是对手节点。请选择己方节点作为生长起点。';
                 return;
             }
             const parentCheck = this.lessonEngine.validateParent(clickedNode);
@@ -254,18 +259,18 @@ export class TutorialController {
                 return;
             }
             this.selectedNodeId = clickedNode.id;
-            this.feedback.textContent = '已选中红色节点。现在点击绿色高亮区域。';
+            this.feedback.textContent = '已选中己方节点。现在点击绿色高亮区域。';
             this.render();
             return;
         }
         if (this.selectedNodeId === null) {
-            this.feedback.textContent = '请先点击红色根节点。';
+            this.feedback.textContent = '请先点击己方根节点。';
             return;
         }
-        const parentNode = runtime.game.getNode(this.selectedNodeId);
-        const ruleResult = runtime.ruleEngine.canGrow(runtime.game, parentNode, areaId, {
-            ownBaseId: runtime.redBaseId,
-            enemyBaseId: runtime.blueBaseId
+        const parentNode = runtime.ruleset.getNode(runtime.game, this.selectedNodeId);
+        const ruleResult = runtime.ruleset.canGrow(runtime.game, parentNode, areaId, {
+            ownBaseId: runtime.playerBaseId,
+            enemyBaseId: runtime.opponentBaseId
         });
         const teachingDecision = this.lessonEngine.evaluateAction({
             parentNode,
@@ -279,14 +284,14 @@ export class TutorialController {
         const result = this.session.performGrowth({
             parentNodeId: this.selectedNodeId,
             targetAreaId: areaId,
-            owner: 'red'
+            owner: runtime.playerSide
         });
         if (!result.ok) {
             this.feedback.textContent = '这一步不合法：' + result.reason + ' 请按提示重新选择。';
             return;
         }
         this.selectedNodeId = null;
-        const outcome = this.resolveTutorialAction(result, 'red');
+        const outcome = this.resolveTutorialAction(result, runtime.playerSide);
         if (outcome.ended) {
             this.render();
             return;
@@ -301,13 +306,13 @@ export class TutorialController {
                 this.nextButton.disabled = false;
             } else {
                 this.pendingLessonFeedback = teachingDecision.feedback || null;
-                this.finishTutorialTurn('red');
+                this.finishTutorialTurn(runtime.playerSide);
                 this.requestAIAction();
             }
         } else {
-            this.finishTutorialTurn('red');
+            this.finishTutorialTurn(runtime.playerSide);
             this.completed = true;
-            this.feedback.textContent = '生长成功。行动权已切换给蓝方，双方按回合轮流行动。';
+            this.feedback.textContent = `生长成功。行动权已切换给${this.opponentLabel}，双方按回合轮流行动。`;
             this.nextButton.disabled = false;
         }
         this.render();
@@ -322,7 +327,7 @@ export class TutorialController {
                     this.aiThinking = false;
                     this.completed = true;
                     this.nextButton.disabled = false;
-                    this.feedback.textContent = '蓝方 AI 暂时无法行动：' + error + '。本节可以继续，或重置后重试。';
+                    this.feedback.textContent = `${this.opponentLabel} AI 暂时无法行动：` + error + '。本节可以继续，或重置后重试。';
                     this.render();
                 }
             });
@@ -335,103 +340,85 @@ export class TutorialController {
 
     requestAIAction() {
         const runtime = this.session?.runtime;
-        if (!runtime || runtime.game.isGameOver || runtime.game.currentTurn !== 'blue' || this.aiThinking || this.completed) return;
+        if (!runtime || runtime.ruleset.isGameOver(runtime.game) || runtime.ruleset.getCurrentTurn(runtime.game) !== runtime.opponentSide || this.aiThinking || this.completed) return;
         this.ensureAIController();
         if (!this.aiController) return;
         this.aiThinking = true;
         this.selectedNodeId = null;
         this.nextButton.disabled = true;
-        this.feedback.textContent = '蓝方 AI 正在分析当前局面……';
+        this.feedback.textContent = `${this.opponentLabel} AI 正在分析当前局面……`;
         this.render();
-        try { this.aiController.request(runtime, 'easy'); }
+        try { this.aiController.request(runtime, 'easy', runtime.opponentSide); }
         catch (error) {
             this.aiThinking = false;
             this.completed = true;
             this.nextButton.disabled = false;
-            this.feedback.textContent = '蓝方 AI 请求失败：' + (error?.message || String(error)) + '。你可以继续教程。';
+            this.feedback.textContent = `${this.opponentLabel} AI 请求失败：` + (error?.message || String(error)) + '。你可以继续教程。';
         }
     }
 
     handleAIResponse(decision) {
         const runtime = this.session?.runtime;
-        if (!runtime || this.screen.hidden || runtime.game.isGameOver) return;
+        if (!runtime || this.screen.hidden || runtime.ruleset.isGameOver(runtime.game)) return;
         this.aiThinking = false;
         const { parentNodeId, targetAreaId } = decision;
         if (parentNodeId === null && targetAreaId === null) {
-            this.finishTutorialTurn('blue');
-            this.afterBlueTurn();
+            this.finishTutorialTurn(runtime.opponentSide);
+            this.afterOpponentTurn();
             return;
         }
-        const result = this.session.performGrowth({ parentNodeId, targetAreaId, owner: 'blue' });
+        const result = this.session.performGrowth({ parentNodeId, targetAreaId, owner: runtime.opponentSide });
         if (!result.ok) {
             this.completed = true;
             this.nextButton.disabled = false;
-            this.feedback.textContent = '蓝方 AI 行动未通过规则验证：' + result.reason + '。本节可以继续，建议记录此问题。';
+            this.feedback.textContent = `${this.opponentLabel} AI 行动未通过规则验证：` + result.reason + '。本节可以继续，建议记录此问题。';
             this.render();
             return;
         }
-        const outcome = this.resolveTutorialAction(result, 'blue');
-        if (!outcome.ended) this.finishTutorialTurn('blue');
-        this.afterBlueTurn();
+        const outcome = this.resolveTutorialAction(result, runtime.opponentSide);
+        if (!outcome.ended) this.finishTutorialTurn(runtime.opponentSide);
+        this.afterOpponentTurn();
     }
 
     resolveTutorialAction(result, owner) {
         const runtime = this.session.runtime;
-        const game = runtime.game;
-        const enemyBaseId = owner === 'red' ? runtime.blueBaseId : runtime.redBaseId;
-        if (result.node.areaId === enemyBaseId) {
-            game.isGameOver = true;
-            this.finishTutorialMatch(owner, 'enemy_base_reached');
-            return { ended: true };
-        }
-        const defender = game.getAliveNodes().find(node => node.id !== result.node.id && node.owner !== owner && node.areaId === result.node.areaId);
-        if (defender) {
-            const combat = resolveCombat(game, result.node, defender);
-            game.deleteNodes(combat.nodesToDelete);
-            if (combat.freezeTargetId !== null) {
-                const frozen = game.getNode(combat.freezeTargetId);
-                if (frozen) frozen.isFrozen = true;
-            }
-        }
-        const enemy = owner === 'red' ? 'blue' : 'red';
-        if (game.getPlayerRootNodes(enemy).length === 0) {
-            game.isGameOver = true;
-            this.finishTutorialMatch(owner, 'all_roots_destroyed');
-            return { ended: true };
-        }
-        if (game.getPlayerRootNodes(owner).length === 0) {
-            game.isGameOver = true;
-            this.finishTutorialMatch(enemy, 'all_roots_destroyed');
-            return { ended: true };
-        }
-        return { ended: false };
+        const ownBaseId = owner === runtime.playerSide ? runtime.playerBaseId : runtime.opponentBaseId;
+        const enemyBaseId = owner === runtime.playerSide ? runtime.opponentBaseId : runtime.playerBaseId;
+        const outcome = runtime.ruleset.resolveTutorialAction(runtime.game, result, owner, {
+            ownBaseId,
+            enemyBaseId
+        });
+        if (outcome.ended) this.finishTutorialMatch(outcome.winner, outcome.reason);
+        return outcome;
     }
 
     finishTutorialTurn(owner) {
-        const game = this.session?.runtime?.game;
-        if (!game || game.isGameOver) return;
-        for (const node of game.getAliveNodesByOwner(owner)) node.isFrozen = false;
-        game.switchTurn();
+        const runtime = this.session?.runtime;
+        if (!runtime || runtime.ruleset.isGameOver(runtime.game)) return;
+        const currentTurn = runtime.ruleset.getCurrentTurn(runtime.game);
+        if (currentTurn !== owner) {
+            throw new Error('教程回合推进方与当前规则状态不一致');
+        }
+        runtime.ruleset.advanceTurn(runtime.game);
     }
 
-    afterBlueTurn() {
+    afterOpponentTurn() {
         const lesson = LESSONS[this.index];
-        const game = this.session?.runtime?.game;
-        if (!game) return;
+        const runtime = this.session?.runtime;
+        if (!runtime || runtime.ruleset.isGameOver(runtime.game)) return;
         this.render();
-        if (game.isGameOver) return;
         if (lesson.mode === 'turn') {
             this.completed = true;
             this.nextButton.disabled = false;
-            this.feedback.textContent = '蓝方 AI 已完成行动。现在轮到红方，双方按回合交替行动。';
+            this.feedback.textContent = `${this.opponentLabel} AI 已完成行动。现在轮到${this.playerLabel}，双方按回合交替行动。`;
         } else if (['practice', 'combat', 'attack'].includes(lesson.mode)) {
             if (lesson.mode === 'practice') {
-                this.feedback.textContent = '蓝方 AI 已完成行动。现在轮到你，请继续选择红色节点并生长。';
+                this.feedback.textContent = `${this.opponentLabel} AI 已完成行动。现在轮到你，请继续选择己方节点并生长。`;
             } else {
                 const explanation = this.pendingLessonFeedback;
                 this.pendingLessonFeedback = null;
                 this.feedback.textContent = (explanation ? explanation + ' ' : '') +
-                    '蓝方 AI 已完成回应。观察局面变化，继续尝试完成本节教学目标。';
+                    `${this.opponentLabel} AI 已完成回应。观察局面变化，继续尝试完成本节教学目标。`;
             }
             this.nextButton.disabled = true;
         }
@@ -440,13 +427,13 @@ export class TutorialController {
     finishTutorialMatch(winner, reason) {
         this.matchEnded = true;
         this.matchResult = { winner, reason };
-        this.retryButton.hidden = winner === 'red';
+        this.retryButton.hidden = winner === this.playerSide;
         this.completed = true;
         this.aiThinking = false;
         this.nextButton.disabled = false;
-        const winnerLabel = winner === 'red' ? '你（红方）' : '蓝方 AI';
+        const winnerLabel = winner === this.playerSide ? '你（玩家方）' : `${this.opponentLabel} AI`;
         const reasonLabel = reason === 'enemy_base_reached' ? '成功突入敌方基地' : '摧毁对方全部根节点';
-        const deviationFeedback = winner === 'blue' && this.pendingLessonFeedback
+        const deviationFeedback = winner === this.opponentSide && this.pendingLessonFeedback
             ? '此前的行动虽然符合规则，但偏离了本节目标。' + this.pendingLessonFeedback + ' 蓝方随后取得胜利。'
             : '';
         this.pendingLessonFeedback = null;

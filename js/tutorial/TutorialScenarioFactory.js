@@ -1,5 +1,5 @@
 import { GameState } from '../game/GameState.js';
-import { RuleEngine } from '../game/RuleEngine.js';
+import { ClassicRuleset } from '../modes/ClassicRuleset.js';
 import { MapManager } from '../core/MapManager.js';
 
 /**
@@ -27,10 +27,16 @@ export function createTutorialScenario(scenario, { width = 1800, height = 1200 }
 
     const areaIds = new Set(mapAreas.map(area => area.id));
     const { redBaseId, blueBaseId, lessonTargetAreaId = null } = scenario;
-    if (!Number.isInteger(redBaseId) || !areaIds.has(redBaseId) ||
-        !Number.isInteger(blueBaseId) || !areaIds.has(blueBaseId) ||
-        redBaseId === blueBaseId) {
-        throw new TypeError('教学场景的双方基地引用无效');
+    const playerSide = scenario.playerSide || 'red';
+    const opponentSide = scenario.opponentSide || (playerSide === 'red' ? 'blue' : 'red');
+    const playerBaseId = scenario.playerBaseId ?? (playerSide === 'red' ? redBaseId : blueBaseId);
+    const opponentBaseId = scenario.opponentBaseId ?? (playerSide === 'red' ? blueBaseId : redBaseId);
+    if (typeof playerSide !== 'string' || !playerSide.trim() ||
+        typeof opponentSide !== 'string' || !opponentSide.trim() || playerSide === opponentSide ||
+        !Number.isInteger(playerBaseId) || !areaIds.has(playerBaseId) ||
+        !Number.isInteger(opponentBaseId) || !areaIds.has(opponentBaseId) ||
+        playerBaseId === opponentBaseId) {
+        throw new TypeError('教学场景的双方基地或阵营身份无效');
     }
 
     for (const node of game.nodes) {
@@ -42,19 +48,19 @@ export function createTutorialScenario(scenario, { width = 1800, height = 1200 }
         }
     }
 
-    const redRoots = game.getPlayerRootNodes('red');
-    const blueRoots = game.getPlayerRootNodes('blue');
-    if (!redRoots.some(node => node.areaId === redBaseId) ||
-        !blueRoots.some(node => node.areaId === blueBaseId)) {
+    const playerRoots = game.getPlayerRootNodes(playerSide);
+    const opponentRoots = game.getPlayerRootNodes(opponentSide);
+    if (!playerRoots.some(node => node.areaId === playerBaseId) ||
+        !opponentRoots.some(node => node.areaId === opponentBaseId)) {
         throw new TypeError('教学场景必须在双方基地中分别包含至少一个存活根节点');
     }
     if (lessonTargetAreaId !== null &&
         (!Number.isInteger(lessonTargetAreaId) || !areaIds.has(lessonTargetAreaId) ||
-            !game.getAliveNodesByOwner('blue').some(node =>
+            !game.getAliveNodesByOwner(opponentSide).some(node =>
                 node.areaId === lessonTargetAreaId
             ) ||
-            !(mapManager.adjacency[redBaseId] || []).includes(lessonTargetAreaId))) {
-        throw new TypeError('教学目标必须是红方根节点可直接攻击的蓝方占据区域');
+            !(mapManager.adjacency[playerBaseId] || []).includes(lessonTargetAreaId))) {
+        throw new TypeError('教学目标必须是玩家根节点可直接攻击的对手占据区域');
     }
 
     return {
@@ -64,9 +70,15 @@ export function createTutorialScenario(scenario, { width = 1800, height = 1200 }
         mapAreas,
         mapSeeds: mapManager.seeds.map(seed => [...seed]),
         game,
-        ruleEngine: new RuleEngine(mapManager),
+        ruleset: new ClassicRuleset({ mapManager }),
         redBaseId,
         blueBaseId,
-        lessonTargetAreaId
+        lessonTargetAreaId,
+        playerSide,
+        opponentSide,
+        opponentBaseId,
+        playerLabel: scenario.playerLabel || '玩家方',
+        opponentLabel: scenario.opponentLabel || '对手',
+        playerBaseId
     };
 }

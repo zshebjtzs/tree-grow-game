@@ -12,7 +12,13 @@ class FakeWorker {
 function createRuntime() {
     return {
         game: { toJSON: () => ({ currentTurn: 'blue', nodes: [] }) },
-        ruleEngine: { adjacency: { 1: [2] } },
+        ruleset: { createAIRequestData: () => ({
+            gameStateData: { currentTurn: 'blue', nodes: [] },
+            adjacency: { 1: [2] },
+            areaCenters: [[10, 20], [30, 40]],
+            redBaseId: 1,
+            blueBaseId: 2
+        }) },
         mapAreas: [{ center: [10, 20] }, { center: [30, 40] }],
         redBaseId: 1,
         blueBaseId: 2
@@ -90,7 +96,7 @@ test('production AI can make a legal blue response after a red practice move', a
     const session = new TutorialSession(buildScenario('practice', 'tutorial-ai-practice'));
     const runtime = session.runtime;
     const redRoot = runtime.game.getPlayerRootNodes('red')[0];
-    const legalAreas = runtime.ruleEngine.getLegalGrowthAreas(
+    const legalAreas = runtime.ruleset.getLegalGrowthAreas(
         runtime.game,
         redRoot,
         runtime.mapAreas.map(area => area.id),
@@ -112,7 +118,7 @@ test('production AI can make a legal blue response after a red practice move', a
 
     const ai = new AIController(
         'easy',
-        runtime.ruleEngine.adjacency,
+        runtime.ruleset.adjacency,
         runtime.mapAreas.map(area => area.center)
     );
     const move = ai.getBestMove({
@@ -125,7 +131,7 @@ test('production AI can make a legal blue response after a red practice move', a
     const parent = runtime.game.getNode(move.parentNodeId);
     assert.ok(parent);
     assert.equal(parent.owner, 'blue');
-    const validation = runtime.ruleEngine.canGrow(runtime.game, parent, move.targetAreaId, {
+    const validation = runtime.ruleset.canGrow(runtime.game, parent, move.targetAreaId, {
         ownBaseId: runtime.blueBaseId,
         enemyBaseId: runtime.redBaseId
     });

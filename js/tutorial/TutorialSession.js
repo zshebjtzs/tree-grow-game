@@ -1,5 +1,5 @@
 import { createTutorialScenario } from './TutorialScenarioFactory.js';
-import { executeGrowthAction } from '../game/GrowthActionService.js';
+
 
 function cloneJsonData(value) {
     try {
@@ -35,15 +35,14 @@ export class TutorialSession {
             return { ok: false, reason: '教学会话当前未处于活动状态' };
         }
 
-        const result = executeGrowthAction({
+        const result = this.runtime.ruleset.executeGrowthAction({
             gameState: this.runtime.game,
-            ruleEngine: this.runtime.ruleEngine,
             mapAreas: this.runtime.mapAreas,
             parentNodeId,
             targetAreaId,
             owner,
-            ownBaseId: owner === 'red' ? this.runtime.redBaseId : this.runtime.blueBaseId,
-            enemyBaseId: owner === 'red' ? this.runtime.blueBaseId : this.runtime.redBaseId
+            ownBaseId: owner === this.runtime.playerSide ? this.runtime.playerBaseId : this.runtime.opponentBaseId,
+            enemyBaseId: owner === this.runtime.playerSide ? this.runtime.opponentBaseId : this.runtime.playerBaseId
         });
 
         if (result.ok) this.actions.push({ ...result.action, path: [...result.action.path] });

@@ -49,7 +49,7 @@ test('tutorial scenario factory rejects invalid or overlapping base references',
     const scenario = createScenario();
     scenario.blueBaseId = scenario.redBaseId;
 
-    assert.throws(() => createTutorialScenario(scenario), /基地引用无效/);
+    assert.throws(() => createTutorialScenario(scenario), /双方基地或阵营身份无效/);
 });
 
 test('tutorial session uses the shared growth action and reset restores the scenario', () => {
@@ -187,5 +187,5 @@ test('combat and attack lesson targets survive tutorial runtime construction', a
 test('tutorial scenario factory rejects an invalid or non-adjacent lesson target', () => {
     const scenario = createScenario();
     scenario.lessonTargetAreaId = 999;
-    assert.throws(() => createTutorialScenario(scenario), /教学目标必须是红方根节点可直接攻击的蓝方占据区域/);
+    assert.throws(() => createTutorialScenario(scenario), /教学目标必须是玩家根节点可直接攻击的对手占据区域/);
 });
