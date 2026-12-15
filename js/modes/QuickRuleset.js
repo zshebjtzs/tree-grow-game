@@ -26,7 +26,7 @@ function validateQuickConfig({ mapManager, areaCount, maxFortresses }) {
  * The underlying RuleEngine remains shared and unchanged, so Classic behavior
  * is not affected by this mode.
  */
-class QuickRuleEngine extends RuleEngine {
+export class QuickRuleEngine extends RuleEngine {
     constructor(mapManager, maxFortresses) {
         super(mapManager);
         this.maxFortresses = maxFortresses;
