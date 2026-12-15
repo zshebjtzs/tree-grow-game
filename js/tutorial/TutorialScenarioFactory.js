@@ -74,6 +74,6 @@ export function createTutorialScenario(scenario, { width = 1800, height = 1200 }
         playerSide,
         opponentSide,
         opponentBaseId,
-        playerBaseId: scenario.playerBaseId ?? redBaseId
+        playerBaseId: scenario.playerBaseId ?? (playerSide === 'red' ? redBaseId : blueBaseId)
     };
 }
