@@ -35,7 +35,8 @@ export class ClassicRuleset {
     }
 
     getLegalGrowthAreas(gameState, parentNode, areaIds, options = {}) {
-        return this.#ruleEngine.getLegalGrowthAreas(gameState, parentNode, areaIds, options);
+        const canonicalParent = parentNode && gameState?.getNode?.(parentNode.id);
+        return this.#ruleEngine.getLegalGrowthAreas(gameState, canonicalParent, areaIds, options);
     }
 
     executeGrowthAction(options) {
@@ -152,7 +153,8 @@ export class ClassicRuleset {
         if (!gameState || !parentNode) {
             return { allowed: false, reason: '生长起点不存在' };
         }
-        return this.#ruleEngine.canGrow(gameState, parentNode, targetAreaId, options);
+        const canonicalParent = gameState.getNode(parentNode.id);
+        return this.#ruleEngine.canGrow(gameState, canonicalParent, targetAreaId, options);
     }
 
     createAIRequestData(gameState, mapAreas, { redBaseId, blueBaseId } = {}) {
