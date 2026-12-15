@@ -65,6 +65,43 @@ export class ReplaySaveValidator {
             throw new TypeError('当前版本不支持该存档对应的游戏模式或规则版本', { cause: error });
         }
 
+        // A non-Classic ruleset may own its state and history envelope. Keep
+        // the shared save codec and identity dispatch, but delegate the complete
+        // opaque history chain to that ruleset instead of imposing Classic's
+        // map/base/GameState/MatchHistory shape.
+        if (data.replayProtocol === 'ruleset-owned') {
+            const replay = validateRulesetReplay({
+                data,
+                history: data.matchHistory ?? null
+            });
+            if (!replay || typeof replay !== 'object' ||
+                !replay.history || typeof replay.history !== 'object' ||
+                !Array.isArray(replay.history.actions) ||
+                !replay.history.initialSnapshot ||
+                !replay.currentState || typeof replay.currentState !== 'object') {
+                throw new TypeError('规则集自主管理的回放验证结果无效');
+            }
+            return {
+                data,
+                history: replay.history,
+                mapManager: null,
+                mapAreas: null,
+                currentGame: replay.currentState,
+                warnings: [],
+                metadata: {
+                    modeId: data.modeId,
+                    rulesetId: data.rulesetId,
+                    rulesVersion: data.rulesVersion,
+                    rulesVersionSupported,
+                    engineVersion: data.engineVersion,
+                    legacyMetadata: data.legacyMetadata === true,
+                    replayProtocol: 'ruleset-owned',
+                    playersConfig: data.playersConfig ?? null,
+                    migration: migration.report
+                }
+            };
+        }
+
         const clockSave = data.clock == null ? null : normalizeClockSaveData(data.clock);
         if (!Array.isArray(data.mapSeeds) || data.mapSeeds.length < 20 || data.mapSeeds.length > 100 ||
             (data.areaCount != null && data.areaCount !== data.mapSeeds.length) ||

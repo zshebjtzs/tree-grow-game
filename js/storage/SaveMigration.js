@@ -7,6 +7,11 @@ const SUPPORTED_SAVE_SCHEMA_VERSIONS = new Set([1, 2, 3]);
 const LEGACY_SAVE_SCHEMA_VERSIONS = new Set([null, 1, 2]);
 const SIDES = ['red', 'blue'];
 
+function copyRecord(value) {
+    if (!isRecord(value)) throw new TypeError('规则集自主管理的玩家配置必须是对象');
+    return JSON.parse(JSON.stringify(value));
+}
+
 function isRecord(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -55,14 +60,17 @@ export function migrateSaveData(rawData) {
             !SUPPORTED_SAVE_SCHEMA_VERSIONS.has(source.schemaVersion))) {
         throw new TypeError('暂不支持该版本的存档');
     }
-    if (rawData.isAIMode != null && typeof rawData.isAIMode !== 'boolean') {
-        throw new TypeError('存档对战模式字段无效');
-    }
-    if (rawData.playerSide != null && !SIDES.includes(rawData.playerSide)) {
-        throw new TypeError('存档玩家阵营字段无效');
-    }
-    if (rawData.difficulty != null && !DIFFICULTY_LEVELS.includes(rawData.difficulty)) {
-        throw new TypeError('存档 AI 难度字段无效');
+    const rulesetOwnsReplayEnvelope = rawData.replayProtocol === 'ruleset-owned';
+    if (!rulesetOwnsReplayEnvelope) {
+        if (rawData.isAIMode != null && typeof rawData.isAIMode !== 'boolean') {
+            throw new TypeError('存档对战模式字段无效');
+        }
+        if (rawData.playerSide != null && !SIDES.includes(rawData.playerSide)) {
+            throw new TypeError('存档玩家阵营字段无效');
+        }
+        if (rawData.difficulty != null && !DIFFICULTY_LEVELS.includes(rawData.difficulty)) {
+            throw new TypeError('存档 AI 难度字段无效');
+        }
     }
 
     const hasIdentityFields = ['modeId', 'rulesetId', 'rulesVersion'].some(key =>
@@ -96,7 +104,11 @@ export function migrateSaveData(rawData) {
     const migrations = [];
     let playersConfig;
 
-    if (rawData.playersConfig != null) {
+    if (rulesetOwnsReplayEnvelope) {
+        // Opaque ruleset-owned saves must not inherit Classic's red/blue seat
+        // and difficulty defaults. The owning ruleset validates its own config.
+        playersConfig = rawData.playersConfig == null ? null : copyRecord(rawData.playersConfig);
+    } else if (rawData.playersConfig != null) {
         const savedConfig = rawData.playersConfig;
         const configInput = isRecord(savedConfig) &&
             (Object.hasOwn(savedConfig, 'players') || Object.hasOwn(savedConfig, 'mode'))
