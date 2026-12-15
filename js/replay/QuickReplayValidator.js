@@ -40,6 +40,9 @@ function validateQuickState(snapshot, maxFortresses, label) {
 export class QuickReplayValidator {
     static validate({ data, history, mapManager, areaIds }) {
         const maxFortresses = readQuickConfig(data);
+        if (data.clock != null) {
+            throw new TypeError('快攻模式当前不支持棋钟存档');
+        }
         const currentGame = ClassicReplayValidator.validate({
             data, history, mapManager, areaIds
         });
