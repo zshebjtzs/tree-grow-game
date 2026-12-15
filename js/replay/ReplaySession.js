@@ -54,6 +54,7 @@ export class ReplaySession {
             modeId: saveData.modeId ?? null,
             rulesetId: saveData.rulesetId ?? null,
             rulesVersion: saveData.rulesVersion ?? null,
+            rulesetConfig: saveData.rulesetConfig ?? {},
             engineVersion: saveData.engineVersion ?? null,
             legacyMetadata: saveData.legacyMetadata === true,
             mapSeeds: saveData.mapSeeds ?? null,
