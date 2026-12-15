@@ -187,5 +187,5 @@ test('combat and attack lesson targets survive tutorial runtime construction', a
 test('tutorial scenario factory rejects an invalid or non-adjacent lesson target', () => {
     const scenario = createScenario();
     scenario.lessonTargetAreaId = 999;
-    assert.throws(() => createTutorialScenario(scenario), /教学目标必须是红方根节点可直接攻击的蓝方占据区域/);
+    assert.throws(() => createTutorialScenario(scenario), /教学目标必须是玩家根节点可直接攻击的对手占据区域/);
 });
