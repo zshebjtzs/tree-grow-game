@@ -26,6 +26,7 @@ export class TutorialLessonEngine {
     }
 
     evaluateAction({ parentNode, targetAreaId, ruleResult }) {
+        const opponentLabel = this.opponentSide === 'blue' ? '蓝方' : this.opponentSide === 'red' ? '红方' : '对手';
         const parent = this.validateParent(parentNode);
         if (!parent.accepted) return parent;
 
@@ -42,7 +43,7 @@ export class TutorialLessonEngine {
             return {
                 accepted: true,
                 strategyDeviation: true,
-                feedback: '这一步在规则上合法，但没有攻击本节指定的对手枝条。先观察对手如何回应，再寻找完成战斗教学目标的机会。'
+                feedback: `这一步在规则上合法，但没有攻击本节指定的对手枝条。先观察${opponentLabel}如何回应，再寻找完成战斗教学目标的机会。`
             };
         }
 
@@ -51,7 +52,7 @@ export class TutorialLessonEngine {
             return {
                 accepted: true,
                 strategyDeviation: true,
-                feedback: '这一步在规则上合法，但还没有突入对手基地。对手将正常回应；请根据局面继续寻找突入机会。'
+                feedback: `这一步在规则上合法，但还没有突入对手基地。${opponentLabel}将正常回应；请根据局面继续寻找突入机会。`
             };
         }
         return { accepted: true, strategyDeviation: false, feedback: null };
