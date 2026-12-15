@@ -17,6 +17,18 @@ test('tutorial runtime exposes read-only state queries through its Ruleset', () 
     assert.ok(Object.isFrozen(root.childrenIds));
     assert.equal(root.owner, 'red');
     assert.equal(roots.length, 1);
+
+    const legalAreas = runtime.ruleset.getLegalGrowthAreas(
+        runtime.game,
+        root,
+        runtime.mapAreas.map(area => area.id),
+        { ownBaseId: runtime.redBaseId, enemyBaseId: runtime.blueBaseId }
+    );
+    assert.ok(legalAreas.length > 0);
+    assert.equal(runtime.ruleset.canGrow(runtime.game, root, legalAreas[0], {
+        ownBaseId: runtime.redBaseId,
+        enemyBaseId: runtime.blueBaseId
+    }).allowed, true);
 });
 
 test('presentation snapshot is immutable and contains only the UI-facing state projection', () => {
