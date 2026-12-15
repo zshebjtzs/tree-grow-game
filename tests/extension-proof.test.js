@@ -10,6 +10,7 @@ import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
 import { ReplaySession } from '../js/replay/ReplaySession.js';
 import { RuleEventPresenterRegistry } from '../js/presentation/RuleEventPresenterRegistry.js';
 import { UndoPolicyRegistry } from '../js/game/UndoPolicyRegistry.js';
+import { UndoManager } from '../js/game/UndoManager.js';
 import { encodeSaveFile, decodeSaveFile } from '../js/storage/SaveCodec.js';
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -181,20 +182,38 @@ test('ruleset-owned replay validation rejects tampered actions and mismatched fi
     }), /state|replay/i);
 });
 
-test('extension ruleset can register its own undo policy without imposing Classic rule semantics', () => {
+test('UndoManager supports ruleset-defined actor identities and policy persistence', () => {
     const registry = new UndoPolicyRegistry();
     registry.register({
         id: 'extension-proof-undo',
         create: () => ({
             id: 'extension-proof-undo',
-            canUndo: ({ actor, history }) => history?.some(record => record.actor === actor) === true,
-            consumeUndo: ({ state }) => ({ ...state, undoCount: (state.undoCount || 0) + 1 }),
-            onActionCompleted: state => ({ ...state })
+            canUndo: ({ actorId, controlledActors, history }) =>
+                controlledActors.includes(actorId) && history?.canUndo(actorId) === true,
+            consumeUndo: ({ state }) => ({ uses: state.uses + 1, coolingDown: true }),
+            onActionCompleted: state => ({ ...state, coolingDown: false })
         })
     });
-    const policy = registry.create('extension-proof-undo');
-    assert.equal(policy.canUndo({ actor: 'amber', history: [{ actor: 'amber' }] }), true);
-    assert.deepEqual(policy.consumeUndo({ state: { undoCount: 0 } }), { undoCount: 1 });
+    const manager = new UndoManager({
+        actors: [
+            { id: 'amber', control: 'human' },
+            { id: 'violet', control: 'human' }
+        ],
+        policy: registry.create('extension-proof-undo')
+    });
+    const history = { canUndo: actorId => actorId === 'amber' };
+    assert.deepEqual(manager.getControlledActors(), ['amber', 'violet']);
+    assert.equal(manager.canUndo('amber', { history }), true);
+    assert.equal(manager.canUndo('violet', { history }), false);
+    assert.equal(manager.consumeUndo('amber').uses, 1);
+    assert.equal(manager.getState('amber').coolingDown, true);
+    manager.onActionCompleted('amber');
+    assert.equal(manager.getState('amber').coolingDown, false);
+
+    const restored = UndoManager.fromJSON(manager.toJSON(), { policyRegistry: registry });
+    assert.deepEqual(restored.getControlledActors(), ['amber', 'violet']);
+    assert.equal(restored.getState('amber').uses, 1);
+    assert.equal(restored.policy.id, 'extension-proof-undo');
 });
 
 test('unknown mode, ruleset, replay identity, and unsupported versions fail closed', () => {
