@@ -405,9 +405,10 @@ function syncPlayerSetupFields() {
     blueDifficultyGroup.hidden = blueControlSelect.value !== 'ai';
 }
 function syncModeSetupFields() {
-    const quickMode = modeSelect.value === 'quick';
+    const mode = modeRegistry.get(modeSelect.value);
+    const quickMode = mode.id === 'quick';
     quickModeOptions.hidden = !quickMode;
-    if (clockSetupPanel) clockSetupPanel.hidden = quickMode;
+    if (clockSetupPanel) clockSetupPanel.hidden = mode.capabilities.clock !== true;
 
     const areaCount = Number(areaCountInput.value);
     const resolvedAreaCount = Number.isSafeInteger(areaCount) && areaCount > 0 ? areaCount : 50;
@@ -1786,6 +1787,13 @@ function renderReplayMetadata(fileName, warnings) {
     appendReplayMeta('游戏模式', replayMetadata.modeId === 'quick' ? '快攻模式' : '经典模式');
     if (replayMetadata.modeId === 'quick') {
         appendReplayMeta('每方堡垒上限', String(replayMetadata.rulesetConfig?.maxFortresses ?? '未知'));
+    }
+    if (replayMetadata.clock) {
+        const clock = replayMetadata.clock;
+        const incrementSeconds = clock.config.incrementMs / 1000;
+        appendReplayMeta('棋钟方案', `${formatClockTime(clock.config.initialTimeMs)} + ${incrementSeconds}s`);
+        appendReplayMeta('红方保存时剩余', formatClockTime(clock.remainingMs.red));
+        appendReplayMeta('蓝方保存时剩余', formatClockTime(clock.remainingMs.blue));
     }
     if (replayMetadata.playersConfig) {
         for (const side of ['red', 'blue']) {
