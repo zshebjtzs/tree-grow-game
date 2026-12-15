@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import { MatchTracker } from '../js/game/MatchTracker.js';
 import { DIFFICULTY_LEVELS } from '../js/ai/DifficultyProfiles.js';
 
+test('MatchTracker records a chess clock timeout as a valid victory result', () => {
+    const tracker = new MatchTracker({ mode: 'pvp' });
+    const game = {
+        getPlayerRootNodes: () => [],
+        getAliveNodesByOwner: () => []
+    };
+
+    const result = tracker.finish('blue', 'timeout', game, 1234);
+
+    assert.equal(result.winner, 'blue');
+    assert.equal(result.winReason, 'timeout');
+    assert.equal(result.endedAt, 1234);
+    assert.equal(result.events.at(-1).type, 'VICTORY');
+    assert.equal(result.events.at(-1).side, 'blue');
+    assert.equal(result.events.at(-1).reason, 'timeout');
+});
+
 test('MatchTracker accepts all six supported AI difficulty levels', () => {
     for (const difficulty of DIFFICULTY_LEVELS) {
         assert.doesNotThrow(() => new MatchTracker({ mode: 'pve', difficulty }), difficulty);
