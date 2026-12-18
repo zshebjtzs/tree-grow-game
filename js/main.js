@@ -223,10 +223,17 @@ rulesetRegistry.register(CLASSIC_RULESET);
 rulesetRegistry.register(QUICK_RULESET);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
+const colorSchemePreference = globalThis.matchMedia?.('(prefers-color-scheme: light)');
 let settingsManager = null;
+function resolveTheme(preference) {
+    if (preference === 'system') return colorSchemePreference?.matches ? 'light' : 'dark';
+    return preference === 'light' ? 'light' : 'dark';
+}
 function applyTheme(theme, persist = true) {
-    const normalizedTheme = theme === 'light' ? 'light' : 'dark';
+    const preference = ['system', 'light', 'dark'].includes(theme) ? theme : 'dark';
+    const normalizedTheme = resolveTheme(preference);
     document.documentElement.dataset.theme = normalizedTheme;
+    document.documentElement.dataset.themePreference = preference;
     const browserThemeColor = document.getElementById('browser-theme-color');
     if (browserThemeColor) browserThemeColor.content = normalizedTheme === 'light' ? '#f2f5f3' : '#101722';
     if (themeToggle) {
@@ -238,11 +245,13 @@ function applyTheme(theme, persist = true) {
         themeToggle.querySelector('.theme-toggle-label').textContent = isLight ? '深色' : '浅色';
     }
     if (persist) {
-        try { localStorage.setItem(THEME_STORAGE_KEY, normalizedTheme); }
-        catch (error) { console.warn('保存主题偏好失败：', error); }
+        try {
+            if (preference === 'system') localStorage.removeItem(THEME_STORAGE_KEY);
+            else localStorage.setItem(THEME_STORAGE_KEY, preference);
+        } catch (error) { console.warn('保存主题偏好失败：', error); }
     }
 }
-applyTheme(document.documentElement.dataset.theme, false);
+applyTheme(document.documentElement.dataset.themePreference || document.documentElement.dataset.theme, false);
 
 function mountThemeToggle() {
     const activeScreen = document.querySelector('#app > section:not([hidden])');
@@ -639,7 +648,7 @@ ruleEventPresenters.register({ modeId: CLASSIC_MODE.id, eventType: 'combat', pre
 const audio = new AudioController();
 const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 function applyGlobalSetting(key, value) {
-    if (key === 'theme') applyTheme(value, false);
+    if (key === 'theme') { applyTheme(value, false); renderGame(); redrawReplayForTheme(); }
     else if (key === 'animationStyle') { const style = normalizeAnimationStyle(value); presentation.setStyle(style); replayAnimationController?.setStyle(style); document.documentElement.dataset.animationStyle = style; }
     else if (key === 'reduceMotion') { const enabled = Boolean(value) || prefersReducedMotion(); presentation.setReducedMotion(enabled); replayAnimationController?.setEnabled(!enabled); document.documentElement.dataset.reduceMotion = String(enabled); }
     else if (key === 'soundEnabled') { audio.setMuted(!value); syncAudioControls(); }
@@ -721,6 +730,13 @@ document.addEventListener('keydown', event => {
 }, { capture: true });
 syncAudioControls();
 settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
+colorSchemePreference?.addEventListener?.('change', () => {
+    if (settingsManager.get('theme') === 'system') {
+        applyTheme('system', false);
+        renderGame();
+        redrawReplayForTheme();
+    }
+});
 const motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 motionPreference?.addEventListener?.('change', event => {
     const enabled = settingsManager.get('reduceMotion') || event.matches;
