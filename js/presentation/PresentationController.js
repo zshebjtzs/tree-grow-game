@@ -12,6 +12,11 @@ export class PresentationController {
         if (this.animationState || this.combatState) this.render();
         return this.style;
     }
+    setReducedMotion(reduced) {
+        this.reducedMotion = Boolean(reduced);
+        this.animations.setEnabled(!this.reducedMotion);
+        return this.reducedMotion;
+    }
     playCombat({ event, duration = getCombatAnimationDurationMs(event?.affectedNodes?.length ?? 0), onComplete = () => {} }) {
         if (!event || !Array.isArray(event.affectedNodes)) throw new TypeError('Combat presentation requires a complete combat event');
         this.cancel();

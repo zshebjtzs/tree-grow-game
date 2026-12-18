@@ -238,3 +238,6 @@ test('pointer positions inside the inset surface map to original logical coordin
     assert.ok(Math.abs(point.x-900)<1e-9);
     assert.ok(Math.abs(point.y-600)<1e-9);
 });
+
+test('combat presentation draws a directional pulse and fortress degradation cue on existing graph edges',()=>{const {drawer,calls}=createDrawer();drawer.renderNodes([{id:1,x:100,y:100,owner:'red',parentId:null,isRoot:true,childrenIds:[2,3,4]},{id:2,x:140,y:100,owner:'red',parentId:1,childrenIds:[]}],null,[],{},null,{type:'combat',progress:.5,event:{allNodes:[{id:1,x:100,y:100,parentId:null,childrenIds:[2,3,4]},{id:2,x:140,y:100,parentId:1,childrenIds:[]}],affectedNodes:[{id:2,x:140,y:100,parentId:1}],attacker:{id:2,x:140,y:100},defender:{id:2,x:140,y:100},freezeTarget:{id:1,x:100,y:100,childrenIds:[2,3,4]}}});assert.ok(calls.some(call=>call.name==='arc'));assert.ok(calls.some(call=>call.name==='fill'));});
+test('fortress growth renders a segmented assembly cue',()=>{const {drawer,calls}=createDrawer();drawer.renderNodes([{id:1,x:100,y:100,owner:'red',parentId:2,isRoot:false,childrenIds:[3,4,5]},{id:2,x:60,y:100,owner:'red',parentId:null,isRoot:true,childrenIds:[1]}],null,[],{}, {type:'growth',nodeId:1,progress:.5,style:'B'});assert.ok(calls.filter(call=>call.name==='arc').length>=6);});

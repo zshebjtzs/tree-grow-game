@@ -26,6 +26,9 @@
   --tg-glow-strength:.28;
   --tg-motion-fast:160ms;
   --tg-motion-standard:220ms;
+  --tg-shadow-panel:0 14px 38px rgba(0,0,0,.24);
+  --tg-surface-glass:rgba(22,37,51,.88);
+  --tg-focus-ring:0 0 0 3px rgba(101,203,176,.22);
 }
 :root[data-theme="light"]{
   color-scheme:light;
@@ -42,5 +45,7 @@
   --tg-color-danger:#b93843;
   --tg-color-warning:#93661f;
   --tg-shadow-panel:0 12px 36px rgba(40,75,61,.12);
+  --tg-surface-glass:rgba(250,253,251,.9);
+  --tg-focus-ring:0 0 0 3px rgba(57,126,104,.18);
   --tg-glow-strength:.16;
 }
