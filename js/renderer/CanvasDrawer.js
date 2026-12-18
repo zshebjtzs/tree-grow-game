@@ -58,6 +58,7 @@ function drawNodeGlyph(ctx,node,growing=false,progress=1) {
         ctx.beginPath();ctx.moveTo(0,-12);ctx.bezierCurveTo(13,-7,13,7,0,12);ctx.bezierCurveTo(-13,7,-13,-7,0,-12);ctx.closePath();
         ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#e8f5f4';ctx.lineWidth=1.6;ctx.stroke();
         ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(0,-8);ctx.quadraticCurveTo(2,0,0,8);ctx.strokeStyle=dark;ctx.lineWidth=1.5;ctx.stroke();
+        ctx.beginPath();ctx.arc(0,0,1.8,0,Math.PI*2);ctx.fillStyle='#f5ffff';ctx.fill();
     }else{
         drawPolygon(ctx,0,0,10.5,6,Math.PI/6);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#e8f5f4';ctx.lineWidth=1.7;ctx.stroke();
         ctx.shadowBlur=0;ctx.beginPath();ctx.arc(0,0,2.3,0,Math.PI*2);ctx.fillStyle='#f5ffff';ctx.fill();

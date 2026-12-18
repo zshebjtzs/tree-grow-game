@@ -94,8 +94,8 @@ test('legal destination areas receive a translucent teal polygon overlay', () =>
         change.property === 'fillStyle' &&
         change.value === 'rgba(25, 178, 145, 0.30)'
     ));
-    assert.equal(calls.filter(call => call.name === 'fill').length, 2,
-        'the base fill and legal overlay are composited separately');
+    assert.equal(calls.filter(call => call.name === 'fill').length, 3,
+        'the floating frame, base area, and legal overlay are composited separately');
 });
 
 test('canvas display size fits the available viewport without changing logical resolution', () => {
@@ -212,8 +212,8 @@ test('AI target areas receive a distinct amber overlay and border', () => {
     assert.ok(styleChanges.some(change =>
         change.property === 'strokeStyle' && change.value === '#d18a16'
     ));
-    assert.equal(calls.filter(call => call.name === 'fill').length, 2,
-        'the normal area fill and AI target overlay are composited separately');
+    assert.equal(calls.filter(call => call.name === 'fill').length, 3,
+        'the floating frame, normal area fill, and AI target overlay are composited separately');
 });
 
 
