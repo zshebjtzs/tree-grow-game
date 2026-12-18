@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">TreeGrow</title>
+  <defs>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a6dfff"/>
+      <stop offset="1" stop-color="#36d6d0"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#36d6d0"/>
+      <stop offset="1" stop-color="#a6dfff"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#orbit)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M25 43 43 25 64 20 88 29 104 49 106 76 89 99 64 108 39 98 22 77 25 43Z" opacity=".82"/>
+    <path d="m25 43 23 9 16-32 24 35 16-6M22 77l26-25 16 31 25 16 17-23M48 52l37 3 4 44M64 83l-25 15"/>
+    <path d="m48 52 16 31 24-28" opacity=".65"/>
+  </g>
+  <g fill="#071522" stroke="#a6dfff" stroke-width="2.5">
+    <circle cx="25" cy="43" r="5"/><circle cx="104" cy="49" r="5"/>
+    <circle cx="22" cy="77" r="5"/><circle cx="106" cy="76" r="5"/>
+    <circle cx="39" cy="98" r="5"/><circle cx="89" cy="99" r="5"/>
+    <circle cx="64" cy="20" r="5"/><circle cx="64" cy="108" r="5"/>
+  </g>
+  <path d="m64 39 18 10v21L64 81 46 70V49Z" fill="url(#core)" stroke="#d8f5ff" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="m64 39 0 21 18-11M64 60 46 70" fill="none" stroke="#071522" stroke-opacity=".55" stroke-width="2"/>
+</svg>
