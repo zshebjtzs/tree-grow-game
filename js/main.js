@@ -721,6 +721,13 @@ document.addEventListener('keydown', event => {
 }, { capture: true });
 syncAudioControls();
 settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
+const motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+motionPreference?.addEventListener?.('change', event => {
+    const enabled = settingsManager.get('reduceMotion') || event.matches;
+    presentation.setReducedMotion(enabled);
+    replayAnimationController?.setEnabled(!enabled);
+    document.documentElement.dataset.reduceMotion = String(enabled);
+});
 
 const settingsModal=document.getElementById('global-settings-modal'),settingsDialog=settingsModal?.querySelector('.settings-dialog');
 const settingsTheme=document.getElementById('setting-theme'),settingsAnimationStyle=document.getElementById('setting-animation-style'),settingsReduceMotion=document.getElementById('setting-reduce-motion'),settingsSound=document.getElementById('setting-sound'),settingsVolume=document.getElementById('setting-volume'),settingsVolumeValue=document.getElementById('setting-volume-value'),settingsStatus=document.getElementById('settings-status');
