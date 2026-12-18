@@ -25,12 +25,13 @@ const html = await readFile(path.join(root, 'index.html'), 'utf8');
 if (!html.includes(`href="${base}`) || !html.includes(`src="${base}`)) {
     throw new Error('Built HTML does not use the GitHub Pages repository base path');
 }
-const logoAsset = path.join(root, 'assets', 'brand', 'logo.svg');
-if (!await exists(logoAsset)) {
-    throw new Error('Pages build is missing the shared TreeGrow brand logo');
+const faviconHref = html.match(/<link rel="icon"[^>]+href="([^"]+)"/)?.[1];
+if (!faviconHref || !faviconHref.startsWith(base) || !faviconHref.endsWith('.svg')) {
+    throw new Error('Pages build is missing the shared SVG favicon reference');
 }
-if (!html.includes(`href="${base}assets/brand/logo.svg"`)) {
-    throw new Error('Built HTML does not reference the shared TreeGrow favicon asset');
+const faviconPath = path.join(root, faviconHref.slice(base.length));
+if (!await exists(faviconPath)) {
+    throw new Error(`Pages build references a missing favicon asset: ${faviconHref}`);
 }
 
 const files = await walk(root);
