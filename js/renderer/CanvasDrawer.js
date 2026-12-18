@@ -40,6 +40,15 @@ function drawPolygon(ctx,x,y,radius,sides,rotation=-Math.PI/2) {
     for(let i=0;i<sides;i++){const a=rotation+i*Math.PI*2/sides;const px=x+Math.cos(a)*radius;const py=y+Math.sin(a)*radius;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
     ctx.closePath();
 }
+function drawFortressAssembly(ctx,node,progress) {
+    const owner=node.owner==='red'?'#ff8b91':'#9bc1ff';
+    const reveal=Math.max(0,Math.min(1,progress));
+    ctx.save();ctx.translate(node.x,node.y);ctx.globalAlpha=0.9*(0.35+reveal*0.65);
+    ctx.strokeStyle='#f0ca78';ctx.lineWidth=2.4;ctx.lineCap='round';
+    for(let i=0;i<6;i++){const start=-Math.PI/2+i*Math.PI*2/6+0.08;const sweep=(Math.PI*2/6-0.16)*reveal;if(sweep<=0)continue;ctx.beginPath();ctx.arc(0,0,22,start,start+sweep);ctx.stroke();}
+    ctx.globalAlpha=0.65*(1-reveal);ctx.strokeStyle=owner;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,27+reveal*5,0,Math.PI*2*reveal);ctx.stroke();ctx.restore();
+}
+
 function drawNodeGlyph(ctx,node,growing=false,progress=1) {
     const owner=node.owner==='red'?'#ff6672':'#73a6ff';
     const dark=node.owner==='red'?'#8f3442':'#315b9d';
@@ -401,6 +410,7 @@ export class CanvasDrawer {
             ctx.save();
             if(growing){ctx.globalAlpha=Math.max(style==='A'?.45:.15,progress);if(style==='C'){ctx.beginPath();ctx.arc(node.x,node.y,18+(1-progress)*22,0,Math.PI*2);ctx.strokeStyle=node.owner==='red'?'rgba(255,119,119,.62)':'rgba(125,164,255,.62)';ctx.lineWidth=2*(1-progress);ctx.stroke();}}
             drawNodeGlyph(ctx,node,growing,eased);
+            if(growing && !node.isRoot && (node.childrenIds?.length||0)>=3) drawFortressAssembly(ctx,node,eased);
             ctx.restore();
 
             if (node.isFrozen) this._drawFrozenEffect(node,
@@ -432,12 +442,24 @@ export class CanvasDrawer {
             if (!parent) continue;
             ctx.beginPath(); ctx.moveTo(parent.x, parent.y); ctx.lineTo(node.x, node.y); ctx.stroke();
         }
+        // Travel from affected children toward their real parents. Combat does
+        // not create an attacker-to-defender graph edge, so none is fabricated.
+        ctx.save();ctx.globalAlpha=Math.max(0,0.9*(1-progress));ctx.fillStyle='#ffe0a1';
+        for(const node of event.affectedNodes){if(node.parentId===null)continue;const parent=byId.get(node.parentId);if(!parent)continue;const x=node.x+(parent.x-node.x)*progress;const y=node.y+(parent.y-node.y)*progress;ctx.beginPath();ctx.arc(x,y,style==='A'?3.2:4.2,0,Math.PI*2);ctx.fill();}
+        ctx.restore();
         for (const node of event.affectedNodes) {
-            const radius = Math.max(5, 15 - progress * 5) + (style === 'A' ? 0 : pulse * (style === 'C' ? 4 : 2));
-            ctx.beginPath(); ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
-            ctx.fillStyle = style === 'A' ? 'rgba(220,65,55,.52)' : 'rgba(220,65,55,.72)'; ctx.fill();
-            ctx.strokeStyle = '#fff0e8'; ctx.lineWidth = style === 'A' ? 1.5 : 2; ctx.stroke();
-            if (style === 'C') { ctx.globalAlpha = Math.max(0, 0.72 * (1 - progress)); ctx.beginPath(); ctx.arc(node.x, node.y, 18 + progress * 42, 0, Math.PI * 2); ctx.strokeStyle = '#ff9b77'; ctx.lineWidth = 3 * (1 - progress); ctx.stroke(); ctx.globalAlpha = 0.92 - progress * 0.42; }
+            const radius=12+progress*(style==='C'?30:22);
+            ctx.globalAlpha=Math.max(0,(style==='A'?.38:.62)*(1-progress));
+            ctx.beginPath();ctx.arc(node.x,node.y,radius,0,Math.PI*2);ctx.strokeStyle='#ff9b77';ctx.lineWidth=style==='A'?1.5:2.2;ctx.stroke();
+            ctx.globalAlpha=style==='A'?.72-progress*.2:.92-progress*.42;
+            ctx.beginPath();ctx.arc(node.x,node.y,Math.max(5,15-progress*5),0,Math.PI*2);
+            ctx.fillStyle=style==='A'?'rgba(220,65,55,.42)':'rgba(220,65,55,.58)';ctx.fill();ctx.strokeStyle='#fff0e8';ctx.lineWidth=style==='A'?1.5:2;ctx.stroke();
+        }
+        // The pre-combat snapshot proves this surviving ancestor was a fortress.
+        if(event.freezeTarget&&(event.freezeTarget.childrenIds?.length||0)>=3){
+            const target=event.freezeTarget;ctx.save();ctx.translate(target.x,target.y);ctx.globalAlpha=Math.max(0,.9*(1-progress));ctx.strokeStyle='#e6bd68';ctx.lineWidth=3;ctx.lineCap='round';
+            for(let i=0;i<6;i++){const angle=-Math.PI/2+i*Math.PI/3;ctx.beginPath();ctx.arc(0,0,22,angle+.12,angle+Math.PI/3-.12);ctx.stroke();}
+            ctx.restore();
         }
         const drawTarget = (node, color, baseRadius) => {
             if (!node) return;
