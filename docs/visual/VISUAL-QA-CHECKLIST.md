@@ -20,11 +20,11 @@ manual item must not be represented as completed by CI alone.
 
 ### Automated checks
 
-- [ ] Full Node test suite.
-- [ ] Production build and GitHub Pages output verification.
-- [ ] AI decision comparison and replay/save performance baselines.
-- [ ] Windows Offline Launcher Smoke Test.
-- [ ] Regression coverage for Classic and Quick, save/load, replay, AI, and clock.
+- [x] Full Node test suite.
+- [x] Production build and GitHub Pages output verification.
+- [x] AI decision comparison and replay/save performance baselines.
+- [x] Windows Offline Launcher Smoke Test.
+- [x] Regression coverage for Classic and Quick, save/load, replay, AI, and clock.
 
 ### Manual visual checks
 
