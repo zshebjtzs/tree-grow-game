@@ -370,11 +370,17 @@ export class CanvasDrawer {
                     const progress = growing ? Math.max(0, Math.min(1, animationState.progress)) : 1;
                     const style = animationState?.style || 'B';
                     ctx.lineTo(parent.x + (node.x - parent.x) * progress, parent.y + (node.y - parent.y) * progress);
-                    ctx.strokeStyle = node.owner === 'red' ? '#ff9999' : '#99bbff';
-                    ctx.lineWidth = growing ? 4 : 3;
-                    if (growing && style !== 'A') { ctx.shadowColor = node.owner === 'red' ? '#ff7777' : '#7da4ff'; ctx.shadowBlur = style === 'C' ? 24 : 14; }
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    const branchGradient = ctx.createLinearGradient(parent.x, parent.y, node.x, node.y);
+                    branchGradient.addColorStop(0, node.owner === 'red' ? '#9e4652' : '#416da9');
+                    branchGradient.addColorStop(1, node.owner === 'red' ? '#ff9a9f' : '#a4c9ff');
+                    ctx.strokeStyle = branchGradient;
+                    ctx.lineWidth = growing ? 5 : 4;
+                    ctx.shadowColor = node.owner === 'red' ? '#ff6672' : '#73a6ff';
+                    ctx.shadowBlur = growing && style === 'C' ? 20 : 5;
                     ctx.stroke();
-                    if (growing) ctx.shadowBlur = 0;
+                    ctx.shadowBlur = 0;
                 }
             }
         });
