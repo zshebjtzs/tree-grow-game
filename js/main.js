@@ -1,4 +1,5 @@
 // js/main.js
+import { ASSETS } from './config/assets.js';
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
 import { MatchLifecycle } from './app/MatchLifecycle.js';
@@ -41,6 +42,9 @@ import { SettingsManager } from './settings/SettingsManager.js';
 import { MatchClock } from './clock/MatchClock.js';
 import { LayoutPreferences } from './app/LayoutPreferences.js';
 import { CLOCK_PRESETS, normalizeClockConfig, createClockSaveData } from './clock/ClockConfig.js';
+
+// Apply shared brand assets to every UI entry point.
+document.querySelectorAll('.brand-logo').forEach(image => { image.src = ASSETS.brand.logo; });
 
 // 1. 初始化各模块
 

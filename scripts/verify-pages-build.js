@@ -25,6 +25,15 @@ const html = await readFile(path.join(root, 'index.html'), 'utf8');
 if (!html.includes(`href="${base}`) || !html.includes(`src="${base}`)) {
     throw new Error('Built HTML does not use the GitHub Pages repository base path');
 }
+const faviconHref = html.match(/<link rel="icon"[^>]+href="([^"]+)"/)?.[1];
+if (!faviconHref || !faviconHref.startsWith(base) || !faviconHref.endsWith('.svg')) {
+    throw new Error('Pages build is missing the shared SVG favicon reference');
+}
+const faviconPath = path.join(root, faviconHref.slice(base.length));
+if (!await exists(faviconPath)) {
+    throw new Error(`Pages build references a missing favicon asset: ${faviconHref}`);
+}
+
 const files = await walk(root);
 const relativeFiles = files.map(file => path.relative(root, file).split(path.sep).join('/'));
 const assetFiles = relativeFiles.filter(file => file.startsWith('assets/'));

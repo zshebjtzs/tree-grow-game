@@ -1,0 +1,46 @@
+/* TreeGrow Design Tokens
+ * Semantic presentation values live here; components consume tokens rather than
+ * owning repeated theme-specific values. Keep gameplay state independent.
+ */
+:root{
+  color-scheme:dark;
+  --tg-color-bg-app:#101722;
+  --tg-color-bg-void:#071522;
+  --tg-color-surface-panel:#182432;
+  --tg-color-surface-raised:#202f3d;
+  --tg-color-text-primary:#e8edf3;
+  --tg-color-text-secondary:#a5b2bd;
+  --tg-color-accent-primary:#8bd3b7;
+  --tg-color-accent-secondary:#a6dfff;
+  --tg-color-focus:#65cbb0;
+  --tg-color-border-subtle:rgba(169,196,205,.14);
+  --tg-color-danger:#ff6b70;
+  --tg-color-warning:#e6b85c;
+  --tg-radius-control:6px;
+  --tg-radius-panel:10px;
+  --tg-space-1:4px;
+  --tg-space-2:8px;
+  --tg-space-3:12px;
+  --tg-space-4:16px;
+  --tg-shadow-panel:0 12px 36px rgba(0,0,0,.28);
+  --tg-glow-strength:.28;
+  --tg-motion-fast:160ms;
+  --tg-motion-standard:220ms;
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --tg-color-bg-app:#f2f5f3;
+  --tg-color-bg-void:#e6efea;
+  --tg-color-surface-panel:#ffffff;
+  --tg-color-surface-raised:#e7f0eb;
+  --tg-color-text-primary:#263b38;
+  --tg-color-text-secondary:#60736d;
+  --tg-color-accent-primary:#397e68;
+  --tg-color-accent-secondary:#287fa0;
+  --tg-color-focus:#397e68;
+  --tg-color-border-subtle:rgba(49,82,74,.16);
+  --tg-color-danger:#b93843;
+  --tg-color-warning:#93661f;
+  --tg-shadow-panel:0 12px 36px rgba(40,75,61,.12);
+  --tg-glow-strength:.16;
+}
