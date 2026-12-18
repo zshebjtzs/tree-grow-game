@@ -210,7 +210,7 @@ test('AI target areas receive a distinct amber overlay and border', () => {
         change.value === 'rgba(236, 174, 65, 0.28)'
     ));
     assert.ok(styleChanges.some(change =>
-        change.property === 'strokeStyle' && change.value === '#d18a16'
+        change.property === 'strokeStyle' && change.value === '#e6b85c'
     ));
     assert.equal(calls.filter(call => call.name === 'fill').length, 3,
         'the floating frame, normal area fill, and AI target overlay are composited separately');
