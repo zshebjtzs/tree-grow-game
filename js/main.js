@@ -647,8 +647,14 @@ const ruleEventPresenters = new RuleEventPresenterRegistry();
 ruleEventPresenters.register({ modeId: CLASSIC_MODE.id, eventType: 'combat', presenter: new ClassicCombatEventPresenter() });
 const audio = new AudioController();
 const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-function applyGlobalSetting(key, value) {
-    if (key === 'theme') { applyTheme(value, false); renderGame(); redrawReplayForTheme(); }
+function applyGlobalSetting(key, value, reason) {
+    if (key === 'theme') {
+        applyTheme(value, false);
+        if (reason !== 'initialize') {
+            if (!gameScreen.hidden) renderGame();
+            redrawReplayForTheme();
+        }
+    }
     else if (key === 'animationStyle') { const style = normalizeAnimationStyle(value); presentation.setStyle(style); replayAnimationController?.setStyle(style); document.documentElement.dataset.animationStyle = style; }
     else if (key === 'reduceMotion') { const enabled = Boolean(value) || prefersReducedMotion(); presentation.setReducedMotion(enabled); replayAnimationController?.setEnabled(!enabled); document.documentElement.dataset.reduceMotion = String(enabled); }
     else if (key === 'soundEnabled') { audio.setMuted(!value); syncAudioControls(); }
