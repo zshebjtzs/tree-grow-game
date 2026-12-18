@@ -4,7 +4,7 @@ const STORAGE_KEY='treeGrow:settings',LEGACY_THEME_KEY='treeGrow:theme';
 function isPlainObject(v){return v!==null&&typeof v==='object'&&!Array.isArray(v);}
 function normalizeSetting(key,value){
  switch(key){
-  case 'theme':if(value!=='dark'&&value!=='light')throw new TypeError('主题设置无效');return value;
+  case 'theme':if(!['system','dark','light'].includes(value))throw new TypeError('主题设置无效');return value;
   case 'animationStyle':if(!['A','B','C'].includes(value))throw new TypeError('动效风格必须是 A、B 或 C');return value;
   case 'reduceMotion':if(typeof value!=='boolean')throw new TypeError('减少动态效果设置必须是布尔值');return value;
   case 'soundEnabled':if(typeof value!=='boolean')throw new TypeError(`设置 ${key} 必须是布尔值`);return value;

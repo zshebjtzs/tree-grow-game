@@ -62,9 +62,11 @@ Glow is an accent, not a substitute for shape or contrast. Use it around importa
 ## Theme resolution
 
 Target preference options:
-1. System — follow operating-system preference.
+1. System — follow the operating-system color-scheme preference and update immediately when it changes.
 2. Dark — force Dark.
 3. Light — force Light.
+
+The persisted preference is distinct from the resolved display theme. `system` remains stored as the user's preference while the root `data-theme` attribute is resolved to `dark` or `light` for CSS and Canvas rendering. The default remains Dark.
 
 The preference is presentation-only and must not alter saved match state or replay data.
 
@@ -84,3 +86,5 @@ The preference is presentation-only and must not alter saved match state or repl
 - [ ] Selection, legal-action, threat, disabled, and focus states are distinct.
 - [ ] Glow is not required to understand the board.
 - [ ] Theme switching does not change game state, coordinates, hit testing, or replay behavior.
+- [ ] System preference updates both DOM and Canvas rendering while System is selected.
+- [ ] System, Dark, and Light preferences survive reload and settings export/import.
