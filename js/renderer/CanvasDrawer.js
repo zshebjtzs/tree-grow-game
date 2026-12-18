@@ -1,6 +1,71 @@
 // js/renderer/CanvasDrawer.js
 import { calculateCanvasFit, clampPanOffset, calculateZoomOffset } from './Viewport.js';
 
+const MAP_RENDER_BOUNDS = Object.freeze({ x: 76, y: 66, width: 1648, height: 1068 });
+const MAP_RENDER_SCALE = Object.freeze({ x: MAP_RENDER_BOUNDS.width / 1800, y: MAP_RENDER_BOUNDS.height / 1200 });
+function applyMapTransform(ctx) {
+    ctx.translate(MAP_RENDER_BOUNDS.x, MAP_RENDER_BOUNDS.y);
+    ctx.scale(MAP_RENDER_SCALE.x, MAP_RENDER_SCALE.y);
+}
+function getCanvasTheme() {
+    return globalThis.document?.documentElement?.dataset?.theme === 'light' ? 'light' : 'dark';
+}
+function getMapPalette() {
+    if (getCanvasTheme() === 'light') return {
+        surface: ['#f8fbf9', '#e4eee9'], regionA: '#edf4f0', regionB: '#e7f0eb',
+        edge: 'rgba(58,88,77,.34)', label: 'rgba(48,72,65,.58)', frame: ['#dbe8e1','#b9cec4'],
+        rim: 'rgba(54,111,91,.58)', red: 'rgba(190,65,74,.22)', blue: 'rgba(53,105,177,.22)',
+        focus: '#9a6a20', hover: '#287d68'
+    };
+    return {
+        surface: ['#203344', '#142433'], regionA: '#1c3040', regionB: '#203747',
+        edge: 'rgba(157,190,202,.34)', label: 'rgba(206,224,229,.58)', frame: ['#304a5a','#142433'],
+        rim: 'rgba(105,213,190,.72)', red: 'rgba(255,91,103,.25)', blue: 'rgba(88,143,255,.26)',
+        focus: '#e6b85c', hover: '#67ddc0'
+    };
+}
+function traceFloatingMap(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(138,30); ctx.bezierCurveTo(360,8,545,28,720,20); ctx.lineTo(1060,24);
+    ctx.bezierCurveTo(1285,30,1480,5,1660,58); ctx.lineTo(1748,130);
+    ctx.bezierCurveTo(1780,300,1764,420,1782,590); ctx.lineTo(1750,880);
+    ctx.bezierCurveTo(1740,1035,1650,1158,1495,1170); ctx.lineTo(1180,1180);
+    ctx.bezierCurveTo(930,1160,720,1190,500,1172); ctx.lineTo(210,1152);
+    ctx.bezierCurveTo(72,1140,28,1030,32,900); ctx.lineTo(18,610);
+    ctx.bezierCurveTo(35,420,18,280,52,145); ctx.bezierCurveTo(68,82,92,48,138,30);
+    ctx.closePath();
+}
+function drawPolygon(ctx,x,y,radius,sides,rotation=-Math.PI/2) {
+    ctx.beginPath();
+    for(let i=0;i<sides;i++){const a=rotation+i*Math.PI*2/sides;const px=x+Math.cos(a)*radius;const py=y+Math.sin(a)*radius;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+    ctx.closePath();
+}
+function drawNodeGlyph(ctx,node,growing=false,progress=1) {
+    const owner=node.owner==='red'?'#ff6672':'#73a6ff';
+    const dark=node.owner==='red'?'#8f3442':'#315b9d';
+    const scale=growing?Math.max(.18,.72+progress*.28):1;
+    ctx.save();ctx.translate(node.x,node.y);ctx.scale(scale,scale);ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.shadowColor=owner;ctx.shadowBlur=growing?14:(node.isRoot?9:3);
+    if(node.isRoot){
+        drawPolygon(ctx,0,0,17,8,Math.PI/8);ctx.fillStyle=dark;ctx.fill();ctx.strokeStyle='#e8f5f4';ctx.lineWidth=2.2;ctx.stroke();
+        ctx.shadowBlur=0;drawPolygon(ctx,0,0,10.5,8,Math.PI/8);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='rgba(255,255,255,.72)';ctx.lineWidth=1;ctx.stroke();
+        ctx.beginPath();ctx.arc(0,0,3.1,0,Math.PI*2);ctx.fillStyle='#f4ffff';ctx.fill();
+        ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(5,0);ctx.moveTo(0,-5);ctx.lineTo(0,5);ctx.stroke();
+    }else if((node.childrenIds?.length||0)>=3){
+        drawPolygon(ctx,0,0,16,6,Math.PI/6);ctx.fillStyle='#263847';ctx.fill();ctx.strokeStyle='#e6bd68';ctx.lineWidth=3;ctx.stroke();
+        ctx.shadowBlur=0;drawPolygon(ctx,0,0,9,6,Math.PI/6);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#fff1c9';ctx.lineWidth=1.1;ctx.stroke();
+    }else if((node.childrenIds?.length||0)===0){
+        ctx.beginPath();ctx.moveTo(0,-12);ctx.bezierCurveTo(13,-7,13,7,0,12);ctx.bezierCurveTo(-13,7,-13,-7,0,-12);ctx.closePath();
+        ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#e8f5f4';ctx.lineWidth=1.6;ctx.stroke();
+        ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(0,-8);ctx.quadraticCurveTo(2,0,0,8);ctx.strokeStyle=dark;ctx.lineWidth=1.5;ctx.stroke();
+    }else{
+        drawPolygon(ctx,0,0,10.5,6,Math.PI/6);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#e8f5f4';ctx.lineWidth=1.7;ctx.stroke();
+        ctx.shadowBlur=0;ctx.beginPath();ctx.arc(0,0,2.3,0,Math.PI*2);ctx.fillStyle='#f5ffff';ctx.fill();
+    }
+    ctx.restore();
+}
+
+
 export class CanvasDrawer {
     constructor(canvasId) {
         this.canvas = document.getElementById(canvasId);
@@ -96,90 +161,59 @@ export class CanvasDrawer {
     getLogicalPoint(clientX, clientY) {
         const rect = this.canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return null;
-        return {
-            x: (clientX - rect.left) * this.logicalWidth / rect.width,
-            y: (clientY - rect.top) * this.logicalHeight / rect.height
-        };
+        const displayX=(clientX-rect.left)*this.logicalWidth/rect.width;
+        const displayY=(clientY-rect.top)*this.logicalHeight/rect.height;
+        const bounds=MAP_RENDER_BOUNDS;
+        if(displayX<bounds.x||displayX>bounds.x+bounds.width||displayY<bounds.y||displayY>bounds.y+bounds.height)return null;
+        return {x:(displayX-bounds.x)/MAP_RENDER_SCALE.x,y:(displayY-bounds.y)/MAP_RENDER_SCALE.y};
     }
 
     renderMap(areas, redBaseId = null, blueBaseId = null, shortEdges = [], legalAreaIds = new Set(), hoverAreaId = null, highlightAreaId = null) {
-        const ctx = this.mapCtx;
-        ctx.clearRect(0, 0, this.mapCanvas.width, this.mapCanvas.height);
+        const ctx=this.mapCtx,palette=getMapPalette();
+        ctx.clearRect(0,0,this.mapCanvas.width,this.mapCanvas.height);
+        const atmosphere=ctx.createRadialGradient(900,560,80,900,600,920);
+        atmosphere.addColorStop(0,getCanvasTheme()==='light'?'#edf4f0':'#172b3b');
+        atmosphere.addColorStop(1,getCanvasTheme()==='light'?'#dce7e1':'#091522');
+        ctx.fillStyle=atmosphere;ctx.fillRect(0,0,this.mapCanvas.width,this.mapCanvas.height);
 
-        // Keep the original board palette independent from the application UI theme.
-        // The board remains white in both light and dark interface modes.
-        ctx.strokeStyle = '#eee';
-        ctx.lineWidth = 1;
-        for (let i = 0; i < this.canvas.width; i += 50) {
-            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, this.canvas.height); ctx.stroke();
-        }
-        for (let i = 0; i < this.canvas.height; i += 50) {
-            ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(this.canvas.width, i); ctx.stroke();
-        }
+        // Decorative floating perimeter; it never clips or redefines logical cells.
+        ctx.save();traceFloatingMap(ctx);
+        ctx.shadowColor=getCanvasTheme()==='light'?'rgba(32,67,53,.22)':'rgba(0,0,0,.55)';
+        ctx.shadowBlur=34;ctx.shadowOffsetY=18;
+        const frame=ctx.createLinearGradient(120,20,1640,1160);
+        frame.addColorStop(0,palette.frame[0]);frame.addColorStop(1,palette.frame[1]);
+        ctx.fillStyle=frame;ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+        ctx.strokeStyle=palette.rim;ctx.lineWidth=3;ctx.stroke();ctx.restore();
 
-        areas.forEach(area => {
-            const pts = area.vertices;
-            if (pts.length < 3) return;
-            ctx.beginPath();
-            ctx.moveTo(pts[0][0], pts[0][1]);
-            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-            ctx.closePath();
-
-            if (area.id === redBaseId) ctx.fillStyle = 'rgba(255, 0, 0, 0.25)';
-            else if (area.id === blueBaseId) ctx.fillStyle = 'rgba(0, 0, 255, 0.25)';
-            else ctx.fillStyle = '#f8f9fa';
+        ctx.save();applyMapTransform(ctx);
+        const surface=ctx.createLinearGradient(0,0,1800,1200);
+        surface.addColorStop(0,palette.surface[0]);surface.addColorStop(1,palette.surface[1]);
+        ctx.fillStyle=surface;ctx.fillRect(0,0,1800,1200);
+        areas.forEach(area=>{
+            const pts=area.vertices;if(!pts||pts.length<3)return;
+            ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+            for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();
+            if(area.id===redBaseId)ctx.fillStyle=palette.red;
+            else if(area.id===blueBaseId)ctx.fillStyle=palette.blue;
+            else ctx.fillStyle=area.id%2===0?palette.regionA:palette.regionB;
             ctx.fill();
-
-            // Legal destinations receive a translucent teal overlay. Because it is
-            // composited over the base fill, red/blue base identity remains visible.
-            if (legalAreaIds?.has(area.id)) {
-                ctx.fillStyle = 'rgba(25, 178, 145, 0.30)';
-                ctx.fill();
-            }
-            if (area.id === highlightAreaId) {
-                ctx.fillStyle = 'rgba(236, 174, 65, 0.28)';
-                ctx.fill();
-            }
-
-            ctx.strokeStyle = area.id === highlightAreaId
-                ? '#d18a16'
-                : area.id === hoverAreaId ? '#087f70' : '#333';
-            ctx.lineWidth = area.id === highlightAreaId ? 6 : area.id === hoverAreaId ? 5 : 2;
-            ctx.stroke();
+            if(legalAreaIds?.has(area.id)){ctx.fillStyle='rgba(25, 178, 145, 0.30)';ctx.fill();}
+            if(area.id===highlightAreaId){ctx.fillStyle='rgba(236, 174, 65, 0.28)';ctx.fill();}
+            ctx.strokeStyle=area.id===highlightAreaId?palette.focus:area.id===hoverAreaId?palette.hover:palette.edge;
+            ctx.lineWidth=area.id===highlightAreaId?5:area.id===hoverAreaId?3.5:1.5;ctx.stroke();
         });
-
-        ctx.save();
-        ctx.strokeStyle = '#ff0000';
-        ctx.lineWidth = 4;
-        for (const edge of shortEdges) {
-            ctx.beginPath();
-            ctx.moveTo(edge.p1[0], edge.p1[1]);
-            ctx.lineTo(edge.p2[0], edge.p2[1]);
-            ctx.stroke();
-        }
+        ctx.save();ctx.strokeStyle=getCanvasTheme()==='light'?'rgba(140,85,68,.85)':'rgba(255,126,113,.9)';ctx.lineWidth=3;ctx.lineCap='round';
+        for(const edge of shortEdges){ctx.beginPath();ctx.moveTo(edge.p1[0],edge.p1[1]);ctx.lineTo(edge.p2[0],edge.p2[1]);ctx.stroke();}
         ctx.restore();
-
-        areas.forEach(area => {
-            const pts = area.vertices;
-            if (pts.length < 3) return;
-            let maxDist = 0;
-            const cx = area.center[0];
-            const cy = area.center[1];
-            for (const p of pts) {
-                const dist = Math.hypot(p[0] - cx, p[1] - cy);
-                if (dist > maxDist) maxDist = dist;
-            }
-            const fontSize = Math.min(16, Math.max(10, maxDist * 0.6));
-            ctx.fillStyle = '#333';
-            ctx.font = `${fontSize}px Arial`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(`区域 ${area.id}`, area.center[0], area.center[1]);
+        areas.forEach(area=>{
+            const pts=area.vertices;if(!pts||pts.length<3)return;
+            let maxDist=0;for(const p of pts)maxDist=Math.max(maxDist,Math.hypot(p[0]-area.center[0],p[1]-area.center[1]));
+            const fontSize=Math.min(15,Math.max(9,maxDist*.55));
+            ctx.fillStyle=palette.label;ctx.font=`600 ${fontSize}px system-ui,sans-serif`;
+            ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(area.id),area.center[0],area.center[1]);
         });
-
-        // Composite the freshly rendered static map onto the visible canvas.
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        this.ctx.drawImage(this.mapCanvas, 0, 0);
+        ctx.restore();
+        this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);this.ctx.drawImage(this.mapCanvas,0,0);
     }
 
     _getPortalRoute(startAreaId, endAreaId, portals) {
@@ -282,6 +316,8 @@ export class CanvasDrawer {
         // drawing the current position, so destroyed nodes/edges cannot persist.
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         if (this.mapCanvas) ctx.drawImage(this.mapCanvas, 0, 0);
+        ctx.save();
+        applyMapTransform(ctx);
         const alive = nodes.filter(n => !n.isDestroyed);
 
         if (dyingNodes && dyingNodes.length > 0) {
@@ -356,34 +392,16 @@ export class CanvasDrawer {
             const style = animationState?.style || 'B';
             const eased = style === 'A' ? progress : 1 - Math.pow(1 - progress, style === 'C' ? 4 : 3);
             ctx.save();
-            if (growing) { ctx.globalAlpha = Math.max(style === 'A' ? 0.45 : 0.15, progress); if (style !== 'A') { ctx.shadowColor = node.owner === 'red' ? '#ff7777' : '#7da4ff'; ctx.shadowBlur = style === 'C' ? 28 : 16; } }
-            if (growing && style === 'C') { ctx.beginPath(); ctx.arc(node.x, node.y, 12 + (1 - progress) * 20, 0, Math.PI * 2); ctx.strokeStyle = node.owner === 'red' ? 'rgba(255,119,119,.65)' : 'rgba(125,164,255,.65)'; ctx.lineWidth = 2.5 * (1 - progress); ctx.stroke(); }
-            ctx.beginPath();
-            ctx.arc(node.x, node.y, growing ? 12 * eased : 12, 0, Math.PI * 2);
-            ctx.fillStyle = node.owner === 'red' ? '#ff4d4d' : '#4d79ff';
-            ctx.fill();
-            ctx.strokeStyle = '#000';
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
+            if(growing){ctx.globalAlpha=Math.max(style==='A'?.45:.15,progress);if(style==='C'){ctx.beginPath();ctx.arc(node.x,node.y,18+(1-progress)*22,0,Math.PI*2);ctx.strokeStyle=node.owner==='red'?'rgba(255,119,119,.62)':'rgba(125,164,255,.62)';ctx.lineWidth=2*(1-progress);ctx.stroke();}}
+            drawNodeGlyph(ctx,node,growing,eased);
             ctx.restore();
 
-            const childCount = node.childrenIds?.length || 0;
-            if (!node.isRoot && childCount >= 2) {
-                ctx.beginPath();
-                ctx.arc(node.x, node.y, childCount >= 3 ? 18 : 16, 0, Math.PI * 2);
-                ctx.strokeStyle = childCount >= 3 ? '#d7a744' : '#f0d28a';
-                ctx.lineWidth = childCount >= 3 ? 3 : 2;
-                ctx.stroke();
-                if (childCount >= 3) {
-                    ctx.save(); ctx.fillStyle = '#5b4215'; ctx.font = 'bold 9px Arial';
-                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('堡', node.x, node.y); ctx.restore();
-                }
-            }
             if (node.isFrozen) this._drawFrozenEffect(node,
                 animationState?.type === 'freeze' && animationState.nodeId === node.id ? animationState.progress : null,
                 animationState?.style || 'B');
         });
         if (combatState?.type === 'combat' && combatState.event) this._drawCombatEffect(combatState);
+        ctx.restore();
     }
 
     _drawCombatEffect(combatState) {

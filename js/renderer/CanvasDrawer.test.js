@@ -209,3 +209,26 @@ test('AI target areas receive a distinct amber overlay and border', () => {
     assert.equal(calls.filter(call => call.name === 'fill').length, 2,
         'the normal area fill and AI target overlay are composited separately');
 });
+
+
+test('map renderer creates an organic floating frame and an inset logical surface',()=>{
+    const {drawer,calls}=createDrawer();
+    drawer.renderMap([{id:1,vertices:[[0,0],[1800,0],[1800,1200],[0,1200]],center:[900,600]}]);
+    assert.ok(calls.some(call=>call.name==='translate'&&call.args[0]===76&&call.args[1]===66));
+    assert.ok(calls.some(call=>call.name==='scale'));
+    assert.ok(calls.some(call=>call.name==='bezierCurveTo'));
+});
+
+test('pointer positions outside the rendered logical surface are rejected',()=>{
+    const drawer=Object.create(CanvasDrawer.prototype);
+    Object.assign(drawer,{canvas:{getBoundingClientRect:()=>({left:100,top:50,width:900,height:600})},logicalWidth:1800,logicalHeight:1200});
+    assert.equal(drawer.getLogicalPoint(110,60),null);
+});
+
+test('pointer positions inside the inset surface map to original logical coordinates',()=>{
+    const drawer=Object.create(CanvasDrawer.prototype);
+    Object.assign(drawer,{canvas:{getBoundingClientRect:()=>({left:100,top:50,width:900,height:600})},logicalWidth:1800,logicalHeight:1200});
+    const point=drawer.getLogicalPoint(550,350);
+    assert.ok(Math.abs(point.x-900)<1e-9);
+    assert.ok(Math.abs(point.y-600)<1e-9);
+});
