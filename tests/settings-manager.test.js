@@ -14,3 +14,6 @@ test('migrates the legacy disabled-animation preference to minimal style',()=>{c
 
 test('persists reduced-motion preference and defaults older settings to false',()=>{const storage=new MemoryStorage();storage.setItem('treeGrow:settings',JSON.stringify({version:1,settings:{theme:'dark',animationStyle:'B'}}));const restored=new SettingsManager({storage});assert.equal(restored.get('reduceMotion'),false);restored.set('reduceMotion',true);assert.equal(new SettingsManager({storage}).get('reduceMotion'),true);});
 test('rejects non-boolean reduced-motion values',()=>{const manager=new SettingsManager({storage:new MemoryStorage()});assert.throws(()=>manager.set('reduceMotion','yes'));});
+
+test('supports and persists the System theme preference',()=>{const storage=new MemoryStorage(),manager=new SettingsManager({storage});assert.equal(manager.get('theme'),'dark');manager.set('theme','system');assert.equal(new SettingsManager({storage}).get('theme'),'system');const imported=new SettingsManager({storage:new MemoryStorage()});imported.import(manager.export());assert.equal(imported.get('theme'),'system');});
+test('rejects unsupported theme preferences',()=>{const manager=new SettingsManager({storage:new MemoryStorage()});assert.throws(()=>manager.set('theme','auto'));});
