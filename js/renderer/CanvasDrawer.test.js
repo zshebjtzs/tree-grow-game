@@ -9,6 +9,12 @@ function createDrawer() {
         get(target, property) {
             if (property in target) return target[property];
             if (property === 'calls') return calls;
+            if (property === 'createRadialGradient' || property === 'createLinearGradient') {
+                return (...args) => {
+                    calls.push({ name: property, args });
+                    return { addColorStop: (...stopArgs) => calls.push({ name: 'addColorStop', args: stopArgs }) };
+                };
+            }
             return (...args) => calls.push({ name: property, args });
         },
         set(target, property, value) {
