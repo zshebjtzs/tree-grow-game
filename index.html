@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="dark" data-theme-preference="dark">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta id="browser-theme-color" name="theme-color" content="#101722"><title>生长树：图论</title>
-<script>try{const saved=JSON.parse(localStorage.getItem("treeGrow:settings")||"null");document.documentElement.dataset.theme=saved?.version===1&&saved?.settings?.theme==="light"?"light":saved?.version===1&&saved?.settings?.theme==="dark"?"dark":localStorage.getItem("treeGrow:theme")==="light"?"light":"dark"}catch{}</script>
-<link rel="stylesheet" href="./css/style.css">
+<script>try{const saved=JSON.parse(localStorage.getItem("treeGrow:settings")||"null");const preference=saved?.version===1&&["system","dark","light"].includes(saved?.settings?.theme)?saved.settings.theme:(["dark","light"].includes(localStorage.getItem("treeGrow:theme"))?localStorage.getItem("treeGrow:theme"):"dark");const resolved=preference==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):preference;document.documentElement.dataset.theme=resolved;document.documentElement.dataset.themePreference=preference;document.getElementById("browser-theme-color").content=resolved==="light"?"#f2f5f3":"#101722"}catch{}</script>
+<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
 <main id="app">
@@ -12,7 +12,7 @@
 <div class="menu-orbit menu-orbit-one" aria-hidden="true"></div><div class="menu-orbit menu-orbit-two" aria-hidden="true"></div>
 <div class="menu-content">
 <div class="menu-top-actions"><button class="toolbar-button settings-open-btn" type="button" data-open-settings aria-haspopup="dialog">全局设置</button><div class="theme-toggle-host menu-theme-host" data-theme-host="menu"><button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换到浅色主题" aria-pressed="false" title="切换到浅色主题"><span class="theme-toggle-icon" aria-hidden="true">☀</span><span class="theme-toggle-label">浅色</span></button></div></div>
-<div class="game-mark" aria-hidden="true"><span></span><span></span><span></span><i></i></div>
+<img class="game-mark game-mark-image brand-logo" alt="" aria-hidden="true">
 <p class="eyebrow">A GRAPH-BASED TERRITORY STRATEGY GAME</p>
 <h1>生长树<span>：图论</span></h1>
 <p class="menu-subtitle">生长你的树，连接你的领地，寻找对手结构中的弱点。</p>
@@ -32,9 +32,9 @@
 </section>
 <footer class="menu-footer"><span>TREE GROW · STRATEGY / GRAPH THEORY</span><nav class="menu-links" aria-label="项目链接"><a href="https://github.com/zshebjtzs/tree-grow-game" target="_blank" rel="noopener noreferrer">项目仓库</a><a href="https://github.com/zshebjtzs" target="_blank" rel="noopener noreferrer">开发者 GitHub</a></nav></footer>
 </div></section>
-<section id="tutorial-screen" class="tutorial-screen" hidden>
+<section id="tutorial-screen" class="tutorial-screen" aria-labelledby="tutorial-screen-title" hidden>
 <header class="tutorial-header">
-<div><p class="eyebrow">INTERACTIVE TUTORIAL</p><h1>从零学会生长树</h1></div>
+<div><p class="eyebrow">INTERACTIVE TUTORIAL</p><h1 id="tutorial-screen-title">从零学会生长树</h1></div>
 <div class="tutorial-header-actions"><span id="tutorial-progress">第 1 / 10 节</span><button id="tutorial-exit" class="toolbar-button">退出教程</button><div class="theme-toggle-host" data-theme-host="tutorial"></div></div>
 </header>
 <div class="tutorial-layout">
@@ -51,10 +51,10 @@
 </aside>
 </div>
 </section>
-<section id="setup-screen" class="app-screen setup-screen" hidden>
+<section id="setup-screen" class="app-screen setup-screen" aria-labelledby="setup-title" hidden>
 <div class="setup-card">
 <div class="setup-topbar"><button id="back-to-menu-btn" class="back-link">← 返回主菜单</button><div class="theme-toggle-host" data-theme-host="setup"></div></div>
-<p class="eyebrow">NEW MATCH</p><h1>对局配置</h1><p class="setup-description">选择游戏模式、配置双方控制方式与地图，开始一场新的对局。</p>
+<p class="eyebrow">NEW MATCH</p><h1 id="setup-title">对局配置</h1><p class="setup-description">选择游戏模式、配置双方控制方式与地图，开始一场新的对局。</p>
 <section class="mode-setup-panel" aria-labelledby="mode-setup-title">
 <div class="map-setup-heading"><span class="map-setup-kicker">GAME MODE</span><h2 id="mode-setup-title">游戏模式</h2></div>
 <div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option></select></div>
@@ -105,9 +105,9 @@
 <div class="setup-note"><span class="status-dot"></span> 双方基地仍由玩家依次部署；AI 仅在正式对局开始后行动。</div>
 <button id="start-game-btn" class="button button-primary setup-start">创建对局 <span>→</span></button>
 </div></section>
-<section id="game-screen" class="game-screen" hidden>
+<section id="game-screen" class="game-screen" aria-label="正在进行的对局" hidden>
 <header id="ui-header" class="game-header">
-    <div class="game-brand"><span class="brand-symbol">枝</span><div><strong>生长树：图论</strong><small>STRATEGY MATCH</small></div><nav class="game-menu-links" aria-label="项目链接"><a href="https://github.com/zshebjtzs/tree-grow-game" target="_blank" rel="noopener noreferrer">项目仓库</a><a href="https://github.com/zshebjtzs" target="_blank" rel="noopener noreferrer">开发者 GitHub</a></nav></div>
+    <div class="game-brand"><img class="brand-symbol brand-logo" alt="" aria-hidden="true"><div><strong>生长树：图论</strong><small>STRATEGY MATCH</small></div><nav class="game-menu-links" aria-label="项目链接"><a href="https://github.com/zshebjtzs/tree-grow-game" target="_blank" rel="noopener noreferrer">项目仓库</a><a href="https://github.com/zshebjtzs" target="_blank" rel="noopener noreferrer">开发者 GitHub</a></nav></div>
     <div class="game-header-actions">
         <div class="turn-controls">
             <div class="audio-controls" aria-label="音效设置"><button id="audio-mute-btn" class="toolbar-button audio-mute-button" type="button" aria-pressed="false">音效：开</button><label class="audio-volume-label" for="audio-volume">音量</label><input id="audio-volume" class="audio-volume" type="range" min="0" max="1" step="0.05" value="0.32" aria-label="音效音量"></div>
@@ -153,7 +153,7 @@
     <div id="turnIndicator" class="turn-indicator">准备开局</div>
 </div>
 </section>
-<section id="result-screen" class="app-screen result-screen" hidden>
+<section id="result-screen" class="app-screen result-screen" aria-labelledby="result-title" hidden>
 <div class="result-shell">
 <div class="theme-toggle-host result-theme-host" data-theme-host="result"></div>
 <header class="result-hero"><p class="eyebrow">MATCH COMPLETE</p><h1 id="result-title">对局结束</h1><p id="result-subtitle" class="result-subtitle"></p><div id="result-meta" class="result-meta"></div></header>
@@ -224,7 +224,7 @@
     </details>
 </div>
 </section>
-<div id="global-settings-modal" class="settings-modal" hidden><div class="settings-backdrop" data-close-settings></div><section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1"><header class="settings-dialog-header"><div><p class="eyebrow">PREFERENCES</p><h2 id="settings-title">全局设置</h2></div><button id="settings-close-btn" class="icon-button" type="button" aria-label="关闭设置">×</button></header><div class="settings-dialog-body"><section class="settings-group"><h3>显示与视觉</h3><label class="settings-row" for="setting-theme"><span><strong>主题模式</strong><small>应用于所有游戏界面</small></span><select id="setting-theme"><option value="dark">深色</option><option value="light">浅色</option></select></label><label class="settings-row settings-select-row" for="setting-animation-style"><span><strong>动效风格</strong><small>仅改变动画表现强度；对局与回放统一生效</small></span><select id="setting-animation-style" aria-describedby="setting-animation-description"><option value="A">A. 极简即时型</option><option value="B" selected>B. 策略表现型（默认）</option><option value="C">C. 沉浸表现型</option></select></label><p id="setting-animation-description" class="settings-description">极简即时型：动画短、反馈直接，强调操作效率。策略表现型：普通操作简洁，重要战斗事件有更丰富的表现。沉浸表现型：大部分操作都有明显动画，强调游戏世界的表现力。</p></section><section class="settings-group"><h3>音效</h3><label class="settings-row" for="setting-sound"><span><strong>音效开关</strong><small>控制对局与回放的全部音效</small></span><input id="setting-sound" type="checkbox" class="settings-checkbox"></label><label class="settings-row settings-volume-row" for="setting-volume"><span><strong>音量</strong><small id="setting-volume-value">32%</small></span><input id="setting-volume" type="range" min="0" max="1" step="0.01"></label></section><section class="settings-group settings-management"><h3>设置管理</h3><div class="settings-management-actions"><button id="settings-export-btn" class="toolbar-button" type="button">导出设置</button><button id="settings-import-btn" class="toolbar-button" type="button">导入设置</button><button id="settings-reset-btn" class="toolbar-button" type="button">恢复默认</button><input id="settings-import-file" type="file" accept=".json,application/json" hidden></div></section></div><p id="settings-status" class="settings-status" role="status" aria-live="polite"></p></section></div>
+<div id="global-settings-modal" class="settings-modal" hidden><div class="settings-backdrop" data-close-settings></div><section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1"><header class="settings-dialog-header"><div><p class="eyebrow">PREFERENCES</p><h2 id="settings-title">全局设置</h2></div><button id="settings-close-btn" class="icon-button" type="button" aria-label="关闭设置">×</button></header><div class="settings-dialog-body"><section class="settings-group"><h3>显示与视觉</h3><label class="settings-row" for="setting-theme"><span><strong>主题模式</strong><small>应用于所有游戏界面</small></span><select id="setting-theme"><option value="system">跟随系统</option><option value="dark">深色</option><option value="light">浅色</option></select></label><label class="settings-row settings-select-row" for="setting-animation-style"><span><strong>动效风格</strong><small>仅改变动画表现强度；对局与回放统一生效</small></span><select id="setting-animation-style" aria-describedby="setting-animation-description"><option value="A">A. 极简即时型</option><option value="B" selected>B. 策略表现型（默认）</option><option value="C">C. 沉浸表现型</option></select></label><p id="setting-animation-description" class="settings-description">极简即时型：动画短、反馈直接，强调操作效率。策略表现型：普通操作简洁，重要战斗事件有更丰富的表现。沉浸表现型：大部分操作都有明显动画，强调游戏世界的表现力。</p></section><label class="settings-row" for="setting-reduce-motion"><span><strong>减少动态效果</strong><small>关闭非必要动画；同时尊重系统的减少动态效果偏好</small></span><input id="setting-reduce-motion" type="checkbox" class="settings-checkbox"></label></section><section class="settings-group"><h3>音效</h3><label class="settings-row" for="setting-sound"><span><strong>音效开关</strong><small>控制对局与回放的全部音效</small></span><input id="setting-sound" type="checkbox" class="settings-checkbox"></label><label class="settings-row settings-volume-row" for="setting-volume"><span><strong>音量</strong><small id="setting-volume-value">32%</small></span><input id="setting-volume" type="range" min="0" max="1" step="0.01"></label></section><section class="settings-group settings-management"><h3>设置管理</h3><div class="settings-management-actions"><button id="settings-export-btn" class="toolbar-button" type="button">导出设置</button><button id="settings-import-btn" class="toolbar-button" type="button">导入设置</button><button id="settings-reset-btn" class="toolbar-button" type="button">恢复默认</button><input id="settings-import-file" type="file" accept=".json,application/json" hidden></div></section></div><p id="settings-status" class="settings-status" role="status" aria-live="polite"></p></section></div>
 </main>
 <script type="module" src="./js/main.js"></script>
 </body></html>

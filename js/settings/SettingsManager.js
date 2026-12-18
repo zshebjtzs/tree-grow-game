@@ -1,11 +1,12 @@
 const SETTINGS_VERSION=1;
-export const DEFAULT_SETTINGS=Object.freeze({theme:'dark',animationStyle:'B',soundEnabled:true,soundVolume:0.32});
+export const DEFAULT_SETTINGS=Object.freeze({theme:'dark',animationStyle:'B',reduceMotion:false,soundEnabled:true,soundVolume:0.32});
 const STORAGE_KEY='treeGrow:settings',LEGACY_THEME_KEY='treeGrow:theme';
 function isPlainObject(v){return v!==null&&typeof v==='object'&&!Array.isArray(v);}
 function normalizeSetting(key,value){
  switch(key){
-  case 'theme':if(value!=='dark'&&value!=='light')throw new TypeError('主题设置无效');return value;
+  case 'theme':if(!['system','dark','light'].includes(value))throw new TypeError('主题设置无效');return value;
   case 'animationStyle':if(!['A','B','C'].includes(value))throw new TypeError('动效风格必须是 A、B 或 C');return value;
+  case 'reduceMotion':if(typeof value!=='boolean')throw new TypeError('减少动态效果设置必须是布尔值');return value;
   case 'soundEnabled':if(typeof value!=='boolean')throw new TypeError(`设置 ${key} 必须是布尔值`);return value;
   case 'soundVolume':if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>1)throw new RangeError('音量必须是 0 到 1 之间的数字');return value;
   default:return undefined;

@@ -9,6 +9,12 @@ function createDrawer() {
         get(target, property) {
             if (property in target) return target[property];
             if (property === 'calls') return calls;
+            if (property === 'createRadialGradient' || property === 'createLinearGradient') {
+                return (...args) => {
+                    calls.push({ name: property, args });
+                    return { addColorStop: (...stopArgs) => calls.push({ name: 'addColorStop', args: stopArgs }) };
+                };
+            }
             return (...args) => calls.push({ name: property, args });
         },
         set(target, property, value) {
@@ -88,8 +94,8 @@ test('legal destination areas receive a translucent teal polygon overlay', () =>
         change.property === 'fillStyle' &&
         change.value === 'rgba(25, 178, 145, 0.30)'
     ));
-    assert.equal(calls.filter(call => call.name === 'fill').length, 2,
-        'the base fill and legal overlay are composited separately');
+    assert.equal(calls.filter(call => call.name === 'fill').length, 3,
+        'the floating frame, base area, and legal overlay are composited separately');
 });
 
 test('canvas display size fits the available viewport without changing logical resolution', () => {
@@ -204,8 +210,34 @@ test('AI target areas receive a distinct amber overlay and border', () => {
         change.value === 'rgba(236, 174, 65, 0.28)'
     ));
     assert.ok(styleChanges.some(change =>
-        change.property === 'strokeStyle' && change.value === '#d18a16'
+        change.property === 'strokeStyle' && change.value === '#e6b85c'
     ));
-    assert.equal(calls.filter(call => call.name === 'fill').length, 2,
-        'the normal area fill and AI target overlay are composited separately');
+    assert.equal(calls.filter(call => call.name === 'fill').length, 3,
+        'the floating frame, normal area fill, and AI target overlay are composited separately');
 });
+
+
+test('map renderer creates an organic floating frame and an inset logical surface',()=>{
+    const {drawer,calls}=createDrawer();
+    drawer.renderMap([{id:1,vertices:[[0,0],[1800,0],[1800,1200],[0,1200]],center:[900,600]}]);
+    assert.ok(calls.some(call=>call.name==='translate'&&call.args[0]===76&&call.args[1]===66));
+    assert.ok(calls.some(call=>call.name==='scale'));
+    assert.ok(calls.some(call=>call.name==='bezierCurveTo'));
+});
+
+test('pointer positions outside the rendered logical surface are rejected',()=>{
+    const drawer=Object.create(CanvasDrawer.prototype);
+    Object.assign(drawer,{canvas:{getBoundingClientRect:()=>({left:100,top:50,width:900,height:600})},logicalWidth:1800,logicalHeight:1200});
+    assert.equal(drawer.getLogicalPoint(110,60),null);
+});
+
+test('pointer positions inside the inset surface map to original logical coordinates',()=>{
+    const drawer=Object.create(CanvasDrawer.prototype);
+    Object.assign(drawer,{canvas:{getBoundingClientRect:()=>({left:100,top:50,width:900,height:600})},logicalWidth:1800,logicalHeight:1200});
+    const point=drawer.getLogicalPoint(550,350);
+    assert.ok(Math.abs(point.x-900)<1e-9);
+    assert.ok(Math.abs(point.y-600)<1e-9);
+});
+
+test('combat presentation draws a directional pulse and fortress degradation cue on existing graph edges',()=>{const {drawer,calls}=createDrawer();drawer.renderNodes([{id:1,x:100,y:100,owner:'red',parentId:null,isRoot:true,childrenIds:[2,3,4]},{id:2,x:140,y:100,owner:'red',parentId:1,childrenIds:[]}],null,[],{},null,{type:'combat',progress:.5,event:{allNodes:[{id:1,x:100,y:100,parentId:null,childrenIds:[2,3,4]},{id:2,x:140,y:100,parentId:1,childrenIds:[]}],affectedNodes:[{id:2,x:140,y:100,parentId:1}],attacker:{id:2,x:140,y:100},defender:{id:2,x:140,y:100},freezeTarget:{id:1,x:100,y:100,childrenIds:[2,3,4]}}});assert.ok(calls.some(call=>call.name==='arc'));assert.ok(calls.some(call=>call.name==='fill'));});
+test('fortress growth renders a segmented assembly cue',()=>{const {drawer,calls}=createDrawer();drawer.renderNodes([{id:1,x:100,y:100,owner:'red',parentId:2,isRoot:false,childrenIds:[3,4,5]},{id:2,x:60,y:100,owner:'red',parentId:null,isRoot:true,childrenIds:[1]}],null,[],{}, {type:'growth',nodeId:1,progress:.5,style:'B'});assert.ok(calls.filter(call=>call.name==='arc').length>=6);});

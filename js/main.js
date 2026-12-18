@@ -1,4 +1,5 @@
 // js/main.js
+import { ASSETS } from './config/assets.js';
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
 import { MatchLifecycle } from './app/MatchLifecycle.js';
@@ -41,6 +42,9 @@ import { SettingsManager } from './settings/SettingsManager.js';
 import { MatchClock } from './clock/MatchClock.js';
 import { LayoutPreferences } from './app/LayoutPreferences.js';
 import { CLOCK_PRESETS, normalizeClockConfig, createClockSaveData } from './clock/ClockConfig.js';
+
+// Apply shared brand assets to every UI entry point.
+document.querySelectorAll('.brand-logo').forEach(image => { image.src = ASSETS.brand.logo; });
 
 // 1. 初始化各模块
 
@@ -219,10 +223,17 @@ rulesetRegistry.register(CLASSIC_RULESET);
 rulesetRegistry.register(QUICK_RULESET);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
+const colorSchemePreference = globalThis.matchMedia?.('(prefers-color-scheme: light)');
 let settingsManager = null;
+function resolveTheme(preference) {
+    if (preference === 'system') return colorSchemePreference?.matches ? 'light' : 'dark';
+    return preference === 'light' ? 'light' : 'dark';
+}
 function applyTheme(theme, persist = true) {
-    const normalizedTheme = theme === 'light' ? 'light' : 'dark';
+    const preference = ['system', 'light', 'dark'].includes(theme) ? theme : 'dark';
+    const normalizedTheme = resolveTheme(preference);
     document.documentElement.dataset.theme = normalizedTheme;
+    document.documentElement.dataset.themePreference = preference;
     const browserThemeColor = document.getElementById('browser-theme-color');
     if (browserThemeColor) browserThemeColor.content = normalizedTheme === 'light' ? '#f2f5f3' : '#101722';
     if (themeToggle) {
@@ -234,11 +245,13 @@ function applyTheme(theme, persist = true) {
         themeToggle.querySelector('.theme-toggle-label').textContent = isLight ? '深色' : '浅色';
     }
     if (persist) {
-        try { localStorage.setItem(THEME_STORAGE_KEY, normalizedTheme); }
-        catch (error) { console.warn('保存主题偏好失败：', error); }
+        try {
+            if (preference === 'system') localStorage.removeItem(THEME_STORAGE_KEY);
+            else localStorage.setItem(THEME_STORAGE_KEY, preference);
+        } catch (error) { console.warn('保存主题偏好失败：', error); }
     }
 }
-applyTheme(document.documentElement.dataset.theme, false);
+applyTheme(document.documentElement.dataset.themePreference || document.documentElement.dataset.theme, false);
 
 function mountThemeToggle() {
     const activeScreen = document.querySelector('#app > section:not([hidden])');
@@ -633,9 +646,17 @@ presentation = new PresentationController({ render: () => renderGame() });
 const ruleEventPresenters = new RuleEventPresenterRegistry();
 ruleEventPresenters.register({ modeId: CLASSIC_MODE.id, eventType: 'combat', presenter: new ClassicCombatEventPresenter() });
 const audio = new AudioController();
-function applyGlobalSetting(key, value) {
-    if (key === 'theme') applyTheme(value, false);
+const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+function applyGlobalSetting(key, value, reason) {
+    if (key === 'theme') {
+        applyTheme(value, false);
+        if (reason !== 'initialize') {
+            if (!gameScreen.hidden) renderGame();
+            redrawReplayForTheme();
+        }
+    }
     else if (key === 'animationStyle') { const style = normalizeAnimationStyle(value); presentation.setStyle(style); replayAnimationController?.setStyle(style); document.documentElement.dataset.animationStyle = style; }
+    else if (key === 'reduceMotion') { const enabled = Boolean(value) || prefersReducedMotion(); presentation.setReducedMotion(enabled); replayAnimationController?.setEnabled(!enabled); document.documentElement.dataset.reduceMotion = String(enabled); }
     else if (key === 'soundEnabled') { audio.setMuted(!value); syncAudioControls(); }
     else if (key === 'soundVolume') { audio.setVolume(value); syncAudioControls(); }
 }
@@ -715,17 +736,31 @@ document.addEventListener('keydown', event => {
 }, { capture: true });
 syncAudioControls();
 settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
+colorSchemePreference?.addEventListener?.('change', () => {
+    if (settingsManager.get('theme') === 'system') {
+        applyTheme('system', false);
+        renderGame();
+        redrawReplayForTheme();
+    }
+});
+const motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+motionPreference?.addEventListener?.('change', event => {
+    const enabled = settingsManager.get('reduceMotion') || event.matches;
+    presentation.setReducedMotion(enabled);
+    replayAnimationController?.setEnabled(!enabled);
+    document.documentElement.dataset.reduceMotion = String(enabled);
+});
 
 const settingsModal=document.getElementById('global-settings-modal'),settingsDialog=settingsModal?.querySelector('.settings-dialog');
-const settingsTheme=document.getElementById('setting-theme'),settingsAnimationStyle=document.getElementById('setting-animation-style'),settingsSound=document.getElementById('setting-sound'),settingsVolume=document.getElementById('setting-volume'),settingsVolumeValue=document.getElementById('setting-volume-value'),settingsStatus=document.getElementById('settings-status');
+const settingsTheme=document.getElementById('setting-theme'),settingsAnimationStyle=document.getElementById('setting-animation-style'),settingsReduceMotion=document.getElementById('setting-reduce-motion'),settingsSound=document.getElementById('setting-sound'),settingsVolume=document.getElementById('setting-volume'),settingsVolumeValue=document.getElementById('setting-volume-value'),settingsStatus=document.getElementById('settings-status');
 let settingsReturnFocus=null;
-function syncSettingsDialog(){if(!settingsManager)return;const v=settingsManager.getAll();settingsTheme.value=v.theme;settingsAnimationStyle.value=v.animationStyle;settingsSound.checked=v.soundEnabled;settingsVolume.value=String(v.soundVolume);settingsVolumeValue.textContent=`${Math.round(v.soundVolume*100)}%`;}
+function syncSettingsDialog(){if(!settingsManager)return;const v=settingsManager.getAll();settingsTheme.value=v.theme;settingsAnimationStyle.value=v.animationStyle;settingsReduceMotion.checked=v.reduceMotion;settingsSound.checked=v.soundEnabled;settingsVolume.value=String(v.soundVolume);settingsVolumeValue.textContent=`${Math.round(v.soundVolume*100)}%`;}
 function setSettingsStatus(message,isError=false){settingsStatus.textContent=message;settingsStatus.dataset.error=String(isError);}
 function openSettings(){if(!settingsModal||!settingsDialog)return;settingsReturnFocus=document.activeElement;syncSettingsDialog();setSettingsStatus('');settingsModal.hidden=false;settingsDialog.focus();}
 function closeSettings(){if(!settingsModal||settingsModal.hidden)return;settingsModal.hidden=true;settingsReturnFocus?.focus?.();}
 document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',openSettings));document.querySelectorAll('[data-close-settings]').forEach(e=>e.addEventListener('click',closeSettings));document.getElementById('settings-close-btn')?.addEventListener('click',closeSettings);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsModal&&!settingsModal.hidden)closeSettings();});
-settingsTheme?.addEventListener('change',()=>settingsManager.set('theme',settingsTheme.value));settingsAnimationStyle?.addEventListener('change',()=>settingsManager.set('animationStyle',settingsAnimationStyle.value));
+settingsTheme?.addEventListener('change',()=>settingsManager.set('theme',settingsTheme.value));settingsAnimationStyle?.addEventListener('change',()=>settingsManager.set('animationStyle',settingsAnimationStyle.value));settingsReduceMotion?.addEventListener('change',()=>settingsManager.set('reduceMotion',settingsReduceMotion.checked));
 settingsSound?.addEventListener('change',()=>{settingsManager.set('soundEnabled',settingsSound.checked);if(settingsSound.checked)audio.unlock().then(()=>audio.play('resume'));else audio.stopAll();});
 settingsVolume?.addEventListener('input',()=>{settingsManager.set('soundVolume',Number(settingsVolume.value));settingsVolumeValue.textContent=`${Math.round(Number(settingsVolume.value)*100)}%`;});
 document.getElementById('settings-export-btn')?.addEventListener('click',()=>{const blob=new Blob([settingsManager.export()],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tree-grow-settings.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setSettingsStatus('设置文件已导出。');});
@@ -2088,6 +2123,7 @@ function installValidatedReplay(validated, fileName = '存档') {
         audioScheduler: new ReplayAudioScheduler({ audioController: audio })
     });
     replayAnimationController.setStyle(settingsManager.get('animationStyle'));
+    replayAnimationController.setEnabled(!settingsManager.get('reduceMotion') && !prefersReducedMotion());
     replayController = new ReplayController(replaySession, {
         onChange: event => {
             updateReplayPlaybackStatus(event);
