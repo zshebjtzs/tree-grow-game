@@ -23,7 +23,8 @@ function validateClassicSnapshot(snapshot, mapManager, areaIds, redBaseId, blueB
     if (snapshot.matchTracker !== null) {
         const tracker = MatchTracker.fromJSON(snapshot.matchTracker);
         if (!tracker || tracker.events.some((event, index) =>
-            !event || event.id !== index + 1 || !['red', 'blue'].includes(event.side) ||
+            !event || event.id !== index + 1 ||
+            (!['red', 'blue'].includes(event.side) && !(event.type === 'VICTORY' && event.side === null && event.reason === 'timeout')) ||
             typeof event.type !== 'string' || !Number.isInteger(event.turn) ||
             !Number.isFinite(event.at))) {
             throw new TypeError('棋谱中的对局统计数据无效');
