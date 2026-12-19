@@ -31,7 +31,15 @@ export function formatReplayEvent(event, context = {}) {
         case 'ROOT_DESTROYED':
             return { title: side + '根节点被摧毁', detail: `损失 ${event.count} 个，剩余 ${event.remaining} 个` };
         case 'VICTORY':
-            return { title: side + '获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地' : '摧毁对方全部根节点' };
+            if (event.side === null) {
+                return { title: '双方平局', detail: '棋钟耗尽，双方当前区域分数相同' };
+            }
+            return {
+                title: side + '获胜',
+                detail: event.reason === 'timeout' ? '对方棋钟耗尽'
+                    : event.reason === 'enemy_base_reached' ? '成功突入敌方基地'
+                        : '摧毁对方全部根节点'
+            };
         default:
             return { title: side + '发生事件', detail: event.type };
     }
