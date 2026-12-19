@@ -979,5 +979,5 @@ html[data-theme="light"] .frontier-score-detail{color:#71877c}
 html[data-theme="light"] .frontier-decision-clock{color:#28775c;background:#edf3ef}
 html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94747}
 
-#replayCanvas.is-panning{cursor:grabbing}
-#replayCanvas{cursor:grab}
+#gameCanvas.is-panning,#replayCanvas.is-panning{cursor:grabbing}
+#replayCanvas.is-pan-mode{cursor:grab}
