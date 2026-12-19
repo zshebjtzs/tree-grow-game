@@ -241,3 +241,38 @@ test('pointer positions inside the inset surface map to original logical coordin
 
 test('combat presentation draws a directional pulse and fortress degradation cue on existing graph edges',()=>{const {drawer,calls}=createDrawer();drawer.renderNodes([{id:1,x:100,y:100,owner:'red',parentId:null,isRoot:true,childrenIds:[2,3,4]},{id:2,x:140,y:100,owner:'red',parentId:1,childrenIds:[]}],null,[],{},null,{type:'combat',progress:.5,event:{allNodes:[{id:1,x:100,y:100,parentId:null,childrenIds:[2,3,4]},{id:2,x:140,y:100,parentId:1,childrenIds:[]}],affectedNodes:[{id:2,x:140,y:100,parentId:1}],attacker:{id:2,x:140,y:100},defender:{id:2,x:140,y:100},freezeTarget:{id:1,x:100,y:100,childrenIds:[2,3,4]}}});assert.ok(calls.some(call=>call.name==='arc'));assert.ok(calls.some(call=>call.name==='fill'));});
 test('fortress growth renders a segmented assembly cue',()=>{const {drawer,calls}=createDrawer();drawer.renderNodes([{id:1,x:100,y:100,owner:'red',parentId:2,isRoot:false,childrenIds:[3,4,5]},{id:2,x:60,y:100,owner:'red',parentId:null,isRoot:true,childrenIds:[1]}],null,[],{}, {type:'growth',nodeId:1,progress:.5,style:'B'});assert.ok(calls.filter(call=>call.name==='arc').length>=6);});
+
+
+test('organic map mask clips Voronoi surface before applying the inset map transform',()=>{
+    const {drawer,calls}=createDrawer();
+    drawer.renderMap([{id:1,vertices:[[0,0],[1800,0],[1800,1200],[0,1200]],center:[900,600]}]);
+    const clipIndex=calls.findIndex(call=>call.name==='clip');
+    const transformIndex=calls.findIndex(call=>call.name==='translate'&&call.args[0]===76&&call.args[1]===66);
+    assert.ok(clipIndex>=0,'organic boundary is applied as a Canvas clip');
+    assert.ok(transformIndex>clipIndex,'clipping is established before the logical map transform');
+});
+
+test('organic map mask also clips nodes and graph edges',()=>{
+    const {drawer,calls}=createDrawer();
+    drawer.renderNodes([{id:1,x:900,y:600,owner:'red',parentId:null,isRoot:true,childrenIds:[],isDestroyed:false}]);
+    const clipIndex=calls.findIndex(call=>call.name==='clip');
+    const transformIndex=calls.findIndex(call=>call.name==='translate'&&call.args[0]===76&&call.args[1]===66);
+    assert.ok(clipIndex>=0);
+    assert.ok(transformIndex>clipIndex);
+});
+
+test('pointer hit testing rejects points outside the organic perimeter',()=>{
+    const drawer=Object.create(CanvasDrawer.prototype);
+    const pathCalls=[];
+    const mapCtx={
+        beginPath(){pathCalls.push('beginPath');},
+        moveTo(){},bezierCurveTo(){},lineTo(){},closePath(){},
+        isPointInPath(x,y){pathCalls.push([x,y]);return false;}
+    };
+    Object.assign(drawer,{
+        canvas:{getBoundingClientRect:()=>({left:0,top:0,width:1800,height:1200})},
+        logicalWidth:1800,logicalHeight:1200,mapCtx
+    });
+    assert.equal(drawer.getLogicalPoint(100,100),null);
+    assert.ok(pathCalls.some(call=>Array.isArray(call)&&call[0]===100&&call[1]===100));
+});
