@@ -6,6 +6,7 @@ import { MatchLifecycle } from './app/MatchLifecycle.js';
 import { ModeRegistry } from './modes/ModeRegistry.js';
 import { CLASSIC_MODE } from './modes/ClassicMode.js';
 import { QUICK_MODE } from './modes/QuickMode.js';
+import { SINGLE_TRUNK_MODE } from './modes/SingleTrunkMode.js';
 import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, createFrontierDecisionClockSaveData } from './modes/FrontierMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
@@ -13,6 +14,7 @@ import { CanvasDrawer } from './renderer/CanvasDrawer.js';
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
+import { SINGLE_TRUNK_RULESET } from './modes/SingleTrunkRuleset.js';
 import { FRONTIER_RULESET } from './modes/FrontierRuleset.js';
 import { FrontierScoreTracker } from './modes/FrontierScoreTracker.js';
 import { PresentationController } from './presentation/PresentationController.js';
@@ -221,10 +223,12 @@ const appState = new AppState();
 const modeRegistry = new ModeRegistry();
 modeRegistry.register(CLASSIC_MODE);
 modeRegistry.register(QUICK_MODE);
+modeRegistry.register(SINGLE_TRUNK_MODE);
 modeRegistry.register(FRONTIER_MODE);
 const rulesetRegistry = new RulesetRegistry();
 rulesetRegistry.register(CLASSIC_RULESET);
 rulesetRegistry.register(QUICK_RULESET);
+rulesetRegistry.register(SINGLE_TRUNK_RULESET);
 rulesetRegistry.register(FRONTIER_RULESET);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
@@ -468,7 +472,7 @@ function syncModeSetupFields() {
 }
 function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
     const modeId = modeSelect.value;
-    if (modeId === 'classic') return { modeId, rulesetConfig: {} };
+    if (modeId === 'classic' || modeId === 'single-trunk') return { modeId, rulesetConfig: {} };
     if (!['quick', 'frontier'].includes(modeId)) throw new RangeError(`未知游戏模式：${modeId}`);
     const maximum = getQuickFortressLimit(areaCount);
     const maxFortresses = Number(maxFortressesSelect.value);
@@ -478,7 +482,7 @@ function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
     return { modeId, rulesetConfig: { maxFortresses } };
 }
 function applyModeSetupConfig(modeConfig) {
-    modeSelect.value = ['quick', 'frontier'].includes(modeConfig?.modeId) ? modeConfig.modeId : 'classic';
+    modeSelect.value = ['quick', 'single-trunk', 'frontier'].includes(modeConfig?.modeId) ? modeConfig.modeId : 'classic';
     syncModeSetupFields();
     if (['quick', 'frontier'].includes(modeSelect.value) && Number.isSafeInteger(modeConfig?.rulesetConfig?.maxFortresses)) {
         maxFortressesSelect.value = String(modeConfig.rulesetConfig.maxFortresses);
@@ -988,7 +992,7 @@ function renderMatchResult(result) {
     resultMeta.replaceChildren(); const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
         `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
-    const gameModeLabel = result.modeId === 'frontier' ? '边境争夺' : result.modeId === 'quick' ? '快攻模式' : '经典模式';
+    const gameModeLabel = result.modeId === 'frontier' ? '边境争夺' : result.modeId === 'quick' ? '快攻模式' : result.modeId === 'single-trunk' ? '单干线模式' : '经典模式';
     const meta = [modeLabel, gameModeLabel, ...aiSummary, `地图 ${mapAreaCount} 区域`, `Seed ${generationSeed ?? '未知'}`, '获胜方：' + winnerLabel];
     if (result.historyIncomplete) meta.push('部分历史数据不可用'); meta.forEach(value => appendResultText(resultMeta, 'span', '', value));
     const overview = [['对局时长', formatMatchDuration(result.durationMs)], ['总回合数', result.totalTurns], ['红方最终存活', result.players.red.survivingNodes + ' 节点 / ' + result.players.red.survivingRoots + ' 根'], ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 / ' + result.players.blue.survivingRoots + ' 根']];
@@ -1704,9 +1708,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('存档规则配置无效');
         }
         let rulesetConfig;
-        if (mode.id === 'classic') {
+        if (mode.id === 'classic' || mode.id === 'single-trunk') {
             if (Object.keys(rawRulesetConfig).length !== 0) {
-                throw new TypeError('经典模式存档包含未知规则配置');
+                throw new TypeError(`${mode.name}存档包含未知规则配置`);
             }
             rulesetConfig = {};
         } else if (mode.id === 'quick') {
@@ -1736,7 +1740,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         const areaIds = new Set(restoredMapAreas.map(area => area.id));
         const restoredRuleset = rulesetRegistry.create(data.rulesetId, { mapManager: restoredMapManager, maxFortresses: rulesetConfig.maxFortresses });
         if (mode.id === 'frontier' && data.gamePhase === 'playing') restoredRuleset.restoreTerritories(rulesetConfig.territories);
-        if (['quick', 'frontier'].includes(mode.id) && data.gamePhase === 'playing') ReplaySaveValidator.validate(data);
+        if (['quick', 'single-trunk', 'frontier'].includes(mode.id) && data.gamePhase === 'playing') ReplaySaveValidator.validate(data);
         for (const side of ['red', 'blue']) {
             if (restoredGame.getPlayerRootNodes(side).length > restoredRuleset.getInitialRootCount()) {
                 throw new TypeError('存档根节点数量超过当前模式限制');
@@ -1809,7 +1813,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
 
         activeModeConfig = Object.freeze({
             modeId: mode.id,
-            rulesetConfig: Object.freeze(mode.id === 'classic' ? {} : {
+            rulesetConfig: Object.freeze(['classic', 'single-trunk'].includes(mode.id) ? {} : {
                 maxFortresses: rulesetConfig.maxFortresses
             })
         });
@@ -1960,7 +1964,7 @@ function renderReplayMetadata(fileName, warnings) {
     const replayModeLabel = replayMetadata.mode === 'ai-vs-ai' ? 'AI vs AI'
         : replayMetadata.mode === 'pve' ? '人机对战' : '双人对战';
     appendReplayMeta('对战模式', replayModeLabel);
-    appendReplayMeta('游戏模式', replayMetadata.modeId === 'frontier' ? '边境争夺' : replayMetadata.modeId === 'quick' ? '快攻模式' : '经典模式');
+    appendReplayMeta('游戏模式', replayMetadata.modeId === 'frontier' ? '边境争夺' : replayMetadata.modeId === 'quick' ? '快攻模式' : replayMetadata.modeId === 'single-trunk' ? '单干线模式' : '经典模式');
     if (replayMetadata.modeId === 'quick' || replayMetadata.modeId === 'frontier') {
         appendReplayMeta('每方堡垒上限', String(replayMetadata.rulesetConfig?.maxFortresses ?? '未知'));
     }
