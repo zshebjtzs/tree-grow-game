@@ -958,3 +958,17 @@ html,body{
     #menu-screen:not([hidden]){padding-top:16px;padding-bottom:16px;}
     #menu-screen:not([hidden]) .menu-footer{margin-top:20px;}
 }
+
+/* Frontier mode: fixed border map and live territory score. */
+.frontier-score-hud{display:grid;grid-template-columns:repeat(2,minmax(58px,1fr));gap:4px 8px;min-width:170px;padding:6px 9px;border:1px solid rgba(139,211,183,.22);border-radius:8px;background:rgba(4,12,19,.34)}
+.frontier-score-hud[hidden]{display:none!important}
+.frontier-score-side{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:#9eafb7}
+.frontier-score-side strong{font-size:17px;font-variant-numeric:tabular-nums}
+.frontier-score-red strong{color:#f0a0a0}.frontier-score-blue strong{color:#8fc9ed}
+.frontier-score-detail{grid-column:1/-1;margin:0;color:#8ea5ae;font-size:9px;line-height:1.35}
+html[data-theme="light"] .frontier-score-hud{background:#edf3ef;border-color:rgba(49,82,74,.2)}
+html[data-theme="light"] .frontier-score-side{color:#61766f}
+html[data-theme="light"] .frontier-score-red strong{color:#a94747}
+html[data-theme="light"] .frontier-score-blue strong{color:#356f9a}
+html[data-theme="light"] .frontier-score-detail{color:#71877c}
+@media(max-width:900px){.frontier-score-hud{width:min(100%,360px);align-self:flex-start}}
