@@ -57,8 +57,17 @@ export function resolveCombat(gameState, invadingNode, defenderNode) {
             : gameState.getNode(cursor.parentId);
     }
 
+    const uniqueNodesToDelete = [...new Set(nodesToDelete)];
+    const protectedRootIds = uniqueNodesToDelete.filter(id => {
+        const node = gameState.getNode(id);
+        return node?.isRoot === true && (node.remainingExtraLives ?? 0) > 0;
+    });
+    const protectedRootSet = new Set(protectedRootIds);
+
     return {
-        nodesToDelete: [...new Set(nodesToDelete)],
+        // Keep descendants in the deletion set; only the protected root itself survives.
+        nodesToDelete: uniqueNodesToDelete.filter(id => !protectedRootSet.has(id)),
+        protectedRootIds,
         freezeTargetId: stopNode ? stopNode.id : null
     };
 }
