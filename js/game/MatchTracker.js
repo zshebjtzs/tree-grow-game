@@ -43,6 +43,12 @@ export class MatchTracker{
   if(destroyed)p.successfulAttackCount++;p.destroyedNodes+=destroyed;this.maxDestructionPerAttack[side]=Math.max(this.maxDestructionPerAttack[side],destroyed);
   this.push('COMBAT',side,{outcome:event.outcome,attackerNodeId:event.attacker.id,defenderNodeId:event.defender.id,destroyedNodes:destroyed,freezeTargetId:result.freezeTargetId||null},at);
   if(result.freezeTargetId){p.freezeCount++;this.push('FREEZE',side==='red'?'blue':'red',{nodeId:result.freezeTargetId,causedBy:side},at);}
+   const protectedSide=side==='red'?'blue':'red';
+   for(const nodeId of result.protectedRootIds||[]){
+    this.players[protectedSide].freezeCount++;
+    this.push('ROOT_EXTRA_LIFE',protectedSide,{nodeId,causedBy:side});
+    this.push('FREEZE',protectedSide,{nodeId,causedBy:side,reason:'extra-life'});
+   }
  }
  syncAfterMutation(game,at=Date.now()){
   if(this.finished)return;for(const side of SIDES){const count=game.getPlayerRootNodes(side).length,lost=Math.max(0,this.rootCounts[side]-count);if(lost){this.players[side].rootDestroyedCount+=lost;this.push('ROOT_DESTROYED',side,{count:lost,remaining:count},at);}this.rootCounts[side]=count;}this.observe(game);

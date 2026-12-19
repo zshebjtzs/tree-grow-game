@@ -6,6 +6,8 @@ import { MatchLifecycle } from './app/MatchLifecycle.js';
 import { ModeRegistry } from './modes/ModeRegistry.js';
 import { CLASSIC_MODE } from './modes/ClassicMode.js';
 import { QUICK_MODE } from './modes/QuickMode.js';
+import { SINGLE_TRUNK_MODE } from './modes/SingleTrunkMode.js';
+import { getSingleTrunkBoundarySides, getOppositeSingleTrunkBoundarySide, getSingleTrunkBoundarySideLabel, validateSingleTrunkBaseEdges } from './modes/SingleTrunkBaseSelection.js';
 import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, createFrontierDecisionClockSaveData } from './modes/FrontierMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
@@ -13,6 +15,7 @@ import { CanvasDrawer } from './renderer/CanvasDrawer.js';
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
+import { SINGLE_TRUNK_RULESET } from './modes/SingleTrunkRuleset.js';
 import { FRONTIER_RULESET } from './modes/FrontierRuleset.js';
 import { FrontierScoreTracker } from './modes/FrontierScoreTracker.js';
 import { PresentationController } from './presentation/PresentationController.js';
@@ -221,10 +224,12 @@ const appState = new AppState();
 const modeRegistry = new ModeRegistry();
 modeRegistry.register(CLASSIC_MODE);
 modeRegistry.register(QUICK_MODE);
+modeRegistry.register(SINGLE_TRUNK_MODE);
 modeRegistry.register(FRONTIER_MODE);
 const rulesetRegistry = new RulesetRegistry();
 rulesetRegistry.register(CLASSIC_RULESET);
 rulesetRegistry.register(QUICK_RULESET);
+rulesetRegistry.register(SINGLE_TRUNK_RULESET);
 rulesetRegistry.register(FRONTIER_RULESET);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
@@ -468,7 +473,7 @@ function syncModeSetupFields() {
 }
 function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
     const modeId = modeSelect.value;
-    if (modeId === 'classic') return { modeId, rulesetConfig: {} };
+    if (modeId === 'classic' || modeId === 'single-trunk') return { modeId, rulesetConfig: {} };
     if (!['quick', 'frontier'].includes(modeId)) throw new RangeError(`未知游戏模式：${modeId}`);
     const maximum = getQuickFortressLimit(areaCount);
     const maxFortresses = Number(maxFortressesSelect.value);
@@ -478,7 +483,7 @@ function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
     return { modeId, rulesetConfig: { maxFortresses } };
 }
 function applyModeSetupConfig(modeConfig) {
-    modeSelect.value = ['quick', 'frontier'].includes(modeConfig?.modeId) ? modeConfig.modeId : 'classic';
+    modeSelect.value = ['quick', 'single-trunk', 'frontier'].includes(modeConfig?.modeId) ? modeConfig.modeId : 'classic';
     syncModeSetupFields();
     if (['quick', 'frontier'].includes(modeSelect.value) && Number.isSafeInteger(modeConfig?.rulesetConfig?.maxFortresses)) {
         maxFortressesSelect.value = String(modeConfig.rulesetConfig.maxFortresses);
@@ -921,7 +926,7 @@ function undoMatchAction(side) {
     return true;
 }
 
-function finishMatch(winner, reason) {
+function finishMatch(winner, reason, { deferHistorySnapshot = false } = {}) {
     pendingDecisionTimeoutSide = null;
     let frontierScoreSnapshot = null;
     if (activeModeConfig?.modeId === 'frontier' && reason === 'timeout') {
@@ -941,7 +946,11 @@ function finishMatch(winner, reason) {
     lastMatchResult = baseResult
         ? Object.freeze({ ...baseResult, modeId: activeModeConfig?.modeId || 'classic', ...(frontierScoreSnapshot ? { frontierScores: frontierScoreSnapshot } : {}) })
         : null;
-    matchHistory?.updateCurrentSnapshot(captureHistorySnapshot());
+    // A growth victory is finalized before its action is appended to history.
+    // In that case, recordCompletedGrowth will capture the terminal snapshot
+    // after this function returns; updating the previous record here would
+    // overwrite its after-state with a state that already includes the pending action.
+    if (!deferHistorySnapshot) matchHistory?.updateCurrentSnapshot(captureHistorySnapshot());
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
     if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); }
 }
@@ -988,7 +997,7 @@ function renderMatchResult(result) {
     resultMeta.replaceChildren(); const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
         `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
-    const gameModeLabel = result.modeId === 'frontier' ? '边境争夺' : result.modeId === 'quick' ? '快攻模式' : '经典模式';
+    const gameModeLabel = result.modeId === 'frontier' ? '边境争夺' : result.modeId === 'quick' ? '快攻模式' : result.modeId === 'single-trunk' ? '单干线模式' : '经典模式';
     const meta = [modeLabel, gameModeLabel, ...aiSummary, `地图 ${mapAreaCount} 区域`, `Seed ${generationSeed ?? '未知'}`, '获胜方：' + winnerLabel];
     if (result.historyIncomplete) meta.push('部分历史数据不可用'); meta.forEach(value => appendResultText(resultMeta, 'span', '', value));
     const overview = [['对局时长', formatMatchDuration(result.durationMs)], ['总回合数', result.totalTurns], ['红方最终存活', result.players.red.survivingNodes + ' 节点 / ' + result.players.red.survivingRoots + ' 根'], ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 / ' + result.players.blue.survivingRoots + ' 根']];
@@ -1147,7 +1156,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
             enemyBaseId
         });
         if (victory) {
-            finishMatch(victory.winner, victory.reason);
+            finishMatch(victory.winner, victory.reason, { deferHistorySnapshot: true });
             showFeedback(`${owner === 'red' ? '红方' : '蓝方'}成功突入敌方基地，获得胜利。`, 'success', 3600);
             audio.play('victory');
             updateUI(); renderGame();
@@ -1178,7 +1187,13 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
             matchTracker?.syncAfterMutation(game);
             dyingNodes = [];
             if (combatMutation.deletedNodeIds.length > 0) audio.play('destroy');
-            if (combatMutation.frozenNodeId !== null) audio.play('freeze');
+            if (combatMutation.frozenNodeIds?.length || combatMutation.frozenNodeId !== null) {
+                audio.play('freeze');
+                for (const nodeId of combatMutation.frozenNodeIds || [combatMutation.frozenNodeId]) {
+                    const frozenNode = game.getNode(nodeId);
+                    if (frozenNode) presentation.playFreeze({ node: { id: frozenNode.id, x: frozenNode.x, y: frozenNode.y } });
+                }
+            }
             isAnimating = false;
             const victory = ruleset.getVictoryResult(game);
             if (victory) {
@@ -1195,10 +1210,12 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
 
         if (nodesToDelete.length === 0) {
             const combatMutation = ruleset.applyCombatResult(game, combat);
-            if (combatMutation.frozenNodeId !== null) {
+            if (combatMutation.frozenNodeIds?.length || combatMutation.frozenNodeId !== null) {
                 audio.play('freeze');
-                const frozenNode = game.getAliveNodes().find(node => node.id === combatMutation.frozenNodeId);
-                if (frozenNode) presentation.playFreeze({ node: { id: frozenNode.id, x: frozenNode.x, y: frozenNode.y } });
+                for (const nodeId of combatMutation.frozenNodeIds || [combatMutation.frozenNodeId]) {
+                    const frozenNode = game.getNode(nodeId);
+                    if (frozenNode) presentation.playFreeze({ node: { id: frozenNode.id, x: frozenNode.x, y: frozenNode.y } });
+                }
             }
             matchTracker?.syncAfterMutation(game);
             isAnimating = false;
@@ -1420,7 +1437,9 @@ function updateUI() {
             ? `快攻模式 · ${matchTypeLabel}`
             : activeModeConfig?.modeId === 'frontier'
                 ? `边境争夺 · ${matchTypeLabel}`
-                : matchTypeLabel;
+                : activeModeConfig?.modeId === 'single-trunk'
+                    ? `单干线模式 · ${matchTypeLabel}`
+                    : matchTypeLabel;
     }
     if (isPaused) turnIndicator.textContent = '对局已暂停';
     else if (view.isGameOver) turnIndicator.textContent = '对局已结束';
@@ -1469,8 +1488,27 @@ function updateUI() {
     if (stageCaption && gameHint) {
         if (isPaused) { stageCaption.textContent = '已暂停'; gameHint.textContent = '对局已暂停。点击“继续”恢复操作。'; }
         else if (view.isGameOver) { stageCaption.textContent = '对局结束'; gameHint.textContent = '本局已结束。可查看结果，或进入回放分析行动记录。'; }
-        else if (gamePhase === 'selectRed') { stageCaption.textContent = '基地部署'; gameHint.textContent = '点击地图区域，为红方选择基地。'; }
-        else if (gamePhase === 'selectBlue') { stageCaption.textContent = '基地部署'; gameHint.textContent = '红方基地已确定。点击另一个区域，为蓝方选择基地。'; }
+        else if (gamePhase === 'selectRed') {
+            stageCaption.textContent = '基地部署';
+            gameHint.textContent = activeModeConfig?.modeId === 'single-trunk'
+                ? '红方先选择基地：请点击矩形地图四条边之一上的区域。'
+                : '点击地图区域，为红方选择基地。';
+        }
+        else if (gamePhase === 'selectBlue') {
+            stageCaption.textContent = '基地部署';
+            if (activeModeConfig?.modeId === 'single-trunk') {
+                const redSides = getSingleTrunkBoundarySides(
+                    mapAreas.find(area => area.id === redBaseId), mapManager.width, mapManager.height
+                );
+                const oppositeLabels = redSides.map(side =>
+                    getSingleTrunkBoundarySideLabel(getOppositeSingleTrunkBoundarySide(side))
+                );
+                gameHint.textContent = '红方基地位于' + redSides.map(getSingleTrunkBoundarySideLabel).join(' / ') +
+                    '，蓝方只能在对边（' + oppositeLabels.join(' / ') + '）选择基地。';
+            } else {
+                gameHint.textContent = '红方基地已确定。点击另一个区域，为蓝方选择基地。';
+            }
+        }
         else if (isAIThinking) { stageCaption.textContent = 'AI 思考'; gameHint.textContent = `AI 对手正在分析局面。当前进度：${formatAIProgress(aiProgress)}`; }
         else if (isAnimating) { stageCaption.textContent = '行动处理中'; gameHint.textContent = '当前行动正在结算，请稍候。'; }
         else if (selectedNode && !selectedNode.isDestroyed) {
@@ -1704,9 +1742,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('存档规则配置无效');
         }
         let rulesetConfig;
-        if (mode.id === 'classic') {
+        if (mode.id === 'classic' || mode.id === 'single-trunk') {
             if (Object.keys(rawRulesetConfig).length !== 0) {
-                throw new TypeError('经典模式存档包含未知规则配置');
+                throw new TypeError(`${mode.name}存档包含未知规则配置`);
             }
             rulesetConfig = {};
         } else if (mode.id === 'quick') {
@@ -1729,14 +1767,17 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('当前版本不支持该模式的存档协议');
         }
 
-        const restoredGame = GameState.fromJSON(data.gameState);
         // Rebuild on a temporary manager so a bad save cannot mutate the active map.
         const restoredMapManager = new MapManager(1800, 1200);
         const restoredMapAreas = restoredMapManager.loadMapFromSeeds(data.mapSeeds);
         const areaIds = new Set(restoredMapAreas.map(area => area.id));
         const restoredRuleset = rulesetRegistry.create(data.rulesetId, { mapManager: restoredMapManager, maxFortresses: rulesetConfig.maxFortresses });
         if (mode.id === 'frontier' && data.gamePhase === 'playing') restoredRuleset.restoreTerritories(rulesetConfig.territories);
-        if (['quick', 'frontier'].includes(mode.id) && data.gamePhase === 'playing') ReplaySaveValidator.validate(data);
+        const replayValidation = ['quick', 'single-trunk', 'frontier'].includes(mode.id) && data.gamePhase === 'playing'
+            ? ReplaySaveValidator.validate(data)
+            : null;
+        // Replay validation may migrate legacy Single Trunk durability fields.
+        const restoredGame = GameState.fromJSON(data.gameState);
         for (const side of ['red', 'blue']) {
             if (restoredGame.getPlayerRootNodes(side).length > restoredRuleset.getInitialRootCount()) {
                 throw new TypeError('存档根节点数量超过当前模式限制');
@@ -1750,6 +1791,12 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             (data.blueBaseId !== null && (!areaIds.has(data.blueBaseId) || data.blueBaseId === data.redBaseId)) ||
             restoredGame.nodes.some(node => !areaIds.has(node.areaId))) {
             throw new TypeError('存档节点或基地引用了不存在的区域');
+        }
+        if (mode.id === 'single-trunk' && !validateSingleTrunkBaseEdges({
+            areas: restoredMapAreas, redBaseId: data.redBaseId, blueBaseId: data.blueBaseId,
+            width: restoredMapManager.width, height: restoredMapManager.height
+        })) {
+            throw new TypeError('单干线模式存档中的双方基地不在相对的地图边界上');
         }
 
         // Validate all persisted match metadata against the detached game before
@@ -1783,13 +1830,13 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             matchTracker: restoredTracker?.toJSON() || null,
             lastMatchResult: restoredResult
         };
-        const restoredHistory = data.matchHistory
+        const restoredHistory = replayValidation?.history || (data.matchHistory
             ? MatchHistory.fromJSON(data.matchHistory)
             : MatchHistory.start(restoredSnapshot, {
                 rulesetId: data.rulesetId,
                 rulesetVersion: data.rulesVersion,
                 historyIncomplete: true
-            });
+            }));
         if (restoredHistory.rulesetId !== data.rulesetId ||
             restoredHistory.rulesetVersion !== data.rulesVersion) {
             throw new TypeError('存档元数据与棋谱规则身份不一致');
@@ -1809,7 +1856,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
 
         activeModeConfig = Object.freeze({
             modeId: mode.id,
-            rulesetConfig: Object.freeze(mode.id === 'classic' ? {} : {
+            rulesetConfig: Object.freeze(['classic', 'single-trunk'].includes(mode.id) ? {} : {
                 maxFortresses: rulesetConfig.maxFortresses
             })
         });
@@ -1960,7 +2007,7 @@ function renderReplayMetadata(fileName, warnings) {
     const replayModeLabel = replayMetadata.mode === 'ai-vs-ai' ? 'AI vs AI'
         : replayMetadata.mode === 'pve' ? '人机对战' : '双人对战';
     appendReplayMeta('对战模式', replayModeLabel);
-    appendReplayMeta('游戏模式', replayMetadata.modeId === 'frontier' ? '边境争夺' : replayMetadata.modeId === 'quick' ? '快攻模式' : '经典模式');
+    appendReplayMeta('游戏模式', replayMetadata.modeId === 'frontier' ? '边境争夺' : replayMetadata.modeId === 'quick' ? '快攻模式' : replayMetadata.modeId === 'single-trunk' ? '单干线模式' : '经典模式');
     if (replayMetadata.modeId === 'quick' || replayMetadata.modeId === 'frontier') {
         appendReplayMeta('每方堡垒上限', String(replayMetadata.rulesetConfig?.maxFortresses ?? '未知'));
     }
@@ -2643,6 +2690,15 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
 
     // ... 基地选址代码保持不变 ...
     if (gamePhase === 'selectRed') {
+        if (activeModeConfig?.modeId === 'single-trunk') {
+            const sides = getSingleTrunkBoundarySides(
+                mapAreas.find(area => area.id === clickedAreaId), mapManager.width, mapManager.height
+            );
+            if (sides.length === 0) {
+                showFeedback('单干线模式的红方基地必须位于地图边界上。', 'warning');
+                return;
+            }
+        }
         redBaseId = clickedAreaId;
         gamePhase = 'selectBlue';
         drawer.renderMap(mapAreas, redBaseId, null); 
@@ -2654,6 +2710,21 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         return;
     }
     if (gamePhase === 'selectBlue') {
+        if (activeModeConfig?.modeId === 'single-trunk' &&
+            !validateSingleTrunkBaseEdges({
+                areas: mapAreas, redBaseId, blueBaseId: clickedAreaId,
+                width: mapManager.width, height: mapManager.height
+            })) {
+            const redSides = getSingleTrunkBoundarySides(
+                mapAreas.find(area => area.id === redBaseId), mapManager.width, mapManager.height
+            );
+            const oppositeLabels = redSides.map(side =>
+                getSingleTrunkBoundarySideLabel(getOppositeSingleTrunkBoundarySide(side))
+            );
+            showFeedback('蓝方基地必须选择红方基地所在边的对边（' +
+                oppositeLabels.join(' / ') + '）。', 'warning');
+            return;
+        }
         // 双人模式走原有的逻辑
         if (clickedAreaId === redBaseId) { showFeedback('该区域已经被红方占领，请选择其他区域。', 'warning'); return; }
         blueBaseId = clickedAreaId;
@@ -2720,7 +2791,8 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         }
 
         // 1.3 如果是已有子节点的根节点，直接拦截
-        if (clickedNode.isRoot && (clickedNode.hasUsedRootGrowth || clickedNode.childrenIds.length > 0)) {
+        if (clickedNode.isRoot && (clickedNode.childrenIds.length > 0 ||
+            (ruleset.id !== 'single-trunk' && clickedNode.hasUsedRootGrowth))) {
             showFeedback('根节点不能作为分叉点再次生长。', 'warning');
             selectedNodeId = null;
             renderGame();

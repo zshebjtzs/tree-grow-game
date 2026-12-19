@@ -2,6 +2,7 @@ import { GameState } from '../game/GameState.js';
 import { RuleEngine } from '../game/RuleEngine.js';
 import { executeGrowthAction } from '../game/GrowthActionService.js';
 import { resolveCombat } from '../game/CombatResolver.js';
+import { applyCombatMutation } from '../game/CombatMutation.js';
 
 /**
  * Classic's authoritative rules adapter.
@@ -12,11 +13,15 @@ import { resolveCombat } from '../game/CombatResolver.js';
 export class ClassicRuleset {
     #ruleEngine;
 
-    constructor({ mapManager } = {}) {
+    constructor({ mapManager, rootExtraLives = 0 } = {}) {
         if (!mapManager || typeof mapManager !== 'object') {
             throw new TypeError('ClassicRuleset requires a map manager');
         }
 
+        if (!Number.isSafeInteger(rootExtraLives) || rootExtraLives < 0) {
+            throw new RangeError('rootExtraLives must be a non-negative safe integer');
+        }
+        this.rootExtraLives = rootExtraLives;
         this.id = 'classic';
         this.rulesVersion = 1;
         this.#ruleEngine = new RuleEngine(mapManager);
@@ -54,32 +59,16 @@ export class ClassicRuleset {
         if (!gameState || typeof gameState.addNode !== 'function') {
             throw new TypeError('Classic root placement requires a GameState');
         }
-        return gameState.addNode(null, x, y, areaId, owner);
+        const root = gameState.addNode(null, x, y, areaId, owner);
+        if (root) {
+            root.maxExtraLives = this.rootExtraLives;
+            root.remainingExtraLives = this.rootExtraLives;
+        }
+        return root;
     }
 
     applyCombatResult(gameState, combatResult) {
-        if (!gameState ||
-            typeof gameState.deleteNodes !== 'function' ||
-            typeof gameState.getNode !== 'function' ||
-            !combatResult ||
-            !Array.isArray(combatResult.nodesToDelete)) {
-            throw new TypeError('Classic combat application requires a GameState and combat result');
-        }
-
-        const deletedNodeIds = gameState.deleteNodes(combatResult.nodesToDelete);
-        let frozenNodeId = null;
-        if (combatResult.freezeTargetId !== null && combatResult.freezeTargetId !== undefined) {
-            const freezeTarget = gameState.getNode(combatResult.freezeTargetId);
-            if (freezeTarget) {
-                freezeTarget.isFrozen = true;
-                frozenNodeId = freezeTarget.id;
-            }
-        }
-
-        return Object.freeze({
-            deletedNodeIds: Object.freeze([...deletedNodeIds]),
-            frozenNodeId
-        });
+        return applyCombatMutation(gameState, combatResult);
     }
 
     getPresentationSnapshot(gameState, selectedNodeId = null) {

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { GameState } from '../js/game/GameState.js';
 import { MatchHistory } from '../js/game/MatchHistory.js';
-import { ReplaySaveValidator } from '../js/replay/ReplaySaveValidator.js';
+import { ReplaySaveValidator, repairSingleTrunkTerminalHistoryGap } from '../js/replay/ReplaySaveValidator.js';
 import { DIFFICULTY_LEVELS } from '../js/ai/DifficultyProfiles.js';
 
 function createFixture({ includeHistory = true, difficulty = 'medium' } = {}) {
@@ -43,6 +43,29 @@ function createFixture({ includeHistory = true, difficulty = 'medium' } = {}) {
     };
     return { data, before, after };
 }
+
+test('repairs the legacy Single Trunk terminal snapshot overwrite without changing valid histories', () => {
+    const initial = { gameState: { isGameOver: false }, matchTracker: { finished: false }, lastMatchResult: null };
+    const beforeFinal = { gameState: { isGameOver: false, marker: 2 }, matchTracker: { finished: false }, lastMatchResult: null };
+    const terminal = { gameState: { isGameOver: true, marker: 3 }, matchTracker: { finished: true }, lastMatchResult: { winner: 'blue' } };
+    const history = {
+        actions: [
+            { action: { type: 'growth' }, after: structuredClone(terminal) },
+            { action: { type: 'growth' }, before: structuredClone(beforeFinal), after: structuredClone(terminal) }
+        ]
+    };
+    const data = { modeId: 'single-trunk', rulesetId: 'single-trunk', ...structuredClone(terminal) };
+    assert.equal(repairSingleTrunkTerminalHistoryGap(data, history), true);
+    assert.deepEqual(history.actions[0].after, beforeFinal);
+
+    const validHistory = {
+        actions: [
+            { action: { type: 'growth' }, after: structuredClone(beforeFinal) },
+            { action: { type: 'growth' }, before: structuredClone(beforeFinal), after: structuredClone(terminal) }
+        ]
+    };
+    assert.equal(repairSingleTrunkTerminalHistoryGap(data, validHistory), false);
+});
 
 test('validates a complete history and keeps its internal copy isolated from input data', () => {
     const { data } = createFixture();

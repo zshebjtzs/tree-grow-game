@@ -19,17 +19,21 @@ export function createCombatEvent(gameState, attacker, defender, result) {
     const freezeTarget = result.freezeTargetId
         ? gameState.getNode(result.freezeTargetId) || null
         : null;
+    const protectedRoots = (result.protectedRootIds || [])
+        .map(id => gameState.getNode(id))
+        .filter(Boolean);
     const allNodes = gameState.getAliveNodes().map(snapshot);
     const byId = new Map(allNodes.map(node => [node.id, node]));
     const affectedNodes = result.nodesToDelete.map(id => byId.get(id)).filter(Boolean);
 
     return Object.freeze({
         type: 'combat',
-        outcome: freezeTarget ? 'branch-cut' : deletedRoot ? 'tree-destroyed' : 'branch-destroyed',
+        outcome: freezeTarget ? 'branch-cut' : protectedRoots.length ? 'root-protected' : deletedRoot ? 'tree-destroyed' : 'branch-destroyed',
         attacker: Object.freeze(byId.get(attacker.id) || snapshot(attacker)),
         defender: Object.freeze(byId.get(defender.id) || snapshot(defender)),
         deletedRoot: deletedRoot ? Object.freeze(byId.get(deletedRoot.id) || snapshot(deletedRoot)) : null,
         freezeTarget: freezeTarget ? Object.freeze(byId.get(freezeTarget.id) || snapshot(freezeTarget)) : null,
+        protectedRoots: Object.freeze(protectedRoots.map(node => Object.freeze(byId.get(node.id) || snapshot(node)))),
         affectedNodes: Object.freeze(affectedNodes.map(node => Object.freeze(node))),
         allNodes: Object.freeze(allNodes.map(node => Object.freeze(node)))
     });

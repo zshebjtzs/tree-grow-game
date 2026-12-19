@@ -171,7 +171,9 @@ test('material counts and root counts are aggregated and cached per immutable st
         redNodes: 2,
         blueNodes: 2,
         redRoots: 1,
-        blueRoots: 1
+        blueRoots: 1,
+        redRootExtraLives: 0,
+        blueRootExtraLives: 0
     });
     assert.strictEqual(second, first,
         'all candidate evaluations on the same immutable state must reuse material counts');
@@ -531,4 +533,31 @@ test('a root-chain-safe attack outranks an equivalent attack that exposes an unu
     );
     assert.ok(safeScore > riskyScore + 2000,
         'the equivalent attack from an existing protected branch must outrank exposing a fresh root');
+});
+
+
+test('evaluation values remaining root extra lives symmetrically', () => {
+    const adapter = createAdapter({ 1: [2], 2: [1, 3], 3: [2] }, 3);
+    const protectedGame = new GameState();
+    protectedGame.currentTurn = 'red';
+    const redRoot = addRoot(protectedGame, 1, 'red');
+    redRoot.maxExtraLives = 1;
+    redRoot.remainingExtraLives = 1;
+    protectedGame.currentTurn = 'blue';
+    addRoot(protectedGame, 3, 'blue');
+
+    const spentGame = protectedGame.clone();
+    spentGame.getNode(redRoot.id).remainingExtraLives = 0;
+    const bases = { red: 1, blue: 3 };
+
+    const protectedScore = adapter.positionEvaluator.evaluateState(protectedGame, 'red', bases);
+    const spentScore = adapter.positionEvaluator.evaluateState(spentGame, 'red', bases);
+    assert.ok(protectedScore > spentScore,
+        'an unspent root life should improve the owner’s evaluated position');
+    assert.equal(
+        adapter.positionEvaluator.evaluateState(protectedGame, 'red', bases) +
+        adapter.positionEvaluator.evaluateState(protectedGame, 'blue', bases),
+        0,
+        'durability value must remain zero-sum'
+    );
 });

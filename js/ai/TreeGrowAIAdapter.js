@@ -2,6 +2,7 @@
 import { GameState } from '../game/GameState.js';
 import { RuleEngine } from '../game/RuleEngine.js';
 import { resolveCombat } from '../game/CombatResolver.js';
+import { applyCombatMutation } from '../game/CombatMutation.js';
 import { PositionEvaluator } from './PositionEvaluator.js';
 import { TacticalAnalyzer } from './TacticalAnalyzer.js';
 import { getPositionKey } from './PositionKey.js';
@@ -237,7 +238,7 @@ export class TreeGrowAIAdapter {
         const growthContext = this.ruleEngine.createGrowthContext(game, side);
         const moves = [];
         for (const parent of game.getAliveNodesByOwner(side)) {
-            if (parent.isFrozen || (parent.isRoot && parent.hasUsedRootGrowth)) continue;
+            if (parent.isFrozen || (parent.isRoot && parent.hasUsedRootGrowth && !this.ruleEngine.allowRootRegrowth)) continue;
             const isFirstRootBranch = parent.isRoot && !parent.hasUsedRootGrowth && parent.childrenIds.length === 0;
             const targets = isFirstRootBranch
                 ? this.getRootGrowthTargets(parent, growthContext)
@@ -385,7 +386,7 @@ export class TreeGrowAIAdapter {
             let baseThreatCount = 0;
 
             for (const parent of game.getAliveNodesByOwner(side)) {
-                if (parent.isFrozen || (parent.isRoot && parent.hasUsedRootGrowth)) continue;
+                if (parent.isFrozen || (parent.isRoot && parent.hasUsedRootGrowth && !this.ruleEngine.allowRootRegrowth)) continue;
                 const isFirstRootBranch = parent.isRoot && !parent.hasUsedRootGrowth &&
                     parent.childrenIds.length === 0;
                 const targets = isFirstRootBranch
@@ -453,11 +454,7 @@ export class TreeGrowAIAdapter {
         );
         if (defender) {
             const combat = resolveCombat(next, child, defender);
-            if (combat.nodesToDelete.length) next.deleteNodes(combat.nodesToDelete);
-            if (combat.freezeTargetId) {
-                const frozen = next.getNode(combat.freezeTargetId);
-                if (frozen) frozen.isFrozen = true;
-            }
+            applyCombatMutation(next, combat);
         }
 
         if (!next.getPlayerRootNodes(enemy).length) {

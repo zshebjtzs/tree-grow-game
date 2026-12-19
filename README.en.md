@@ -31,6 +31,7 @@ The map is modeled as a graph of adjacent regions, while each player's territory
 - **Tree-based expansion:** Each side starts with three root nodes and gradually builds branches, forks, and fortresses.
 - **Structural combat:** Attacks are resolved according to the target node and its ancestor branch structure. They may destroy entire branches or trigger freezing effects.
 - **AI decision analysis:** The AI combines tactical proofs, structural risk assessment, and multi-ply search, and provides decision explanations and search information.
+- **Multiple game modes:** Classic, Quick, Single Trunk, and Frontier offer distinct growth and competitive pacing. Single Trunk adds opposite-edge base placement and one extra protection for each root.
 - **Match management:** Pause, save, load, match results, statistics, and rematches are supported.
 - **Multiple platforms:** Play through GitHub Pages, run the browser offline package, or use the Windows desktop application.
 
@@ -42,7 +43,7 @@ The map consists of polygonal regions. Two regions are adjacent only when they s
 
 ### Each side controls a forest of trees
 
-Each side starts with three root nodes, each forming an independent tree. Nodes are connected through parent-child relationships: a parent grows child nodes, and ordinary nodes can continue expanding or branch out. Root nodes have their own initial-growth rule.
+Each side starts with three root nodes, each forming an independent tree. Nodes are connected through parent-child relationships: a parent grows child nodes, and ordinary nodes can continue expanding or branch out. Root nodes have their own initial-growth rule. Single Trunk mode builds on this structure by forbidding branches: every node may have at most one child, while players can freely choose which of their three trunks to extend.
 
 ### Combat depends on structure
 
