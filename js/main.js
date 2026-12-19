@@ -557,7 +557,9 @@ function renderDecisionClockHUD(snapshot = decisionClock?.getSnapshot()) {
     const enabled = Boolean(decisionClock && snapshot && activeModeConfig?.modeId === 'frontier');
     element.hidden = !enabled;
     if (!enabled) return;
-    const seconds = Math.ceil(Math.max(0, snapshot.remainingMs) / 1000);
+    const remainingMs = snapshot.activeSide ? snapshot.remainingMs[snapshot.activeSide]
+        : Math.min(snapshot.remainingMs.red, snapshot.remainingMs.blue);
+    const seconds = Math.ceil(Math.max(0, remainingMs) / 1000);
     element.textContent = `本回合决策时间：${seconds} 秒`;
     element.dataset.urgent = String(seconds <= 1);
 }
@@ -744,7 +746,7 @@ function startModeMatchContext(modeId, config, mapConfig, rulesetConfig = {}, cl
     matchClock = null;
     decisionClock = null;
     if (mode.id === 'frontier') {
-        const timer = new MatchClock({ initialTimeMs: FRONTIER_DECISION_TIME_MS, incrementMs: 0 }, {
+        const timer = new MatchClock({ initialTimeMs: 30_000, incrementMs: 0 }, {
             turnLimitMs: FRONTIER_DECISION_TIME_MS,
             onTimeout: side => handleDecisionTimeout(side),
             onChange: snapshot => renderDecisionClockHUD(snapshot)
