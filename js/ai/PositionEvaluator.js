@@ -45,6 +45,8 @@ export class PositionEvaluator {
                 85 * profile.attackWeight;
             score += (beforeMaterial[`${enemy}Roots`] - afterMaterial[`${enemy}Roots`]) *
                 profile.rootCountWeight * profile.rootAttackWeight;
+            score += (beforeMaterial[`${enemy}RootExtraLives`] - afterMaterial[`${enemy}RootExtraLives`]) *
+                profile.rootCountWeight * profile.rootAttackWeight * 0.35;
         }
 
         const ownAreaGain = afterMaterial[`${side}Nodes`] - beforeMaterial[`${side}Nodes`];
@@ -104,18 +106,26 @@ export class PositionEvaluator {
         let blueNodes = 0;
         let redRoots = 0;
         let blueRoots = 0;
+        let redRootExtraLives = 0;
+        let blueRootExtraLives = 0;
         for (const node of game.nodes) {
             if (node.isDestroyed) continue;
             if (node.owner === 'red') {
                 redNodes++;
-                if (node.isRoot) redRoots++;
+                if (node.isRoot) {
+                    redRoots++;
+                    redRootExtraLives += node.remainingExtraLives ?? 0;
+                }
             } else if (node.owner === 'blue') {
                 blueNodes++;
-                if (node.isRoot) blueRoots++;
+                if (node.isRoot) {
+                    blueRoots++;
+                    blueRootExtraLives += node.remainingExtraLives ?? 0;
+                }
             }
         }
 
-        metrics = Object.freeze({ redNodes, blueNodes, redRoots, blueRoots });
+        metrics = Object.freeze({ redNodes, blueNodes, redRoots, blueRoots, redRootExtraLives, blueRootExtraLives });
         this.materialMetricsCache.set(game, metrics);
         return metrics;
     }
@@ -220,6 +230,8 @@ export class PositionEvaluator {
         const material = this.getMaterialMetrics(game);
         const ownRoots = material[`${perspective}Roots`];
         const enemyRoots = material[`${opponent}Roots`];
+        const ownRootExtraLives = material[`${perspective}RootExtraLives`];
+        const enemyRootExtraLives = material[`${opponent}RootExtraLives`];
         if (ownRoots === 0) return finish(-WIN_SCORE);
         if (enemyRoots === 0) return finish(WIN_SCORE);
         if (game.isGameOver) {
@@ -260,6 +272,7 @@ export class PositionEvaluator {
             (ownDistanceScore - enemyDistanceScore) +
             (ownNodes - enemyNodes) * 7 +
             (ownRoots - enemyRoots) * this.profile.rootCountWeight +
+            (ownRootExtraLives - enemyRootExtraLives) * this.profile.rootCountWeight * 0.35 +
             (ownStructure - enemyStructure) * this.profile.structureWeight +
             structuralScore
         );
