@@ -114,7 +114,7 @@ function getCentralAreaId(neutralAreaIds, adjacency, redBaseId, blueBaseId, redT
 export function generateFrontierTerritories({ areas, adjacency, redBaseId, blueBaseId }) {
     const { areaIds } = validateMap({ areas, adjacency, redBaseId, blueBaseId });
     const areaCount = areaIds.length;
-    const territoryTarget = Math.max(1, Math.floor(areaCount * 0.15));
+    const territoryTarget = Math.max(1, Math.round(areaCount * 0.15));
     const territories = {
         red: [redBaseId],
         blue: [blueBaseId],
@@ -205,7 +205,7 @@ export function restoreFrontierTerritories({territories,areas,adjacency,redBaseI
     if(!territories||typeof territories!=='object'||Array.isArray(territories)||territories.schemaVersion!==1||
        territories.areaCount!==areaIds.length||territories.redBaseId!==redBaseId||territories.blueBaseId!==blueBaseId)
         throw new TypeError('Frontier persisted territory identity is invalid');
-    const target=Math.max(1,Math.floor(areaIds.length*0.15));
+    const target=Math.max(1,Math.round(areaIds.length*0.15));
     if(territories.territoryTarget!==target||!Number.isSafeInteger(territories.centralAreaId)||
        !Number.isSafeInteger(territories.centralValue)||territories.centralValue!==1+Math.floor(Math.sqrt(areaIds.length/10)))
         throw new TypeError('Frontier persisted central-area configuration is invalid');
