@@ -1,0 +1,14 @@
+/** Frontier mode identity. Its ruleset extends Quick's growth constraints. */
+export const FRONTIER_MODE = Object.freeze({
+    id: 'frontier',
+    name: '边境争夺',
+    rulesetId: 'frontier',
+    rulesVersion: 1,
+    aiProviderId: 'quick-search',
+    capabilities: Object.freeze({
+        clock: true,
+        maxAISides: 1,
+        persistence: false,
+        replay: false
+    })
+});
