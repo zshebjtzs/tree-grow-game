@@ -7,7 +7,7 @@ import { ModeRegistry } from './modes/ModeRegistry.js';
 import { CLASSIC_MODE } from './modes/ClassicMode.js';
 import { QUICK_MODE } from './modes/QuickMode.js';
 import { SINGLE_TRUNK_MODE } from './modes/SingleTrunkMode.js';
-import { getSingleTrunkBoundarySide, getOppositeSingleTrunkBoundarySide, getSingleTrunkBoundarySideLabel, validateSingleTrunkBaseEdges } from './modes/SingleTrunkBaseSelection.js';
+import { getSingleTrunkBoundarySides, getOppositeSingleTrunkBoundarySide, getSingleTrunkBoundarySideLabel, validateSingleTrunkBaseEdges } from './modes/SingleTrunkBaseSelection.js';
 import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, createFrontierDecisionClockSaveData } from './modes/FrontierMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
@@ -1491,18 +1491,20 @@ function updateUI() {
         else if (gamePhase === 'selectRed') {
             stageCaption.textContent = '基地部署';
             gameHint.textContent = activeModeConfig?.modeId === 'single-trunk'
-                ? '红方先选择基地：请点击矩形地图四条边之一上的区域（角落区域不可选）。'
+                ? '红方先选择基地：请点击矩形地图四条边之一上的区域。'
                 : '点击地图区域，为红方选择基地。';
         }
         else if (gamePhase === 'selectBlue') {
             stageCaption.textContent = '基地部署';
             if (activeModeConfig?.modeId === 'single-trunk') {
-                const redSide = getSingleTrunkBoundarySide(
+                const redSides = getSingleTrunkBoundarySides(
                     mapAreas.find(area => area.id === redBaseId), mapManager.width, mapManager.height
                 );
-                const oppositeSide = getOppositeSingleTrunkBoundarySide(redSide);
-                gameHint.textContent = '红方基地位于' + getSingleTrunkBoundarySideLabel(redSide) +
-                    '，蓝方只能在对边（' + getSingleTrunkBoundarySideLabel(oppositeSide) + '）选择基地。';
+                const oppositeLabels = redSides.map(side =>
+                    getSingleTrunkBoundarySideLabel(getOppositeSingleTrunkBoundarySide(side))
+                );
+                gameHint.textContent = '红方基地位于' + redSides.map(getSingleTrunkBoundarySideLabel).join(' / ') +
+                    '，蓝方只能在对边（' + oppositeLabels.join(' / ') + '）选择基地。';
             } else {
                 gameHint.textContent = '红方基地已确定。点击另一个区域，为蓝方选择基地。';
             }
@@ -2686,11 +2688,11 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
     // ... 基地选址代码保持不变 ...
     if (gamePhase === 'selectRed') {
         if (activeModeConfig?.modeId === 'single-trunk') {
-            const side = getSingleTrunkBoundarySide(
+            const sides = getSingleTrunkBoundarySides(
                 mapAreas.find(area => area.id === clickedAreaId), mapManager.width, mapManager.height
             );
-            if (!side) {
-                showFeedback('单干线模式的红方基地必须位于地图某一条边上，角落区域不可选。', 'warning');
+            if (sides.length === 0) {
+                showFeedback('单干线模式的红方基地必须位于地图边界上。', 'warning');
                 return;
             }
         }
@@ -2710,12 +2712,14 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
                 areas: mapAreas, redBaseId, blueBaseId: clickedAreaId,
                 width: mapManager.width, height: mapManager.height
             })) {
-            const redSide = getSingleTrunkBoundarySide(
+            const redSides = getSingleTrunkBoundarySides(
                 mapAreas.find(area => area.id === redBaseId), mapManager.width, mapManager.height
             );
-            const oppositeSide = getOppositeSingleTrunkBoundarySide(redSide);
+            const oppositeLabels = redSides.map(side =>
+                getSingleTrunkBoundarySideLabel(getOppositeSingleTrunkBoundarySide(side))
+            );
             showFeedback('蓝方基地必须选择红方基地所在边的对边（' +
-                getSingleTrunkBoundarySideLabel(oppositeSide) + '）。', 'warning');
+                oppositeLabels.join(' / ') + '）。', 'warning');
             return;
         }
         // 双人模式走原有的逻辑
