@@ -73,6 +73,12 @@ function drawNodeGlyph(ctx,node,growing=false,progress=1) {
         drawPolygon(ctx,0,0,17,8,Math.PI/8);ctx.fillStyle=dark;ctx.fill();ctx.strokeStyle='#e8f5f4';ctx.lineWidth=2.2;ctx.stroke();
         ctx.shadowBlur=0;drawPolygon(ctx,0,0,10.5,8,Math.PI/8);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='rgba(255,255,255,.72)';ctx.lineWidth=1;ctx.stroke();
         ctx.beginPath();ctx.arc(0,0,3.1,0,Math.PI*2);ctx.fillStyle='#f4ffff';ctx.fill();
+        if ((node.remainingExtraLives || 0) > 0) {
+            ctx.shadowBlur=0;ctx.beginPath();ctx.arc(13,-13,5.5,0,Math.PI*2);
+            ctx.fillStyle='#e6bd68';ctx.fill();ctx.strokeStyle='#fff3c7';ctx.lineWidth=1;ctx.stroke();
+            ctx.fillStyle='#263847';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+            ctx.fillText(String(node.remainingExtraLives),13,-13);
+        }
         ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(5,0);ctx.moveTo(0,-5);ctx.lineTo(0,5);ctx.stroke();
     }else if((node.childrenIds?.length||0)>=3){
         drawPolygon(ctx,0,0,16,6,Math.PI/6);ctx.fillStyle='#263847';ctx.fill();ctx.strokeStyle='#e6bd68';ctx.lineWidth=3;ctx.stroke();
