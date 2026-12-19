@@ -1897,9 +1897,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         dyingNodes = [];
         clearCombatExplanation();
         mapManager = restoredMapManager;
-        drawer.setWorldSize(mapDimensions.width, mapDimensions.height, mapDimensions.legacy ? 50 : mapAreaCount);
         mapAreas = restoredMapAreas;
         mapAreaCount = restoredMapAreas.length;
+        drawer.setWorldSize(mapDimensions.width, mapDimensions.height, mapDimensions.legacy ? 50 : mapAreaCount);
         generationSeed = data.generationSeed ?? null;
         openingRandom = generationSeed == null ? Math.random : createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
         applyMapSetupConfig({ areaCount: mapAreaCount, seed: generationSeed });
@@ -3163,7 +3163,10 @@ document.getElementById('replay-zoom-in-btn')?.addEventListener('click', () => {
     replayDrawer.setZoom(replayDrawer.zoom + 0.1);
     updateReplayZoomUI();
 });
-document.getElementById('replay-fit-map-btn')?.addEventListener('click', () => resetReplayViewport(true));
+document.getElementById('replay-fit-map-btn')?.addEventListener('click', () => {
+    replayDrawer.fitMapToContainer(replayCanvasContainer);
+    updateReplayZoomUI();
+});
 document.getElementById('replay-reset-viewport-btn')?.addEventListener('click', () => resetReplayViewport(false));
 replayCanvas?.addEventListener('wheel', event => {
     if (!replayCanvasContainer || replayScreen.hidden) return;
@@ -3213,6 +3216,13 @@ replayCanvas?.addEventListener('lostpointercapture', finishReplayPanGesture);
 replayCanvas?.addEventListener('auxclick', event => { if (event.button === 1) event.preventDefault(); });
 updateReplayZoomUI();
 
+if ('ResizeObserver' in window && replayCanvasContainer) {
+    const replayCanvasResizeObserver = new ResizeObserver(() => {
+        if (replayPanGesture) finishReplayPanGesture();
+        fitReplayCanvas();
+    });
+    replayCanvasResizeObserver.observe(replayCanvasContainer);
+}
 if ('ResizeObserver' in window && canvasContainer) {
     const canvasResizeObserver = new ResizeObserver(() => {
         if (panGesture) finishPanGesture();
@@ -3221,7 +3231,13 @@ if ('ResizeObserver' in window && canvasContainer) {
     });
     canvasResizeObserver.observe(canvasContainer);
 } else {
-    window.addEventListener('resize', () => { fitGameCanvas(); if (!gameScreen.hidden && mapAreas.length) renderGame(); });
+    window.addEventListener('resize', () => {
+        if (panGesture) finishPanGesture();
+        if (replayPanGesture) finishReplayPanGesture();
+        fitGameCanvas();
+        if (!gameScreen.hidden && mapAreas.length) renderGame();
+        if (!replayScreen.hidden && replaySession) fitReplayCanvas();
+    });
 }
 updateViewportModeUI();
 updateZoomUI();

@@ -40,6 +40,8 @@ test('legacy saves resolve to the historical fixed world regardless of region co
 test('new saves resolve explicit world dimensions and reject malformed dimensions', () => {
     assert.deepEqual(resolveMapDimensions({ areaCount: 100, mapDimensions: { width: 2546, height: 1697 } }),
         { width: 2546, height: 1697, legacy: false });
+    assert.deepEqual(resolveMapDimensions({ areaCount: 20, mapDimensions: { width: 1138, height: 759 } }),
+        { width: 1138, height: 759, legacy: false });
     for (const mapDimensions of [null, {}, { width: 2546 }, { width: 0, height: 1200 },
         { width: 10001, height: 1200 }, { width: 2546.5, height: 1697 },
         { width: 2546, height: 1697, extra: true }]) {
