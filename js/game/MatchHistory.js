@@ -29,6 +29,12 @@ export class MatchHistory {
             action: copy(action), before: copy(beforeSnapshot), after: copy(afterSnapshot), completedAt };
         this.actions.push(record); return copy(record);
     }
+    updateCurrentSnapshot(snapshot) {
+        if (!validSnapshot(snapshot) || !this.initialSnapshot) throw new TypeError('当前棋谱快照无效');
+        if (this.actions.length) this.actions[this.actions.length - 1].after = copy(snapshot);
+        else this.initialSnapshot = copy(snapshot);
+        return copy(snapshot);
+    }
     findLastActionIndex(side) {
         if (!SIDES.includes(side)) return -1;
         for (let i = this.actions.length - 1; i >= 0; i--) {
