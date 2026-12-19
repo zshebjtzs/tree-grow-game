@@ -64,8 +64,10 @@ export class AIProviderRegistry {
 import { CLASSIC_SEARCH_AI_PROVIDER } from './ClassicSearchAIProvider.js';
 import { QUICK_SEARCH_AI_PROVIDER } from './QuickSearchAIProvider.js';
 import { FRONTIER_SEARCH_AI_PROVIDER } from './FrontierSearchAIProvider.js';
+import { SINGLE_TRUNK_SEARCH_AI_PROVIDER } from './SingleTrunkSearchAIProvider.js';
 
 export const AI_PROVIDER_REGISTRY = new AIProviderRegistry();
 AI_PROVIDER_REGISTRY.register(CLASSIC_SEARCH_AI_PROVIDER);
 AI_PROVIDER_REGISTRY.register(QUICK_SEARCH_AI_PROVIDER);
 AI_PROVIDER_REGISTRY.register(FRONTIER_SEARCH_AI_PROVIDER);
+AI_PROVIDER_REGISTRY.register(SINGLE_TRUNK_SEARCH_AI_PROVIDER);
