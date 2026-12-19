@@ -6,7 +6,7 @@ import { MatchLifecycle } from './app/MatchLifecycle.js';
 import { ModeRegistry } from './modes/ModeRegistry.js';
 import { CLASSIC_MODE } from './modes/ClassicMode.js';
 import { QUICK_MODE } from './modes/QuickMode.js';
-import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS } from './modes/FrontierMode.js';
+import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, createFrontierDecisionClockSaveData } from './modes/FrontierMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
@@ -2491,7 +2491,7 @@ function persistLastMatch() {
             undoManager: undoManager?.toJSON() || null,
             lastMatchResult,
             ...(clockSave ? { clock: clockSave } : {}),
-            ...(decisionClock ? { decisionClock: { version: 1, remainingMs: Math.floor(decisionClock.getSnapshot().remainingMs), activeSide: decisionClock.activeSide || game.currentTurn } } : {})
+            ...(decisionClock ? { decisionClock: createFrontierDecisionClockSaveData(decisionClock.getSnapshot(), game.currentTurn) } : {})
         }));
     } catch (error) { console.warn('最近对局自动保存失败：', error); }
 }
