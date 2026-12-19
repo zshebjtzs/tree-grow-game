@@ -12,6 +12,7 @@ import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, create
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
+import { getMapDimensions } from './renderer/MapLayout.js';
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
@@ -293,7 +294,7 @@ let pendingDecisionTimeoutSide = null;
 let undoManager = null;
 let lastMatchResult = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
-const mapManager = new MapManager(1800, 1200);
+let mapManager = new MapManager(1800, 1200);
 function createRulesetForMode(modeId = 'classic', rulesetConfig = {}) {
     const mode = modeRegistry.get(modeId);
     return rulesetRegistry.create(mode.rulesetId, { mapManager, ...rulesetConfig });
@@ -2574,6 +2575,9 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
         rulesetConfig: Object.freeze({ ...(selectedModeConfig.rulesetConfig || {}) })
     });
     mapAreaCount = nextAreaCount;
+    const worldDimensions = getMapDimensions(mapAreaCount);
+    mapManager = new MapManager(worldDimensions.width, worldDimensions.height);
+    drawer.setWorldSize(worldDimensions.width, worldDimensions.height, mapAreaCount);
     generationSeed = nextGenerationSeed;
     applyMapSetupConfig({ areaCount: mapAreaCount, seed: selectedMapConfig.seed });
     applyModeSetupConfig(activeModeConfig);
@@ -3005,7 +3009,10 @@ function setViewportMode(mode) {
 }
 zoomOutBtn.addEventListener('click', () => { drawer.setZoom(drawer.zoom - 0.1, zoomAnchorX, zoomAnchorY); updateZoomUI(); });
 zoomInBtn.addEventListener('click', () => { drawer.setZoom(drawer.zoom + 0.1, zoomAnchorX, zoomAnchorY); updateZoomUI(); });
-fitMapBtn.addEventListener('click', () => resetMapViewport(true));
+fitMapBtn.addEventListener('click', () => {
+    drawer.fitMapToContainer(canvasContainer);
+    updateZoomUI();
+});
 resetViewportBtn.addEventListener('click', () => resetMapViewport(false));
 viewportModeBtn.addEventListener('click', () => setViewportMode(drawer.isLocked ? 'unlocked' : 'locked'));
 
