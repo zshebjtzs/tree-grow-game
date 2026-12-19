@@ -4,10 +4,9 @@ export const FRONTIER_MODE = Object.freeze({
     name: '边境争夺',
     rulesetId: 'frontier',
     rulesVersion: 1,
-    aiProviderId: 'quick-search',
     capabilities: Object.freeze({
         clock: true,
-        maxAISides: 1,
+        maxAISides: 0,
         persistence: false,
         replay: false
     })
