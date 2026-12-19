@@ -43,7 +43,6 @@ import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 import { SettingsManager } from './settings/SettingsManager.js';
 import { MatchClock } from './clock/MatchClock.js';
-import { TurnDecisionClock } from './clock/TurnDecisionClock.js';
 import { LayoutPreferences } from './app/LayoutPreferences.js';
 import { CLOCK_PRESETS, normalizeClockConfig, createClockSaveData } from './clock/ClockConfig.js';
 
@@ -745,9 +744,11 @@ function startModeMatchContext(modeId, config, mapConfig, rulesetConfig = {}, cl
     matchClock = null;
     decisionClock = null;
     if (mode.id === 'frontier') {
-        const timer = new TurnDecisionClock({ durationMs: FRONTIER_DECISION_TIME_MS,
+        const timer = new MatchClock({ initialTimeMs: FRONTIER_DECISION_TIME_MS, incrementMs: 0 }, {
+            turnLimitMs: FRONTIER_DECISION_TIME_MS,
             onTimeout: side => handleDecisionTimeout(side),
-            onChange: snapshot => renderDecisionClockHUD(snapshot) });
+            onChange: snapshot => renderDecisionClockHUD(snapshot)
+        });
         decisionClock = timer;
         renderDecisionClockHUD();
         context.registerCleanup(() => { timer.dispose(); if (decisionClock === timer) decisionClock = null; renderDecisionClockHUD(null); });
@@ -1584,7 +1585,7 @@ async function getGameBlob() {
         undoManager: undoManager?.toJSON() || null,
         lastMatchResult,
         ...(clockSave ? { clock: clockSave } : {}),
-        ...(decisionClock ? { decisionClock: { version: 1, remainingMs: Math.floor(decisionClock.getSnapshot().remainingMs), activeSide: decisionClock.activeSide || game.currentTurn } } : {})
+        ...(decisionClock ? { decisionClock: { version: 1, remainingMs: decisionClock.getSnapshot().remainingMs, activeSide: decisionClock.activeSide || game.currentTurn } } : {})
     };
     return encodeSaveFile(data);
 }
@@ -1766,8 +1767,8 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         const restoredClock = data.clock == null ? null : normalizeClockSaveData(data.clock);
         const restoredDecisionClock = data.decisionClock == null ? null : data.decisionClock;
         if (mode.id === 'frontier' && restoredDecisionClock &&
-            (restoredDecisionClock.version !== 1 || !Number.isSafeInteger(restoredDecisionClock.remainingMs) ||
-             restoredDecisionClock.remainingMs < 0 || restoredDecisionClock.remainingMs > FRONTIER_DECISION_TIME_MS ||
+            (restoredDecisionClock.version !== 1 || !restoredDecisionClock.remainingMs || typeof restoredDecisionClock.remainingMs !== 'object' ||
+             !['red', 'blue'].every(side => Number.isSafeInteger(restoredDecisionClock.remainingMs[side]) && restoredDecisionClock.remainingMs[side] >= 0 && restoredDecisionClock.remainingMs[side] <= FRONTIER_DECISION_TIME_MS) ||
              !['red', 'blue'].includes(restoredDecisionClock.activeSide))) throw new TypeError('边境争夺决策计时存档无效');
         if (mode.id !== 'frontier' && restoredDecisionClock) throw new TypeError('非边境争夺模式不能包含决策计时');
         if (restoredClock && !mode.capabilities.clock) {
@@ -1813,7 +1814,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             seed: data.generationSeed ?? null
         }, rulesetConfig, restoredClock?.config ?? null);
         if (!restoredGame.isGameOver && data.gamePhase === 'playing') {
-            decisionClock?.restorePaused({ remainingMs: restoredDecisionClock?.remainingMs ?? 4_000,
+            decisionClock?.restorePaused({ remainingMs: restoredDecisionClock?.remainingMs ?? { red: FRONTIER_DECISION_TIME_MS, blue: FRONTIER_DECISION_TIME_MS },
                 activeSide: restoredDecisionClock?.activeSide ?? restoredGame.currentTurn });
         }
         if (restoredClock && !restoredGame.isGameOver && data.gamePhase === 'playing') {
