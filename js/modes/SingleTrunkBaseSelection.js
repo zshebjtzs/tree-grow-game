@@ -15,7 +15,7 @@ const LABELS = Object.freeze({
 export function getSingleTrunkBoundarySides(area, width, height, tolerance = 1e-4) {
     if (!area || !Array.isArray(area.vertices) ||
         !Number.isFinite(width) || width <= 0 ||
-        !Number.isFinite(height) || height <= 0) return null;
+        !Number.isFinite(height) || height <= 0) return [];
 
     const touches = new Set();
     for (const point of area.vertices) {
