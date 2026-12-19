@@ -1773,7 +1773,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         const areaIds = new Set(restoredMapAreas.map(area => area.id));
         const restoredRuleset = rulesetRegistry.create(data.rulesetId, { mapManager: restoredMapManager, maxFortresses: rulesetConfig.maxFortresses });
         if (mode.id === 'frontier' && data.gamePhase === 'playing') restoredRuleset.restoreTerritories(rulesetConfig.territories);
-        if (['quick', 'single-trunk', 'frontier'].includes(mode.id) && data.gamePhase === 'playing') ReplaySaveValidator.validate(data);
+        const replayValidation = ['quick', 'single-trunk', 'frontier'].includes(mode.id) && data.gamePhase === 'playing'
+            ? ReplaySaveValidator.validate(data)
+            : null;
         // Replay validation may migrate legacy Single Trunk durability fields.
         const restoredGame = GameState.fromJSON(data.gameState);
         for (const side of ['red', 'blue']) {
@@ -1828,13 +1830,13 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             matchTracker: restoredTracker?.toJSON() || null,
             lastMatchResult: restoredResult
         };
-        const restoredHistory = data.matchHistory
+        const restoredHistory = replayValidation?.history || (data.matchHistory
             ? MatchHistory.fromJSON(data.matchHistory)
             : MatchHistory.start(restoredSnapshot, {
                 rulesetId: data.rulesetId,
                 rulesetVersion: data.rulesVersion,
                 historyIncomplete: true
-            });
+            }));
         if (restoredHistory.rulesetId !== data.rulesetId ||
             restoredHistory.rulesetVersion !== data.rulesVersion) {
             throw new TypeError('存档元数据与棋谱规则身份不一致');
