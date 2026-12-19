@@ -14,6 +14,7 @@ import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
 import { FRONTIER_RULESET } from './modes/FrontierRuleset.js';
+import { FrontierScoreTracker } from './modes/FrontierScoreTracker.js';
 import { PresentationController } from './presentation/PresentationController.js';
 import { createCombatEvent } from './presentation/CombatEvent.js';
 import { ClassicCombatEventPresenter } from './presentation/ClassicCombatEventPresenter.js';
@@ -370,6 +371,11 @@ const modeSelect = document.getElementById('mode-select');
 const quickModeOptions = document.getElementById('quick-mode-options');
 const maxFortressesSelect = document.getElementById('max-fortresses-select');
 const clockSetupPanel = document.querySelector('.clock-setup-panel');
+const frontierScoreHud = document.getElementById('frontier-score-hud');
+const frontierRedScore = document.getElementById('frontier-red-score');
+const frontierBlueScore = document.getElementById('frontier-blue-score');
+const frontierTerritorySummary = document.getElementById('frontier-territory-summary');
+const frontierCentralSummary = document.getElementById('frontier-central-summary');
 const redControlSelect = document.getElementById('red-control-select');
 const blueControlSelect = document.getElementById('blue-control-select');
 const redDifficultySelect = document.getElementById('red-difficulty-select');
@@ -426,6 +432,10 @@ function syncModeSetupFields() {
     const quickMode = mode.id === 'quick' || mode.id === 'frontier';
     const frontierMode = mode.id === 'frontier';
     quickModeOptions.hidden = !quickMode;
+    const modeHint = quickModeOptions.querySelector('.map-setup-hint');
+    if (modeHint) modeHint.textContent = frontierMode
+        ? '边境争夺沿用快攻生长与堡垒规则；领土边界在双方选定基地后固定，控制中立区域获得分数，棋钟固定为 1 分钟 + 0 秒。'
+        : '可选范围根据地图区域数量动态计算。快攻模式支持双人及人机对战、存档、读档、对局回放与可选棋钟。';
     if (clockSetupPanel) clockSetupPanel.hidden = mode.capabilities.clock !== true;
     if (frontierMode) {
         clockEnabledInput.checked = true;
@@ -900,9 +910,10 @@ function finishMatch(winner, reason) {
     if (context?.isActive) matchLifecycle.complete(context.sessionId);
     const baseResult = matchTracker?.finish(winner, reason, game) || null;
     lastMatchResult = baseResult
-        ? Object.freeze({ ...baseResult, ...(frontierScoreSnapshot ? { frontierScores: frontierScoreSnapshot } : {}) })
+        ? Object.freeze({ ...baseResult, modeId: activeModeConfig?.modeId || 'classic', ...(frontierScoreSnapshot ? { frontierScores: frontierScoreSnapshot } : {}) })
         : null;
-    try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
+    matchHistory?.updateCurrentSnapshot(captureHistorySnapshot());
+    try { localStorage.removeItem(LAST_MATCH_KEY); catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
     if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); }
 }
 function formatMatchDuration(milliseconds) {
@@ -941,13 +952,17 @@ function renderMatchResult(result) {
     resultTitle.textContent = result.winner === null ? '平局' : aiPlayerCount === 1
         ? (isAIPlayer(result.winner) ? 'AI 获胜' : '胜利')
         : winnerLabel + '获胜';
-    resultSubtitle.textContent = result.winReason === 'enemy_base_reached' ? '胜利条件：成功突入敌方基地' : result.winReason === 'timeout' && result.mode === 'frontier' ? '胜利条件：棋钟耗尽，比较双方当前区域分数' : result.winReason === 'timeout' ? '胜利条件：对方棋钟耗尽' : '胜利条件：摧毁对方全部根节点';
+    resultSubtitle.textContent = result.modeId === 'frontier' && result.winReason === 'timeout'
+        ? '胜利条件：棋钟耗尽，比较双方当前区域分数'
+        : result.winReason === 'enemy_base_reached' ? '胜利条件：成功突入敌方基地'
+            : result.winReason === 'timeout' ? '胜利条件：对方棋钟耗尽' : '胜利条件：摧毁对方全部根节点';
     resultMeta.replaceChildren(); const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
         `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
     const meta = [modeLabel, ...aiSummary, `地图 ${mapAreaCount} 区域`, `Seed ${generationSeed ?? '未知'}`, '获胜方：' + winnerLabel];
     if (result.historyIncomplete) meta.push('部分历史数据不可用'); meta.forEach(value => appendResultText(resultMeta, 'span', '', value));
     const overview = [['对局时长', formatMatchDuration(result.durationMs)], ['总回合数', result.totalTurns], ['红方最终存活', result.players.red.survivingNodes + ' 节点 / ' + result.players.red.survivingRoots + ' 根'], ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 / ' + result.players.blue.survivingRoots + ' 根']];
+    if (result.frontierScores?.scores) overview.push(['红方最终区域分数', result.frontierScores.scores.red], ['蓝方最终区域分数', result.frontierScores.scores.blue]);
     resultOverview.replaceChildren(); for (const [label, value] of overview) { const card = document.createElement('div'); card.className = 'result-overview-card'; appendResultText(card, 'small', '', label); appendResultText(card, 'strong', '', value); resultOverview.appendChild(card); }
     renderResultComparison(resultStrategy, result, [['历史最大存活节点数', p => p.maxTreeSize], ['最大分支数', p => p.maxBranching], ['最大生长深度', p => p.maxDepth], ['历史覆盖区域数', p => p.uniqueAreas.length]]);
     renderResultComparison(resultCombat, result, [['攻击次数', p => p.attackCount], ['造成摧毁的攻击次数', p => p.successfulAttackCount], ['攻击摧毁转化率', p => formatRate(p.attackConversionRate)], ['摧毁节点总数', p => p.destroyedNodes], ['单次最大摧毁规模', (p, side, r) => r.maxDestructionPerAttack[side]], ['冻结次数', p => p.freezeCount], ['根节点损失数', p => p.rootDestroyedCount]]);
@@ -1316,6 +1331,20 @@ function updateUndoControls() {
     }
 }
 
+function renderFrontierScoreHUD() {
+    const territories = activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
+    const visible = Boolean(territories && gamePhase === 'playing');
+    if (frontierScoreHud) frontierScoreHud.hidden = !visible;
+    if (!visible) return;
+    const snapshot = ruleset.getScoreSnapshot(game);
+    if (frontierRedScore) frontierRedScore.textContent = String(snapshot.scores.red);
+    if (frontierBlueScore) frontierBlueScore.textContent = String(snapshot.scores.blue);
+    if (frontierTerritorySummary) frontierTerritorySummary.textContent =
+        `专属领土 红 ${territories.redTerritory.length} · 蓝 ${territories.blueTerritory.length} · 中立 ${territories.neutralAreaIds.length}`;
+    if (frontierCentralSummary) frontierCentralSummary.textContent =
+        `中央区域 #${territories.centralAreaId} · ${territories.centralValue} 分`;
+}
+
 function updateUI() {
     const view = ruleset.getPresentationSnapshot(game, selectedNodeId);
     const matchInProgress = gamePhase === 'playing' && !view.isGameOver;
@@ -1331,6 +1360,7 @@ function updateUI() {
         endTurnBtn.disabled = !humanTurn;
     }
     renderClockHUD();
+    renderFrontierScoreHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
     const currentMode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
@@ -1461,15 +1491,20 @@ function getMatchPersistenceMetadata() {
     const context = matchLifecycle.current;
     if (!context) throw new TypeError('当前对局缺少 MatchContext');
     const mode = modeRegistry.get(context.modeId);
-    const ruleset = rulesetRegistry.get(context.rulesetId);
-    if (mode.rulesetId !== ruleset.id || mode.rulesVersion !== ruleset.rulesVersion) {
+    const rulesetDefinition = rulesetRegistry.get(context.rulesetId);
+    if (mode.rulesetId !== rulesetDefinition.id || mode.rulesVersion !== rulesetDefinition.rulesVersion) {
         throw new TypeError('当前对局的模式与规则身份不一致');
+    }
+    const persistedRulesetConfig = { ...(context.config.rulesetConfig || {}) };
+    if (context.modeId === 'frontier' && typeof ruleset.getTerritoryConfig === 'function') {
+        const territories = ruleset.getTerritoryConfig();
+        if (territories) persistedRulesetConfig.territories = territories;
     }
     return {
         modeId: context.modeId,
         rulesetId: context.rulesetId,
-        rulesVersion: ruleset.rulesVersion,
-        rulesetConfig: { ...(context.config.rulesetConfig || {}) },
+        rulesVersion: rulesetDefinition.rulesVersion,
+        rulesetConfig: persistedRulesetConfig,
         engineVersion: CURRENT_ENGINE_VERSION
     };
 }
@@ -1632,13 +1667,20 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             rulesetConfig = {};
         } else if (mode.id === 'quick') {
             const maximum = getQuickFortressLimit(data.mapSeeds.length);
-            if (Object.keys(rawRulesetConfig).length !== 1 ||
-                !Number.isSafeInteger(rawRulesetConfig.maxFortresses) ||
-                rawRulesetConfig.maxFortresses < 0 ||
-                rawRulesetConfig.maxFortresses > maximum) {
+            if (Object.keys(rawRulesetConfig).length !== 1 || !Number.isSafeInteger(rawRulesetConfig.maxFortresses) ||
+                rawRulesetConfig.maxFortresses < 0 || rawRulesetConfig.maxFortresses > maximum) {
                 throw new TypeError(`快攻模式存档的堡垒上限必须在 0 至 ${maximum} 之间`);
             }
             rulesetConfig = { maxFortresses: rawRulesetConfig.maxFortresses };
+        } else if (mode.id === 'frontier') {
+            const maximum = getQuickFortressLimit(data.mapSeeds.length);
+            const expectedKeys = data.gamePhase === 'playing' ? ['maxFortresses', 'territories'] : ['maxFortresses'];
+            if (Object.keys(rawRulesetConfig).length !== expectedKeys.length || expectedKeys.some(key => !Object.hasOwn(rawRulesetConfig, key)) ||
+                !Number.isSafeInteger(rawRulesetConfig.maxFortresses) || rawRulesetConfig.maxFortresses < 0 || rawRulesetConfig.maxFortresses > maximum) {
+                throw new TypeError(`边境争夺存档的堡垒配置必须在 0 至 ${maximum} 之间，且领土配置必须与对局阶段一致`);
+            }
+            rulesetConfig = { maxFortresses: rawRulesetConfig.maxFortresses };
+            if (data.gamePhase === 'playing') rulesetConfig.territories = rawRulesetConfig.territories;
         } else {
             throw new TypeError('当前版本不支持该模式的存档协议');
         }
@@ -1648,13 +1690,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         const restoredMapManager = new MapManager(1800, 1200);
         const restoredMapAreas = restoredMapManager.loadMapFromSeeds(data.mapSeeds);
         const areaIds = new Set(restoredMapAreas.map(area => area.id));
-        const restoredRuleset = rulesetRegistry.create(data.rulesetId, {
-            mapManager: restoredMapManager,
-            ...rulesetConfig
-        });
-        if (mode.id === 'quick' && data.gamePhase === 'playing') {
-            ReplaySaveValidator.validate(data);
-        }
+        const restoredRuleset = rulesetRegistry.create(data.rulesetId, { mapManager: restoredMapManager, maxFortresses: rulesetConfig.maxFortresses });
+        if (mode.id === 'frontier' && data.gamePhase === 'playing') restoredRuleset.restoreTerritories(rulesetConfig.territories);
+        if (['quick', 'frontier'].includes(mode.id) && data.gamePhase === 'playing') ReplaySaveValidator.validate(data);
         for (const side of ['red', 'blue']) {
             if (restoredGame.getPlayerRootNodes(side).length > restoredRuleset.getInitialRootCount()) {
                 throw new TypeError('存档根节点数量超过当前模式限制');
@@ -1776,7 +1814,8 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         legalAreaIds = new Set();
 
         // 重建规则引擎
-        ruleset = createRulesetForMode(mode.id, rulesetConfig);
+        ruleset = createRulesetForMode(mode.id, { maxFortresses: rulesetConfig.maxFortresses });
+        if (mode.id === 'frontier' && data.gamePhase === 'playing') ruleset.restoreTerritories(rulesetConfig.territories);
 
         activeMatchConfig = restoredConfig;
         matchTracker = restoredTracker;
@@ -1840,7 +1879,10 @@ function fitReplayCanvas() {
 
 function redrawReplayForTheme() {
     if (!replaySession || !replayMapManager || !replayMetadata || replayScreen.hidden) return;
-    replayDrawer.renderMap(replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId);
+    replayDrawer.renderMap(replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
+        replayMapManager.shortEdges || [], new Set(), null, null,
+        replayMetadata.modeId === 'frontier' ? replayMetadata.rulesetConfig?.territories : null,
+        replayMapManager.portals);
     renderReplayPosition(replaySession.getCurrentSnapshot(), replaySession.currentStep);
 }
 
@@ -1861,9 +1903,14 @@ function renderReplayMetadata(fileName, warnings) {
     const replayModeLabel = replayMetadata.mode === 'ai-vs-ai' ? 'AI vs AI'
         : replayMetadata.mode === 'pve' ? '人机对战' : '双人对战';
     appendReplayMeta('对战模式', replayModeLabel);
-    appendReplayMeta('游戏模式', replayMetadata.modeId === 'quick' ? '快攻模式' : '经典模式');
-    if (replayMetadata.modeId === 'quick') {
+    appendReplayMeta('游戏模式', replayMetadata.modeId === 'frontier' ? '边境争夺' : replayMetadata.modeId === 'quick' ? '快攻模式' : '经典模式');
+    if (replayMetadata.modeId === 'quick' || replayMetadata.modeId === 'frontier') {
         appendReplayMeta('每方堡垒上限', String(replayMetadata.rulesetConfig?.maxFortresses ?? '未知'));
+    }
+    if (replayMetadata.modeId === 'frontier') {
+        const territories = replayMetadata.rulesetConfig?.territories;
+        appendReplayMeta('中央争夺点', territories ? `区域 ${territories.centralAreaId} · ${territories.centralValue} 分` : '缺失');
+        appendReplayMeta('固定领土', territories ? `红 ${territories.redTerritory.length} · 蓝 ${territories.blueTerritory.length} · 中立 ${territories.neutralAreaIds.length}` : '缺失');
     }
     if (replayMetadata.clock) {
         const clock = replayMetadata.clock;
@@ -1897,7 +1944,7 @@ function summarizeReplayEvents(events) {
         if (event.type === 'COMBAT' && event.destroyedNodes > 0) summaries.push(`摧毁 ${event.destroyedNodes} 个节点`);
         else if (event.type === 'FREEZE') summaries.push(`冻结节点 #${event.nodeId}`);
         else if (event.type === 'ROOT_DESTROYED') summaries.push(`根节点损失 ${event.count} 个`);
-        else if (event.type === 'VICTORY') summaries.push(`${event.side === 'red' ? '红方' : '蓝方'}获胜`);
+        else if (event.type === 'VICTORY') summaries.push(event.side === null ? '双方平局' : `${event.side === 'red' ? '红方' : '蓝方'}获胜`);
     }
     return summaries.join(' · ');
 }
@@ -1983,6 +2030,10 @@ function renderReplayStats(gameState, snapshot) {
         ['当前行动方', gameState.currentTurn === 'red' ? '红方' : '蓝方'],
         ['对局状态', winner ? (winner === 'red' ? '红方获胜' : '蓝方获胜') : gameState.isGameOver ? '已结束' : '进行中']
     ];
+    if (replayMetadata?.modeId === 'frontier' && replayMetadata.rulesetConfig?.territories) {
+        const score = new FrontierScoreTracker(replayMetadata.rulesetConfig.territories).getSnapshot(gameState);
+        values.push(['红方区域分数', score.scores.red], ['蓝方区域分数', score.scores.blue]);
+    }
     for (const [label, value] of values) {
         const item = document.createElement('div');
         item.className = 'replay-stat';
@@ -2149,7 +2200,10 @@ function installValidatedReplay(validated, fileName = '存档') {
     replayMetadata = validated.metadata;
     replayDrawer.setMode('locked');
     replayDrawer.resetViewport();
-    replayDrawer.renderMap(replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId);
+    replayDrawer.renderMap(replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
+        replayMapManager.shortEdges || [], new Set(), null, null,
+        replayMetadata.modeId === 'frontier' ? replayMetadata.rulesetConfig?.territories : null,
+        replayMapManager.portals);
     replaySpeedSelect.value = '1';
     replayContent.hidden = false;
     replayEmpty.hidden = true;
@@ -2558,8 +2612,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         });
         undoManager = new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
         selectedNodeId = null;
-        drawer.renderMap(mapAreas, redBaseId, blueBaseId);
-        drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
+        renderGame();
         updateUI();
         persistLastMatch();
         if (isAIPlayer(game.currentTurn)) {
@@ -2754,7 +2807,9 @@ function renderGame() {
         mapManager.shortEdges || [],
         legalAreaIds,
         hoverAreaId,
-        aiTargetAreaId
+        aiTargetAreaId,
+        activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null,
+        mapManager.portals
     );
     drawer.renderNodes(ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes, mapManager.portals, presentation?.animationState || null, presentation?.combatState || null);
     persistLastMatch();
