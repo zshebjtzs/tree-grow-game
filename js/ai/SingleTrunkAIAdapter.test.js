@@ -46,3 +46,20 @@ test('Single Trunk AI simulation consumes root extra life instead of deleting th
     assert.equal(next.getNode(redRoot.id).isFrozen, true);
     assert.equal(next.getNode(redRoot.id).childrenIds.length, 0);
 });
+
+test('Single Trunk AI can regrow from a root after its former trunk is destroyed', () => {
+    const game = new GameState();
+    game.currentTurn = 'red';
+    const root = game.addNode(null, 0, 0, 1, 'red');
+    const oldTrunk = game.addNode(root.id, 10, 0, 2, 'red');
+    game.deleteNodes([oldTrunk.id]);
+    assert.equal(root.hasUsedRootGrowth, true);
+    assert.deepEqual(root.childrenIds, []);
+
+    const adapter = new SingleTrunkAIAdapter({
+        adjacency, areaCenters, profile: getDifficultyProfile('beginner')
+    });
+    const moves = adapter.generateMoves(game, 'red', { red: 20, blue: 19 });
+    assert.ok(moves.some(move => move.parentNodeId === root.id),
+        'AI should consider adjacent regrowth from an empty root');
+});
