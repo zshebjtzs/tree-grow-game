@@ -44,9 +44,9 @@ test('dynamic world dimensions fit without a one-pixel floating-point gap', () =
 
 test('map panning containers clip transformed overflow instead of enabling native scrolling', () => {
     const css = readFileSync(new URL('../../css/style.css', import.meta.url), 'utf8');
-    const rules = [...css.matchAll(/([^{}]*#canvas-container[^{}]*)\\{([^{}]*)\\}/g)];
+    const rules = [...css.matchAll(/([^{}]*#canvas-container[^{}]*)\{([^{}]*)\}/g)];
     const overflowDeclarations = rules
-        .map(([, selector, declarations]) => ({ selector, match: declarations.match(/\\boverflow\\s*:\\s*([^;]+)\\s*;/) }))
+        .map(([, selector, declarations]) => ({ selector, match: declarations.match(/\boverflow\s*:\s*([^;]+)\s*;/) }))
         .filter(rule => rule.match);
     assert.ok(overflowDeclarations.length > 0, 'map viewport overflow must be explicitly configured');
     assert.equal(overflowDeclarations.at(-1).match[1].trim(), 'hidden',
