@@ -154,7 +154,11 @@ test('viewport pan is bounded and reflected in the canvas transform', () => {
     drawer.setZoom(2);
     const pan = drawer.setPan(10000, -10000);
     assert.deepEqual(pan, { x: 322, y: -322 });
-    assert.equal(canvas.style.transform, 'translate3d(322px, -322px, 0)');
+    assert.equal(canvas.style.transform, 'translate(calc(-50% + 322px), calc(-50% + -322px))');
+    assert.equal(canvas.style.position, 'absolute');
+    assert.equal(canvas.style.left, '50%');
+    assert.equal(canvas.style.top, '50%');
+    assert.equal(canvas.style.margin, '0');
 });
 
 test('resetViewport restores default zoom and centered position', () => {
@@ -166,7 +170,7 @@ test('resetViewport restores default zoom and centered position', () => {
     assert.equal(drawer.zoom, 1);
     assert.equal(drawer.offsetX, 0);
     assert.equal(drawer.offsetY, 0);
-    assert.equal(canvas.style.transform, 'translate3d(0px, 0px, 0)');
+    assert.equal(canvas.style.transform, 'translate(calc(-50% + 0px), calc(-50% + 0px))');
 });
 
 test('screen coordinates map back to the unchanged logical canvas coordinates', () => {
