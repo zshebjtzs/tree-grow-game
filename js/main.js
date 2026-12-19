@@ -44,7 +44,7 @@ import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 import { SettingsManager } from './settings/SettingsManager.js';
 import { MatchClock } from './clock/MatchClock.js';
 import { LayoutPreferences } from './app/LayoutPreferences.js';
-import { CLOCK_PRESETS, normalizeClockConfig, createClockSaveData } from './clock/ClockConfig.js';
+import { CLOCK_PRESETS, normalizeClockConfig, normalizeClockSaveData, createClockSaveData } from './clock/ClockConfig.js';
 
 // Apply shared brand assets to every UI entry point.
 document.querySelectorAll('.brand-logo').forEach(image => { image.src = ASSETS.brand.logo; });
