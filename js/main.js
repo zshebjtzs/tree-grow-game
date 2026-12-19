@@ -43,6 +43,7 @@ import { formatReplayAction, formatReplayEvent } from './replay/ReplayFormatter.
 import { computeTimelineWindow } from './replay/ReplayTimelineWindow.js';
 import { SettingsManager } from './settings/SettingsManager.js';
 import { MatchClock } from './clock/MatchClock.js';
+import { TurnDecisionClock } from './clock/TurnDecisionClock.js';
 import { LayoutPreferences } from './app/LayoutPreferences.js';
 import { CLOCK_PRESETS, normalizeClockConfig, createClockSaveData } from './clock/ClockConfig.js';
 
@@ -283,6 +284,7 @@ let activeModeConfig = Object.freeze({ modeId: 'classic', rulesetConfig: Object.
 let matchTracker = null;
 let matchHistory = null;
 let matchClock = null;
+let decisionClock = null;
 let undoManager = null;
 let lastMatchResult = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
@@ -549,6 +551,16 @@ function formatClockTime(milliseconds) {
     const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
     return `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
 }
+function renderDecisionClockHUD(snapshot = decisionClock?.getSnapshot()) {
+    const element = document.getElementById('frontier-decision-clock');
+    if (!element) return;
+    const enabled = Boolean(decisionClock && snapshot && activeModeConfig?.modeId === 'frontier');
+    element.hidden = !enabled;
+    if (!enabled) return;
+    const seconds = Math.ceil(Math.max(0, snapshot.remainingMs) / 1000);
+    element.textContent = `本回合决策时间：${seconds} 秒`;
+    element.dataset.urgent = String(seconds <= 1);
+}
 function renderClockHUD(snapshot = matchClock?.getSnapshot()) {
     if (!clockHud) return;
     const enabled = Boolean(matchClock && snapshot);
@@ -581,7 +593,9 @@ document.addEventListener('visibilitychange', () => {
         persistLastMatch();
     } else {
         matchClock?.refresh();
+        decisionClock?.refresh();
         renderClockHUD();
+        renderDecisionClockHUD();
     }
 });
 window.addEventListener('pagehide', () => persistLastMatch());
@@ -728,6 +742,15 @@ function startModeMatchContext(modeId, config, mapConfig, rulesetConfig = {}, cl
     });
 
     matchClock = null;
+    decisionClock = null;
+    if (mode.id === 'frontier') {
+        const timer = new TurnDecisionClock({ durationMs: 4_000,
+            onTimeout: side => handleDecisionTimeout(side),
+            onChange: snapshot => renderDecisionClockHUD(snapshot) });
+        decisionClock = timer;
+        renderDecisionClockHUD();
+        context.registerCleanup(() => { timer.dispose(); if (decisionClock === timer) decisionClock = null; renderDecisionClockHUD(null); });
+    }
     if (normalizedClockConfig && mode.capabilities.clock) {
         const clock = new MatchClock(normalizedClockConfig, {
             onTimeout: loser => finishMatch(loser === 'red' ? 'blue' : 'red', 'timeout'),
@@ -1088,6 +1111,7 @@ if (!aiWorkerClient.available) {
 
 // --- 【核心提取】通用成长后处理函数（人类和 AI 共用） ---
 function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
+    if (decisionClock && !decisionClock.completeTurn(owner)) return;
     if (matchClock && !matchClock.completeAction(owner)) return;
     const context = matchLifecycle.current;
     if (!context?.isActive) return;
@@ -1206,6 +1230,7 @@ function performTurnSwitch() {
     // 这里清理的是刚结束行动的玩家；防守方被冻结节点仍保留到其行动结束。
     const turnResult = ruleset.advanceTurn(game);
     matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
+    decisionClock?.startTurn(game.currentTurn);
     if (turnResult.unfrozenNodeIds.length > 0) {
         console.log(`【解冻】${turnResult.endingOwner} 完成行动，解除 ${turnResult.unfrozenNodeIds.length} 个冻结节点。`);
     }
@@ -1221,8 +1246,17 @@ function performTurnSwitch() {
 }
 
 // --- 主动跳过回合（针对玩家或 AI 无棋可走） ---
-function performSkipTurn() {
+function handleDecisionTimeout(side) {
+    if (activeModeConfig?.modeId !== 'frontier' || gamePhase !== 'playing' || game.isGameOver ||
+        game.currentTurn !== side || isAnimating || isPaused) return;
+    if (isAIPlayer(side)) invalidateAIRequest();
+    selectedNodeId = null;
+    showFeedback(`${side === 'red' ? '红方' : '蓝方'}决策超时，自动跳过本回合。`, 'warning', 1800);
+    performSkipTurn({ decisionTimeout: true });
+}
+function performSkipTurn({ decisionTimeout = false } = {}) {
     const skippingSide = game.currentTurn;
+    if (!decisionTimeout && decisionClock && !decisionClock.completeTurn(skippingSide)) return;
     if (matchClock && !matchClock.completeAction(skippingSide)) return;
     const beforeSkipSnapshot = matchHistory ? captureHistorySnapshot() : null;
     matchTracker?.recordSkip(skippingSide);
@@ -1233,7 +1267,7 @@ function performSkipTurn() {
     if (matchHistory && beforeSkipSnapshot) {
         matchHistory.recordAction({
             side: skippingSide,
-            action: { type: 'skip', owner: skippingSide },
+            action: { type: 'skip', owner: skippingSide, ...(decisionTimeout ? { reason: 'decision-timeout' } : {}) },
             beforeSnapshot: beforeSkipSnapshot,
             afterSnapshot: captureHistorySnapshot()
         });
@@ -1361,6 +1395,7 @@ function updateUI() {
         endTurnBtn.disabled = !humanTurn;
     }
     renderClockHUD();
+    renderDecisionClockHUD();
     renderFrontierScoreHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
@@ -1545,7 +1580,8 @@ async function getGameBlob() {
         matchHistory: matchHistory?.toJSON() || null,
         undoManager: undoManager?.toJSON() || null,
         lastMatchResult,
-        ...(clockSave ? { clock: clockSave } : {})
+        ...(clockSave ? { clock: clockSave } : {}),
+        ...(decisionClock ? { decisionClock: { version: 1, remainingMs: Math.floor(decisionClock.getSnapshot().remainingMs), activeSide: decisionClock.activeSide || game.currentTurn } } : {})
     };
     return encodeSaveFile(data);
 }
@@ -1725,6 +1761,12 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             MatchTracker.start(restoredGame, restoredConfig, { historyIncomplete: true });
         const restoredResult = data.lastMatchResult || null;
         const restoredClock = data.clock == null ? null : normalizeClockSaveData(data.clock);
+        const restoredDecisionClock = data.decisionClock == null ? null : data.decisionClock;
+        if (mode.id === 'frontier' && restoredDecisionClock &&
+            (restoredDecisionClock.version !== 1 || !Number.isSafeInteger(restoredDecisionClock.remainingMs) ||
+             restoredDecisionClock.remainingMs < 0 || restoredDecisionClock.remainingMs > 4_000 ||
+             !['red', 'blue'].includes(restoredDecisionClock.activeSide))) throw new TypeError('边境争夺决策计时存档无效');
+        if (mode.id !== 'frontier' && restoredDecisionClock) throw new TypeError('非边境争夺模式不能包含决策计时');
         if (restoredClock && !mode.capabilities.clock) {
             throw new TypeError('该模式不支持存档中的棋钟配置');
         }
@@ -1767,6 +1809,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             areaCount: restoredMapAreas.length,
             seed: data.generationSeed ?? null
         }, rulesetConfig, restoredClock?.config ?? null);
+        if (restoredDecisionClock && !restoredGame.isGameOver && data.gamePhase === 'playing') {
+            decisionClock?.restorePaused({ remainingMs: restoredDecisionClock.remainingMs, activeSide: restoredDecisionClock.activeSide });
+        }
         if (restoredClock && !restoredGame.isGameOver && data.gamePhase === 'playing') {
             matchClock?.restorePaused({
                 remainingMs: restoredClock.remainingMs,
@@ -2608,6 +2653,7 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         generateRootNodesInArea(redBaseId, 'red');
         generateRootNodesInArea(blueBaseId, 'blue');
         matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
+        decisionClock?.startTurn(game.currentTurn);
         matchTracker = MatchTracker.start(game, activeMatchConfig || readSetupConfig());
         matchHistory = MatchHistory.start(captureHistorySnapshot(), {
             rulesetId: matchLifecycle.current?.rulesetId || 'classic',
@@ -2712,8 +2758,8 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
 pauseBtn.addEventListener('click', () => {
     if (gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking) return;
     isPaused = !isPaused;
-    if (isPaused) matchClock?.pause();
-    else matchClock?.resume();
+    if (isPaused) { matchClock?.pause(); decisionClock?.pause(); }
+    else { matchClock?.resume(); decisionClock?.resume(); }
     audio.play(isPaused ? 'pause' : 'resume');
     selectedNodeId = null; updateUI(); renderGame();
     if (!isPaused && isAIPlayer(game.currentTurn)) triggerAITurn();
@@ -2731,6 +2777,7 @@ menuBtn.addEventListener('click', () => {
     if (isAnimating || isAIThinking || !confirm(message)) return;
     if (matchClock) {
         matchClock.pause();
+        decisionClock?.pause();
         isPaused = true;
         persistLastMatch();
     } else {
