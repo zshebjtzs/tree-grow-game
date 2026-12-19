@@ -3,10 +3,10 @@ import { ClassicReplayValidator } from './ClassicReplayValidator.js';
 import { QuickRuleEngine, getQuickFortressLimit } from '../modes/QuickRuleset.js';
 import { normalizeClockSaveData } from '../clock/ClockConfig.js';
 
-function readQuickConfig(data) {
+export function readQuickConfig(data, { additionalKeys = [] } = {}) {
     const config = data.rulesetConfig;
     if (!config || typeof config !== 'object' || Array.isArray(config) ||
-        Object.keys(config).some(key => key !== 'maxFortresses')) {
+        Object.keys(config).some(key => key !== 'maxFortresses' && !additionalKeys.includes(key))) {
         throw new TypeError('快攻模式存档缺少有效的规则配置');
     }
     const maximum = getQuickFortressLimit(data.areaCount ?? data.mapSeeds?.length);
@@ -17,7 +17,7 @@ function readQuickConfig(data) {
     return config.maxFortresses;
 }
 
-function validateQuickState(snapshot, maxFortresses, label) {
+export function validateQuickState(snapshot, maxFortresses, label) {
     const game = GameState.fromJSON(snapshot.gameState);
     for (const side of ['red', 'blue']) {
         const ownedNodes = game.getAliveNodesByOwner(side);
