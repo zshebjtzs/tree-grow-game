@@ -35,5 +35,7 @@ export function getCenteredCanvasTransform(offsetX, offsetY) {
     if (!Number.isFinite(offsetX) || !Number.isFinite(offsetY)) {
         throw new TypeError('Canvas offsets must be finite');
     }
-    return `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`;
+    const x = offsetX < 0 ? `- ${Math.abs(offsetX)}px` : `+ ${offsetX}px`;
+    const y = offsetY < 0 ? `- ${Math.abs(offsetY)}px` : `+ ${offsetY}px`;
+    return `translate(calc(-50% ${x}), calc(-50% ${y}))`;
 }
