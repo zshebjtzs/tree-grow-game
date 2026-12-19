@@ -34,8 +34,8 @@ export function resolveMapDimensions(data, areaCount = data?.areaCount ?? data?.
     const value = data.mapDimensions;
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
         Object.keys(value).length !== 2 ||
-        !Number.isSafeInteger(value.width) || value.width < 1 || value.width > 10000 ||
-        !Number.isSafeInteger(value.height) || value.height < 1 || value.height > 10000) {
+        !Number.isSafeInteger(value.width) || value.width < MAP_BASE_WIDTH || value.width > 10000 ||
+        !Number.isSafeInteger(value.height) || value.height < MAP_BASE_HEIGHT || value.height > 10000) {
         throw new TypeError('Saved map dimensions are invalid');
     }
     if (!Number.isSafeInteger(areaCount) || areaCount < 20 || areaCount > 100) {
