@@ -32,3 +32,13 @@ test('blue base must be on the edge opposite the red base', () => {
     assert.equal(validateSingleTrunkBaseEdges({ areas, redBaseId: 1, blueBaseId: 3, width, height }), false);
     assert.equal(validateSingleTrunkBaseEdges({ areas, redBaseId: 1, blueBaseId: null, width, height }), true);
 });
+
+test('corner red base permits either corresponding opposite edge', () => {
+    const areas = [
+        area(1, [[0, 0], [100, 0], [100, 100], [0, 100]]),
+        area(2, [[200, 1100], [400, 1100], [400, 1200], [200, 1200]]),
+        area(3, [[1700, 200], [1800, 200], [1800, 400], [1700, 400]])
+    ];
+    assert.equal(validateSingleTrunkBaseEdges({ areas, redBaseId: 1, blueBaseId: 2, width, height }), true);
+    assert.equal(validateSingleTrunkBaseEdges({ areas, redBaseId: 1, blueBaseId: 3, width, height }), true);
+});
