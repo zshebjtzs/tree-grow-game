@@ -2,6 +2,7 @@
 import { GameState } from '../game/GameState.js';
 import { RuleEngine } from '../game/RuleEngine.js';
 import { resolveCombat } from '../game/CombatResolver.js';
+import { applyCombatMutation } from '../game/CombatMutation.js';
 import { PositionEvaluator } from './PositionEvaluator.js';
 import { TacticalAnalyzer } from './TacticalAnalyzer.js';
 import { getPositionKey } from './PositionKey.js';
@@ -453,11 +454,7 @@ export class TreeGrowAIAdapter {
         );
         if (defender) {
             const combat = resolveCombat(next, child, defender);
-            if (combat.nodesToDelete.length) next.deleteNodes(combat.nodesToDelete);
-            if (combat.freezeTargetId) {
-                const frozen = next.getNode(combat.freezeTargetId);
-                if (frozen) frozen.isFrozen = true;
-            }
+            applyCombatMutation(next, combat);
         }
 
         if (!next.getPlayerRootNodes(enemy).length) {
