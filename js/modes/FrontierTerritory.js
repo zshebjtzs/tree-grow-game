@@ -73,23 +73,33 @@ function claimNextArea(side, territories, adjacency, distances) {
     return true;
 }
 
-function getCentralAreaId(neutralAreaIds, adjacency, redTerritory, blueTerritory) {
-    const redDistances = getDistances(adjacency, redTerritory);
-    const blueDistances = getDistances(adjacency, blueTerritory);
+function getCentralAreaId(neutralAreaIds, adjacency, redBaseId, blueBaseId, redTerritory, blueTerritory) {
+    const redDistances = getDistances(adjacency, [redBaseId]);
+    const blueDistances = getDistances(adjacency, [blueBaseId]);
+    const territoryDistances = getDistances(adjacency, [...redTerritory, ...blueTerritory]);
     const candidates = neutralAreaIds.map(areaId => {
         const redDistance = redDistances.get(areaId);
         const blueDistance = blueDistances.get(areaId);
-        if (!Number.isSafeInteger(redDistance) || !Number.isSafeInteger(blueDistance)) {
+        const territoryDistance = territoryDistances.get(areaId);
+        if (!Number.isSafeInteger(redDistance) || !Number.isSafeInteger(blueDistance) ||
+            !Number.isSafeInteger(territoryDistance)) {
             throw new TypeError('Frontier map must be connected from both bases');
         }
         return {
             areaId,
-            difference: Math.abs(redDistance - blueDistance),
-            total: redDistance + blueDistance
+            nearestBaseDistance: Math.min(redDistance, blueDistance),
+            baseDistanceDifference: Math.abs(redDistance - blueDistance),
+            territoryDistance
         };
     });
+    // Lexicographic priorities: maximize distance from the nearer base,
+    // minimize the red/blue distance gap, then maximize distance from either
+    // exclusive territory. Area ID is a stable final tie-breaker.
     candidates.sort((a, b) =>
-        a.difference - b.difference || a.total - b.total || a.areaId - b.areaId
+        b.nearestBaseDistance - a.nearestBaseDistance ||
+        a.baseDistanceDifference - b.baseDistanceDifference ||
+        b.territoryDistance - a.territoryDistance ||
+        a.areaId - b.areaId
     );
     return candidates[0]?.areaId ?? null;
 }
@@ -104,7 +114,7 @@ function getCentralAreaId(neutralAreaIds, adjacency, redTerritory, blueTerritory
 export function generateFrontierTerritories({ areas, adjacency, redBaseId, blueBaseId }) {
     const { areaIds } = validateMap({ areas, adjacency, redBaseId, blueBaseId });
     const areaCount = areaIds.length;
-    const territoryTarget = Math.max(1, Math.floor(areaCount / 4));
+    const territoryTarget = Math.max(1, Math.floor(areaCount * 0.15));
     const territories = {
         red: [redBaseId],
         blue: [blueBaseId],
@@ -140,7 +150,7 @@ export function generateFrontierTerritories({ areas, adjacency, redBaseId, blueB
         throw new TypeError('Frontier map must contain at least one neutral area');
     }
     const centralAreaId = getCentralAreaId(
-        neutralAreaIds, adjacency, redTerritory, blueTerritory
+        neutralAreaIds, adjacency, redBaseId, blueBaseId, redTerritory, blueTerritory
     );
     const centralValue = 1 + Math.floor(Math.sqrt(areaCount / 10));
     const ownerByArea = Object.fromEntries(areaIds.map(areaId => [
@@ -195,7 +205,7 @@ export function restoreFrontierTerritories({territories,areas,adjacency,redBaseI
     if(!territories||typeof territories!=='object'||Array.isArray(territories)||territories.schemaVersion!==1||
        territories.areaCount!==areaIds.length||territories.redBaseId!==redBaseId||territories.blueBaseId!==blueBaseId)
         throw new TypeError('Frontier persisted territory identity is invalid');
-    const target=Math.max(1,Math.floor(areaIds.length/4));
+    const target=Math.max(1,Math.floor(areaIds.length*0.15));
     if(territories.territoryTarget!==target||!Number.isSafeInteger(territories.centralAreaId)||
        !Number.isSafeInteger(territories.centralValue)||territories.centralValue!==1+Math.floor(Math.sqrt(areaIds.length/10)))
         throw new TypeError('Frontier persisted central-area configuration is invalid');
