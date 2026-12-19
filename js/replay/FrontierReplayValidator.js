@@ -98,6 +98,13 @@ export class FrontierReplayValidator {
                 throw new TypeError('存档最终区域分数与当前棋盘状态不一致');
             }
         }
+        if (data.lastMatchResult?.winReason === 'timeout') {
+            const expectedWinner = score.scores.red > score.scores.blue ? 'red'
+                : score.scores.blue > score.scores.red ? 'blue' : null;
+            if (data.lastMatchResult.winner !== expectedWinner) {
+                throw new TypeError('存档超时胜负结果与最终区域分数不一致');
+            }
+        }
         if (data.lastMatchResult?.modeId != null && data.lastMatchResult.modeId !== 'frontier') {
             throw new TypeError('存档最终结果与边境争夺模式身份不一致');
         }
