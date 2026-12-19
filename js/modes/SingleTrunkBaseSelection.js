@@ -12,7 +12,7 @@ const LABELS = Object.freeze({
     right: '右边'
 });
 
-export function getSingleTrunkBoundarySide(area, width, height, tolerance = 1e-4) {
+export function getSingleTrunkBoundarySides(area, width, height, tolerance = 1e-4) {
     if (!area || !Array.isArray(area.vertices) ||
         !Number.isFinite(width) || width <= 0 ||
         !Number.isFinite(height) || height <= 0) return null;
@@ -26,7 +26,7 @@ export function getSingleTrunkBoundarySide(area, width, height, tolerance = 1e-4
         if (Math.abs(y - height) <= tolerance) touches.add('bottom');
         if (Math.abs(x) <= tolerance) touches.add('left');
     }
-    return touches.size === 1 ? [...touches][0] : null;
+    return SIDES.filter(side => touches.has(side));
 }
 
 export function getOppositeSingleTrunkBoundarySide(side) {
@@ -40,10 +40,12 @@ export function getSingleTrunkBoundarySideLabel(side) {
 export function validateSingleTrunkBaseEdges({ areas, redBaseId, blueBaseId, width, height }) {
     if (!Array.isArray(areas) || !Number.isInteger(redBaseId)) return false;
     const redArea = areas.find(area => area.id === redBaseId);
-    const redSide = getSingleTrunkBoundarySide(redArea, width, height);
-    if (!redSide) return false;
+    const redSides = getSingleTrunkBoundarySides(redArea, width, height);
+    if (redSides.length === 0) return false;
     if (blueBaseId == null) return true;
     if (!Number.isInteger(blueBaseId) || blueBaseId === redBaseId) return false;
     const blueArea = areas.find(area => area.id === blueBaseId);
-    return getSingleTrunkBoundarySide(blueArea, width, height) === getOppositeSingleTrunkBoundarySide(redSide);
+    const blueSides = getSingleTrunkBoundarySides(blueArea, width, height);
+    const allowedBlueSides = redSides.map(getOppositeSingleTrunkBoundarySide);
+    return blueSides.some(side => allowedBlueSides.includes(side));
 }
