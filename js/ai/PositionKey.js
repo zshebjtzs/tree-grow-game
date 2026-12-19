@@ -5,7 +5,7 @@
  * Coordinates are intentionally omitted: AI legality and evaluation depend on
  * area ownership/topology, not rendered node positions. Node IDs, parent/child
  * links, root-growth history, frozen state, turn and the ID counter are retained
- * because they can affect future legal actions or tree structure.
+ * because they can affect future legal actions or tree structure. Remaining extra lives also affect combat outcomes.
  */
 export function getPositionKey(state) {
     let key = `${state.currentTurn}|${state.nodeIdCounter}|${state.isGameOver ? 1 : 0}|`;
@@ -17,7 +17,9 @@ export function getPositionKey(state) {
             + (node.isRoot ? 1 : 0)
             + (node.hasUsedRootGrowth ? 1 : 0)
             + (node.isDestroyed ? 1 : 0)
-            + (node.isFrozen ? 1 : 0) + ',';
+            + (node.isFrozen ? 1 : 0)
+            + ',' + (node.maxExtraLives ?? 0)
+            + ',' + (node.remainingExtraLives ?? 0) + ',';
         for (const childId of node.childrenIds) key += childId + '.';
         key += ';';
     }
