@@ -4,6 +4,11 @@ import { ClassicRuleset } from './ClassicRuleset.js';
 
 /** Classic growth validation plus the invariant that every node has <= 1 child. */
 export class SingleTrunkRuleEngine extends RuleEngine {
+    constructor(mapManager) {
+        super(mapManager);
+        this.allowRootRegrowth = true;
+    }
+
     canGrow(gameState, parentNode, childAreaId, options = {}) {
         if (!gameState || !parentNode) {
             return { allowed: false, reason: '生长起点不存在' };
