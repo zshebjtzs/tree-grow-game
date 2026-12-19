@@ -45,6 +45,15 @@ export class FrontierReplayValidator {
     static validate({ data, history, mapManager, areaIds }) {
         const maxFortresses = readQuickConfig(data, { additionalKeys: ['territories'] });
         const clock = normalizeClockSaveData(data.clock);
+        if (data.decisionClock != null) {
+            const decision = data.decisionClock;
+            if (decision.version !== 1 || !decision.remainingMs || typeof decision.remainingMs !== 'object' ||
+                !['red', 'blue'].every(side => Number.isSafeInteger(decision.remainingMs[side]) &&
+                    decision.remainingMs[side] >= 0 && decision.remainingMs[side] <= 4_000) ||
+                !['red', 'blue'].includes(decision.activeSide)) {
+                throw new TypeError('边境争夺决策计时数据无效');
+            }
+        }
         if (clock.config.initialTimeMs !== 60_000 || clock.config.incrementMs !== 0) {
             throw new TypeError('边境争夺棋钟必须固定为 1 分钟 + 0 秒');
         }
