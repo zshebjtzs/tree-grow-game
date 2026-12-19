@@ -13,6 +13,7 @@ export class FrontierRuleset extends QuickRuleset {
 
     constructor(options = {}) {
         super(options);
+        this.mapManager = options.mapManager;
         this.id = 'frontier';
         this.rulesVersion = 1;
         this.initialRootCount = 2;
