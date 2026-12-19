@@ -20,6 +20,36 @@ function same(a, b) {
     return true;
 }
 
+/**
+ * Repairs a narrowly identifiable legacy Single Trunk history bug.
+ * Before the final growth action was appended, finishMatch overwrote the
+ * previous action's after-snapshot with the terminal state. The pending
+ * action's before-snapshot is the authoritative bridge in this exact case.
+ */
+export function repairSingleTrunkTerminalHistoryGap(data, history) {
+    if (data?.modeId !== 'single-trunk' || data?.rulesetId !== 'single-trunk' ||
+        !Array.isArray(history?.actions) || history.actions.length < 2) return false;
+
+    const previous = history.actions[history.actions.length - 2];
+    const last = history.actions[history.actions.length - 1];
+    const currentSnapshot = {
+        gameState: data.gameState,
+        matchTracker: data.matchTracker ?? null,
+        lastMatchResult: data.lastMatchResult ?? null
+    };
+
+    if (last.action?.type !== 'growth' ||
+        last.before?.gameState?.isGameOver !== false ||
+        last.after?.gameState?.isGameOver !== true ||
+        last.after?.matchTracker?.finished !== true ||
+        !same(last.after, currentSnapshot) ||
+        !same(previous.after, last.after) ||
+        same(previous.after, last.before)) return false;
+
+    previous.after = JSON.parse(JSON.stringify(last.before));
+    return true;
+}
+
 function validateGenericSnapshotShape(snapshot, label) {
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
         !snapshot.gameState || typeof snapshot.gameState !== 'object' || Array.isArray(snapshot.gameState) ||
@@ -149,6 +179,7 @@ export class ReplaySaveValidator {
             warnings.push('该存档没有历史棋谱，只能查看保存时的局面，无法还原此前行动。');
         } else {
             history = MatchHistory.fromJSON(data.matchHistory);
+            repairSingleTrunkTerminalHistoryGap(data, history);
         }
         if (history.rulesetId !== data.rulesetId || history.rulesetVersion !== data.rulesVersion) {
             throw new TypeError('存档元数据与棋谱规则身份不一致');
