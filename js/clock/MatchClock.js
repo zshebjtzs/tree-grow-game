@@ -23,6 +23,7 @@ function defaultNow() {
 export class MatchClock {
     #config;
     #remaining;
+    #turnLimitMs = null;
     #activeSide = null;
     #status = 'waiting';
     #lastStartedAt = null;
@@ -40,6 +41,7 @@ export class MatchClock {
         setInterval: schedule = globalThis.setInterval?.bind(globalThis),
         clearInterval: cancel = globalThis.clearInterval?.bind(globalThis),
         tickIntervalMs = DEFAULT_TICK_INTERVAL_MS,
+        turnLimitMs = null,
         onChange = () => {},
         onTimeout = () => {}
     } = {}) {
@@ -53,6 +55,10 @@ export class MatchClock {
             throw new TypeError('MatchClock tickIntervalMs must be positive');
         }
 
+        if (turnLimitMs !== null && (!Number.isSafeInteger(turnLimitMs) || turnLimitMs <= 0 || turnLimitMs > this.#config.initialTimeMs)) {
+            throw new TypeError('MatchClock turnLimitMs must be a positive value within the initial clock duration');
+        }
+        this.#turnLimitMs = turnLimitMs;
         this.#now = now;
         this.#setInterval = schedule;
         this.#clearInterval = cancel;
@@ -79,13 +85,20 @@ export class MatchClock {
      * and deliberately leave both clocks stopped.
      */
     startTurn(side, { isHuman = true } = {}) {
-        if (this.#disposed || ['finished', 'timeout'].includes(this.#status)) return false;
+        if (this.#disposed || this.#status === 'finished') return false;
+        if (this.#status === 'timeout') {
+            if (this.#turnLimitMs === null) return false;
+            this.#status = 'waiting';
+            this.#activeSide = null;
+            this.#lastStartedAt = null;
+        }
         requireSide(side);
         if (typeof isHuman !== 'boolean') throw new TypeError('isHuman must be a boolean');
 
         if (!this.#syncElapsed()) return false;
         this.#clearTimer();
         this.#activeSide = isHuman ? side : null;
+        if (this.#turnLimitMs !== null) this.#remaining[side] = this.#turnLimitMs;
 
         if (this.#status === 'paused') {
             this.#notify();
