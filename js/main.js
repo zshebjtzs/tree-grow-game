@@ -929,6 +929,7 @@ function finishMatch(winner, reason) {
     }
     if (!ruleset.markGameOver(game)) return;
     matchClock?.finish();
+    decisionClock?.finish();
     const context = matchLifecycle.current;
     if (context?.isActive) matchLifecycle.complete(context.sessionId);
     const baseResult = matchTracker?.finish(winner, reason, game) || null;
@@ -1767,6 +1768,12 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
              restoredDecisionClock.remainingMs < 0 || restoredDecisionClock.remainingMs > 4_000 ||
              !['red', 'blue'].includes(restoredDecisionClock.activeSide))) throw new TypeError('边境争夺决策计时存档无效');
         if (mode.id !== 'frontier' && restoredDecisionClock) throw new TypeError('非边境争夺模式不能包含决策计时');
+        const restoredDecisionClock = data.decisionClock == null ? null : data.decisionClock;
+        if (mode.id === 'frontier' && restoredDecisionClock &&
+            (restoredDecisionClock.version !== 1 || !Number.isSafeInteger(restoredDecisionClock.remainingMs) ||
+             restoredDecisionClock.remainingMs < 0 || restoredDecisionClock.remainingMs > 4_000 ||
+             !['red', 'blue'].includes(restoredDecisionClock.activeSide))) throw new TypeError('边境争夺决策计时存档无效');
+        if (mode.id !== 'frontier' && restoredDecisionClock) throw new TypeError('非边境争夺模式不能包含决策计时');
         if (restoredClock && !mode.capabilities.clock) {
             throw new TypeError('该模式不支持存档中的棋钟配置');
         }
@@ -1811,6 +1818,10 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         }, rulesetConfig, restoredClock?.config ?? null);
         if (restoredDecisionClock && !restoredGame.isGameOver && data.gamePhase === 'playing') {
             decisionClock?.restorePaused({ remainingMs: restoredDecisionClock.remainingMs, activeSide: restoredDecisionClock.activeSide });
+        }
+        if (!restoredGame.isGameOver && data.gamePhase === 'playing') {
+            decisionClock?.restorePaused({ remainingMs: restoredDecisionClock?.remainingMs ?? 4_000,
+                activeSide: restoredDecisionClock?.activeSide ?? restoredGame.currentTurn });
         }
         if (restoredClock && !restoredGame.isGameOver && data.gamePhase === 'playing') {
             matchClock?.restorePaused({
@@ -2481,7 +2492,8 @@ function persistLastMatch() {
             matchHistory: matchHistory?.toJSON() || null,
             undoManager: undoManager?.toJSON() || null,
             lastMatchResult,
-            ...(clockSave ? { clock: clockSave } : {})
+            ...(clockSave ? { clock: clockSave } : {}),
+            ...(decisionClock ? { decisionClock: { version: 1, remainingMs: Math.floor(decisionClock.getSnapshot().remainingMs), activeSide: decisionClock.activeSide || game.currentTurn } } : {})
         }));
     } catch (error) { console.warn('最近对局自动保存失败：', error); }
 }
