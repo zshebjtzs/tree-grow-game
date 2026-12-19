@@ -972,3 +972,9 @@ html[data-theme="light"] .frontier-score-red strong{color:#a94747}
 html[data-theme="light"] .frontier-score-blue strong{color:#356f9a}
 html[data-theme="light"] .frontier-score-detail{color:#71877c}
 @media(max-width:900px){.frontier-score-hud{width:min(100%,360px);align-self:flex-start}}
+
+.frontier-decision-clock{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:#9de2c5;padding:5px 9px;border:1px solid rgba(139,211,183,.28);border-radius:7px;background:rgba(4,12,19,.34)}
+.frontier-decision-clock[data-urgent="true"]{color:#ffb4a8;border-color:rgba(235,120,105,.6)}
+.frontier-decision-clock[hidden]{display:none!important}
+html[data-theme="light"] .frontier-decision-clock{color:#28775c;background:#edf3ef}
+html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94747}
