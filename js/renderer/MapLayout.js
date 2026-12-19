@@ -20,3 +20,26 @@ export function calculateAdaptiveMapFit(containerWidth, containerHeight, worldWi
     const defaultZoom = baseZoom * Math.max(1, Math.sqrt(MAP_BASE_AREA_COUNT / areaCount));
     return { width: Math.floor(worldWidth * defaultZoom), height: Math.floor(worldHeight * defaultZoom), scale: defaultZoom };
 }
+
+/**
+ * Resolve dimensions stored with a save/replay. Missing metadata is the
+ * explicit legacy marker: historical maps always used the fixed 1800×1200
+ * world, regardless of their region count.
+ */
+export function resolveMapDimensions(data, areaCount = data?.areaCount ?? data?.mapSeeds?.length) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new TypeError('Map metadata must be an object');
+    if (!Object.hasOwn(data, 'mapDimensions')) {
+        return { width: MAP_BASE_WIDTH, height: MAP_BASE_HEIGHT, legacy: true };
+    }
+    const value = data.mapDimensions;
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        Object.keys(value).length !== 2 ||
+        !Number.isSafeInteger(value.width) || value.width < MAP_BASE_WIDTH || value.width > 10000 ||
+        !Number.isSafeInteger(value.height) || value.height < MAP_BASE_HEIGHT || value.height > 10000) {
+        throw new TypeError('Saved map dimensions are invalid');
+    }
+    if (!Number.isSafeInteger(areaCount) || areaCount < 20 || areaCount > 100) {
+        throw new TypeError('Saved map area count is invalid');
+    }
+    return { width: value.width, height: value.height, legacy: false };
+}

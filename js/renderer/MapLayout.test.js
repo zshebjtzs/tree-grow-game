@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAdaptiveMapFit, getMapDimensions } from './MapLayout.js';
+import { calculateAdaptiveMapFit, getMapDimensions, resolveMapDimensions } from './MapLayout.js';
 
 test('world dimensions match the region-count scale', () => {
     assert.deepEqual(getMapDimensions(20), { width: 1138, height: 759 });
@@ -31,4 +31,18 @@ test('adaptive fit validates viewport, world, and region dimensions', () => {
     assert.throws(() => calculateAdaptiveMapFit(1000, 500, 0, 1200, 50), RangeError);
     assert.throws(() => calculateAdaptiveMapFit(1000, 500, 1800, 1200, 0), TypeError);
     assert.deepEqual(calculateAdaptiveMapFit(0, 500, 1800, 1200, 50), { width: 0, height: 0, scale: 0 });
+});
+
+test('legacy saves resolve to the historical fixed world regardless of region count', () => {
+    assert.deepEqual(resolveMapDimensions({ areaCount: 100 }), { width: 1800, height: 1200, legacy: true });
+});
+
+test('new saves resolve explicit world dimensions and reject malformed dimensions', () => {
+    assert.deepEqual(resolveMapDimensions({ areaCount: 100, mapDimensions: { width: 2546, height: 1697 } }),
+        { width: 2546, height: 1697, legacy: false });
+    for (const mapDimensions of [null, {}, { width: 2546 }, { width: 0, height: 1200 },
+        { width: 10001, height: 1200 }, { width: 2546.5, height: 1697 },
+        { width: 2546, height: 1697, extra: true }]) {
+        assert.throws(() => resolveMapDimensions({ areaCount: 100, mapDimensions }), /dimensions are invalid/);
+    }
 });

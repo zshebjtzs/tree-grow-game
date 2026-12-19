@@ -326,3 +326,30 @@ test('accepts Quick replay clock metadata without starting a live clock', () => 
     assert.deepEqual(result.metadata.clock, data.clock);
     assert.deepEqual(result.data.clock, data.clock);
 });
+
+test('new adaptive map dimensions are used to rebuild replay geometry', () => {
+    const data = createFixture().data;
+    data.mapDimensions = { width: 2400, height: 1600 };
+    const result = ReplaySaveValidator.validate(data);
+    assert.equal(result.mapManager.width, 2400);
+    assert.equal(result.mapManager.height, 1600);
+    assert.deepEqual(result.metadata.mapDimensions, { width: 2400, height: 1600 });
+    assert.equal(result.metadata.mapDimensionsLegacy, false);
+});
+
+test('legacy replay without map dimensions keeps the historical fixed world', () => {
+    const result = ReplaySaveValidator.validate(createFixture().data);
+    assert.equal(result.mapManager.width, 1800);
+    assert.equal(result.mapManager.height, 1200);
+    assert.equal(result.metadata.mapDimensionsLegacy, true);
+    assert.deepEqual(result.data.mapDimensions, { width: 1800, height: 1200 });
+});
+
+test('replay validator rejects malformed dimensions and seeds outside the declared world', () => {
+    const malformed = createFixture().data;
+    malformed.mapDimensions = { width: 1800, height: 1200, extra: 1 };
+    assert.throws(() => ReplaySaveValidator.validate(malformed), /dimensions are invalid/);
+    const outside = createFixture().data;
+    outside.mapDimensions = { width: 1000, height: 1200 };
+    assert.throws(() => ReplaySaveValidator.validate(outside), /尺寸/);
+});

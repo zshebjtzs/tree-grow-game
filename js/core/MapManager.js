@@ -1,7 +1,7 @@
 // js/core/MapManager.js
 import * as d3 from 'd3-delaunay';
 
-export const MAP_GENERATOR_VERSION = 1;
+export const MAP_GENERATOR_VERSION = 2;
 
 const EPSILON = 1e-6;
 

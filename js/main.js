@@ -12,7 +12,7 @@ import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, create
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
-import { getMapDimensions } from './renderer/MapLayout.js';
+import { getMapDimensions, resolveMapDimensions } from './renderer/MapLayout.js';
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
@@ -1612,6 +1612,7 @@ async function getGameBlob() {
         ...getMatchPersistenceMetadata(),
         gameState: game.toJSON(),
         mapSeeds: mapManager.seeds,
+        mapDimensions: { width: mapManager.width, height: mapManager.height },
         areaCount: mapAreaCount,
         generationSeed,
         mapGeneratorVersion: MAP_GENERATOR_VERSION,
@@ -1736,6 +1737,11 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('存档地图或阶段字段无效');
         }
 
+        const mapDimensions = resolveMapDimensions(data, data.areaCount ?? data.mapSeeds.length);
+        if (!data.mapSeeds.every(seed => seed[0] >= 0 && seed[0] <= mapDimensions.width && seed[1] >= 0 && seed[1] <= mapDimensions.height)) {
+            throw new TypeError('存档地图种子超出声明的地图尺寸');
+        }
+
         const rawRulesetConfig = data.rulesetConfig ?? (mode.id === 'classic' ? {} : null);
         if (!rawRulesetConfig || typeof rawRulesetConfig !== 'object' ||
             Array.isArray(rawRulesetConfig) ||
@@ -1769,7 +1775,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         }
 
         // Rebuild on a temporary manager so a bad save cannot mutate the active map.
-        const restoredMapManager = new MapManager(1800, 1200);
+        const restoredMapManager = new MapManager(mapDimensions.width, mapDimensions.height);
         const restoredMapAreas = restoredMapManager.loadMapFromSeeds(data.mapSeeds);
         const areaIds = new Set(restoredMapAreas.map(area => area.id));
         const restoredRuleset = rulesetRegistry.create(data.rulesetId, { mapManager: restoredMapManager, maxFortresses: rulesetConfig.maxFortresses });
@@ -1890,13 +1896,8 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         isPaused = Boolean(restoredClock && data.gamePhase === 'playing' && !restoredGame.isGameOver);
         dyingNodes = [];
         clearCombatExplanation();
-        mapManager.areas = restoredMapManager.areas;
-        mapManager.voronoi = restoredMapManager.voronoi;
-        mapManager.delaunay = restoredMapManager.delaunay;
-        mapManager.seeds = restoredMapManager.seeds;
-        mapManager.adjacency = restoredMapManager.adjacency;
-        mapManager.portals = restoredMapManager.portals;
-        mapManager.shortEdges = restoredMapManager.shortEdges;
+        mapManager = restoredMapManager;
+        drawer.setWorldSize(mapDimensions.width, mapDimensions.height, mapDimensions.legacy ? 50 : mapAreaCount);
         mapAreas = restoredMapAreas;
         mapAreaCount = restoredMapAreas.length;
         generationSeed = data.generationSeed ?? null;
@@ -1970,6 +1971,8 @@ function showAppScreen(screen) {
     replayScreen.hidden = screen !== 'replay';
     document.body.dataset.screen = screen;
     mountThemeToggle();
+    if (screen !== 'game') finishPanGesture();
+    if (screen !== 'replay') finishReplayPanGesture();
     if (screen === 'game') requestAnimationFrame(() => fitGameCanvas());
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
     if (screen === 'menu') updateMenuUI();
@@ -2303,6 +2306,8 @@ function installValidatedReplay(validated, fileName = '存档') {
     replayMapManager = validated.mapManager;
     replayMapAreas = validated.mapAreas;
     replayMetadata = validated.metadata;
+    replayDrawer.setWorldSize(replayMetadata.mapDimensions.width, replayMetadata.mapDimensions.height,
+        replayMetadata.mapDimensionsLegacy ? 50 : replayMetadata.areaCount);
     replayDrawer.setMode('locked');
     replayDrawer.resetViewport();
     replayDrawer.renderMap(replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
@@ -2363,7 +2368,8 @@ function cancelReplayImport() {
 }
 function installWorkerValidatedReplay(result, fileName) {
     const history = result.data.matchHistory;
-    const mapManager = new MapManager(1800, 1200);
+    const dimensions = resolveMapDimensions(result.data, result.data.areaCount ?? result.data.mapSeeds.length);
+    const mapManager = new MapManager(dimensions.width, dimensions.height);
     const mapAreas = mapManager.loadMapFromSeeds(result.data.mapSeeds);
     installValidatedReplay({
         data: result.data, history, validatedHistory: true, mapManager, mapAreas,
@@ -2529,6 +2535,7 @@ function persistLastMatch() {
             schemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
             ...getMatchPersistenceMetadata(),
             gameState: game.toJSON(), mapSeeds: mapManager.seeds,
+            mapDimensions: { width: mapManager.width, height: mapManager.height },
             areaCount: mapAreaCount, generationSeed, mapGeneratorVersion: MAP_GENERATOR_VERSION,
             redBaseId, blueBaseId, gamePhase, isAIMode,
             playersConfig: activeMatchConfig?.players || null,
@@ -2988,7 +2995,7 @@ function updateViewportModeUI() {
     }
     if (gameScreen) gameScreen.dataset.viewportMode = drawer.mode;
     if (viewportModeHint) viewportModeHint.textContent = drawer.isLocked
-        ? '锁定状态：点击地图进行游戏操作'
+        ? '锁定状态：点击地图进行游戏操作；按住鼠标中键临时平移'
         : '解锁状态：按住鼠标左键拖动地图；也可使用中键或空格 + 左键平移';
 }
 function fitGameCanvas() {
@@ -3002,8 +3009,8 @@ function resetMapViewport(recalculateFit = false) {
     updateZoomUI();
 }
 function setViewportMode(mode) {
+    finishPanGesture();
     drawer.setMode(mode);
-    panGesture = null;
     updateViewportModeUI();
     gameCanvas.classList.remove('is-panning');
 }
@@ -3067,6 +3074,7 @@ window.addEventListener('blur', () => {
     if (gameCanvas) gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked);
     document.getElementById('replayCanvas')?.classList.remove('is-pan-mode');
     finishPanGesture();
+    finishReplayPanGesture();
 });
 gameCanvas.addEventListener('contextmenu', event => {
     if (event.button === 1 || !drawer.isLocked || spacePanActive) event.preventDefault();
@@ -3080,7 +3088,7 @@ gameCanvas.addEventListener('wheel', event => {
     updateZoomUI();
 }, { passive: false });
 gameCanvas.addEventListener('pointerdown', event => {
-    const isMiddlePan = event.button === 1;
+    const isMiddlePan = event.button === 1 && event.pointerType !== 'touch';
     const isSpacePan = event.button === 0 && spacePanActive;
     const isUnlockedPan = event.button === 0 && !drawer.isLocked;
     if ((!isMiddlePan && !isSpacePan && !isUnlockedPan) || !canvasContainer) return;
@@ -3094,7 +3102,7 @@ gameCanvas.addEventListener('pointerdown', event => {
         moved: false,
         suppressClick: true
     };
-    gameCanvas.setPointerCapture?.(event.pointerId);
+    try { gameCanvas.setPointerCapture(event.pointerId); } catch { finishPanGesture(); return; }
     gameCanvas.classList.add('is-panning');
 });
 gameCanvas.addEventListener('pointermove', event => {
@@ -3123,6 +3131,7 @@ function finishPanGesture(event) {
 gameCanvas.addEventListener('pointerup', finishPanGesture);
 gameCanvas.addEventListener('pointercancel', finishPanGesture);
 gameCanvas.addEventListener('lostpointercapture', finishPanGesture);
+gameCanvas.addEventListener('auxclick', event => { if (event.button === 1) event.preventDefault(); });
 gameCanvas.addEventListener('click', event => {
     if (!drawer.isLocked || suppressNextCanvasClick) {
         event.stopImmediatePropagation();
@@ -3169,7 +3178,8 @@ replayCanvas?.addEventListener('contextmenu', event => {
     if (event.button === 1 || spacePanActive) event.preventDefault();
 });
 replayCanvas?.addEventListener('pointerdown', event => {
-    if ((event.button !== 1 && !(event.button === 0 && spacePanActive)) || !replayCanvasContainer) return;
+    const isMiddlePan = event.button === 1 && event.pointerType !== 'touch';
+    if ((!isMiddlePan && !(event.button === 0 && spacePanActive)) || !replayCanvasContainer) return;
     event.preventDefault();
     replayPanGesture = {
         pointerId: event.pointerId,
@@ -3179,7 +3189,7 @@ replayCanvas?.addEventListener('pointerdown', event => {
         originY: replayDrawer.offsetY,
         moved: false
     };
-    replayCanvas.setPointerCapture?.(event.pointerId);
+    try { replayCanvas.setPointerCapture(event.pointerId); } catch { finishReplayPanGesture(); return; }
     replayCanvas.classList.add('is-panning');
 });
 replayCanvas?.addEventListener('pointermove', event => {
@@ -3200,10 +3210,12 @@ function finishReplayPanGesture(event) {
 replayCanvas?.addEventListener('pointerup', finishReplayPanGesture);
 replayCanvas?.addEventListener('pointercancel', finishReplayPanGesture);
 replayCanvas?.addEventListener('lostpointercapture', finishReplayPanGesture);
+replayCanvas?.addEventListener('auxclick', event => { if (event.button === 1) event.preventDefault(); });
 updateReplayZoomUI();
 
 if ('ResizeObserver' in window && canvasContainer) {
     const canvasResizeObserver = new ResizeObserver(() => {
+        if (panGesture) finishPanGesture();
         fitGameCanvas();
         if (!gameScreen.hidden && mapAreas.length) renderGame();
     });

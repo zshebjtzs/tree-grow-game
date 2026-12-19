@@ -978,3 +978,6 @@ html[data-theme="light"] .frontier-score-detail{color:#71877c}
 .frontier-decision-clock[hidden]{display:none!important}
 html[data-theme="light"] .frontier-decision-clock{color:#28775c;background:#edf3ef}
 html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94747}
+
+#replayCanvas.is-panning{cursor:grabbing}
+#replayCanvas{cursor:grab}
