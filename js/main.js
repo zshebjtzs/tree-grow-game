@@ -313,9 +313,6 @@ let replayAnimationController = null;
 let replayMapManager = null;
 let replayMapAreas = [];
 let replayMetadata = null;
-let panGesture = null;
-let replayPanGesture = null;
-let spacePanActive = false;
 let replayImportWorker = null;
 let replayImportRequestId = 0;
 let replayTimelineEntries = [];
@@ -1900,9 +1897,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         dyingNodes = [];
         clearCombatExplanation();
         mapManager = restoredMapManager;
+        drawer.setWorldSize(mapDimensions.width, mapDimensions.height, mapDimensions.legacy ? 50 : mapAreaCount);
         mapAreas = restoredMapAreas;
         mapAreaCount = restoredMapAreas.length;
-        drawer.setWorldSize(mapDimensions.width, mapDimensions.height, mapDimensions.legacy ? 50 : mapAreaCount);
         generationSeed = data.generationSeed ?? null;
         openingRandom = generationSeed == null ? Math.random : createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
         applyMapSetupConfig({ areaCount: mapAreaCount, seed: generationSeed });
@@ -1973,9 +1970,9 @@ function showAppScreen(screen) {
     resultScreen.hidden = screen !== 'result';
     replayScreen.hidden = screen !== 'replay';
     document.body.dataset.screen = screen;
+    mountThemeToggle();
     if (screen !== 'game') finishPanGesture();
     if (screen !== 'replay') finishReplayPanGesture();
-    mountThemeToggle();
     if (screen === 'game') requestAnimationFrame(() => fitGameCanvas());
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
     if (screen === 'menu') updateMenuUI();
@@ -2979,6 +2976,7 @@ const gameCanvas = document.getElementById('gameCanvas');
 const viewportModeHint = document.getElementById('viewport-mode-hint');
 let zoomAnchorX = 0;
 let zoomAnchorY = 0;
+let panGesture = null;
 let suppressNextCanvasClick = false;
 
 function updateZoomUI() {
@@ -3057,6 +3055,7 @@ function updateZoomAnchor(clientX, clientY) {
 function isKeyboardTextTarget(target) {
     return Boolean(target?.closest?.('input, textarea, select, button, a, [role="button"], [contenteditable="true"], [role="textbox"]'));
 }
+let spacePanActive = false;
 document.addEventListener('keydown', event => {
     if (event.code !== 'Space' || event.repeat || isKeyboardTextTarget(event.target) || (gameScreen.hidden && replayScreen.hidden)) return;
     spacePanActive = true;
@@ -3119,11 +3118,9 @@ gameCanvas.addEventListener('pointermove', event => {
 });
 function finishPanGesture(event) {
     if (!panGesture || (event && panGesture.pointerId !== event.pointerId)) return;
-    const gesture = panGesture;
-    const moved = gesture.moved;
-    const suppressClick = gesture.suppressClick;
+    const moved = panGesture.moved;
+    const suppressClick = panGesture.suppressClick;
     panGesture = null;
-    try { if (gameCanvas.hasPointerCapture?.(gesture.pointerId)) gameCanvas.releasePointerCapture(gesture.pointerId); } catch {}
     gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked || spacePanActive);
     gameCanvas.classList.remove('is-panning');
     if (moved || suppressClick) {
@@ -3144,6 +3141,7 @@ gameCanvas.addEventListener('click', event => {
 
 const replayCanvas = document.getElementById('replayCanvas');
 const replayCanvasContainer = document.getElementById('replay-canvas-container');
+let replayPanGesture = null;
 function updateReplayZoomUI() {
     const level = document.getElementById('replay-zoom-level');
     const zoomOut = document.getElementById('replay-zoom-out-btn');
@@ -3165,10 +3163,7 @@ document.getElementById('replay-zoom-in-btn')?.addEventListener('click', () => {
     replayDrawer.setZoom(replayDrawer.zoom + 0.1);
     updateReplayZoomUI();
 });
-document.getElementById('replay-fit-map-btn')?.addEventListener('click', () => {
-    replayDrawer.fitMapToContainer(replayCanvasContainer);
-    updateReplayZoomUI();
-});
+document.getElementById('replay-fit-map-btn')?.addEventListener('click', () => resetReplayViewport(true));
 document.getElementById('replay-reset-viewport-btn')?.addEventListener('click', () => resetReplayViewport(false));
 replayCanvas?.addEventListener('wheel', event => {
     if (!replayCanvasContainer || replayScreen.hidden) return;
@@ -3209,9 +3204,7 @@ replayCanvas?.addEventListener('pointermove', event => {
 });
 function finishReplayPanGesture(event) {
     if (!replayPanGesture || (event && replayPanGesture.pointerId !== event.pointerId)) return;
-    const gesture = replayPanGesture;
     replayPanGesture = null;
-    try { if (replayCanvas?.hasPointerCapture?.(gesture.pointerId)) replayCanvas.releasePointerCapture(gesture.pointerId); } catch {}
     replayCanvas?.classList.remove('is-panning');
 }
 replayCanvas?.addEventListener('pointerup', finishReplayPanGesture);
@@ -3220,13 +3213,6 @@ replayCanvas?.addEventListener('lostpointercapture', finishReplayPanGesture);
 replayCanvas?.addEventListener('auxclick', event => { if (event.button === 1) event.preventDefault(); });
 updateReplayZoomUI();
 
-if ('ResizeObserver' in window && replayCanvasContainer) {
-    const replayCanvasResizeObserver = new ResizeObserver(() => {
-        if (replayPanGesture) finishReplayPanGesture();
-        fitReplayCanvas();
-    });
-    replayCanvasResizeObserver.observe(replayCanvasContainer);
-}
 if ('ResizeObserver' in window && canvasContainer) {
     const canvasResizeObserver = new ResizeObserver(() => {
         if (panGesture) finishPanGesture();
@@ -3235,13 +3221,7 @@ if ('ResizeObserver' in window && canvasContainer) {
     });
     canvasResizeObserver.observe(canvasContainer);
 } else {
-    window.addEventListener('resize', () => {
-        if (panGesture) finishPanGesture();
-        if (replayPanGesture) finishReplayPanGesture();
-        fitGameCanvas();
-        if (!gameScreen.hidden && mapAreas.length) renderGame();
-        if (!replayScreen.hidden && replaySession) fitReplayCanvas();
-    });
+    window.addEventListener('resize', () => { fitGameCanvas(); if (!gameScreen.hidden && mapAreas.length) renderGame(); });
 }
 updateViewportModeUI();
 updateZoomUI();
