@@ -6,8 +6,8 @@ const VALID_SIDES = new Set(['red', 'blue']);
 
 /**
  * Frontier inherits Quick growth and fortress rules, then adds fixed territory
- * boundaries and permanent root protection. Scoring and match completion are
- * intentionally left to the next development phase.
+ * boundaries, permanent root protection and live territory scoring. The shared
+ * chess clock resolves the final score when the fixed time control expires.
  */
 export class FrontierRuleset extends QuickRuleset {
     #territories = null;
