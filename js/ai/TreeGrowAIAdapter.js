@@ -386,7 +386,7 @@ export class TreeGrowAIAdapter {
             let baseThreatCount = 0;
 
             for (const parent of game.getAliveNodesByOwner(side)) {
-                if (parent.isFrozen || (parent.isRoot && parent.hasUsedRootGrowth)) continue;
+                if (parent.isFrozen || (parent.isRoot && parent.hasUsedRootGrowth && !this.ruleEngine.allowRootRegrowth)) continue;
                 const isFirstRootBranch = parent.isRoot && !parent.hasUsedRootGrowth &&
                     parent.childrenIds.length === 0;
                 const targets = isFirstRootBranch
