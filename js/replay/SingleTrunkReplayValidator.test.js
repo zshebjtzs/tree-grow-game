@@ -9,6 +9,12 @@ const adjacency = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [
 ]));
 const mapManager = {
     adjacency,
+    width: 1800,
+    height: 1200,
+    areas: [
+        { id: 1, vertices: [[0, 100], [0, 200], [100, 200], [100, 100]] },
+        { id: 10, vertices: [[1700, 100], [1800, 100], [1800, 200], [1700, 200]] }
+    ],
     getAreaAtPoint: x => Math.round(x / 10)
 };
 const areaIds = new Set(Array.from({ length: 20 }, (_, index) => index + 1));
