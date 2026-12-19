@@ -14,3 +14,23 @@ export const FRONTIER_MODE = Object.freeze({
         replay: true
     })
 });
+
+/** Convert the live turn-clock snapshot into its persisted, per-side representation. */
+export function createFrontierDecisionClockSaveData(snapshot, fallbackActiveSide) {
+    if (!snapshot?.remainingMs || typeof snapshot.remainingMs !== 'object') {
+        throw new TypeError('Invalid Frontier decision clock snapshot');
+    }
+    const activeSide = snapshot.activeSide ?? fallbackActiveSide;
+    if (!['red', 'blue'].includes(activeSide)) {
+        throw new TypeError('Invalid Frontier decision clock active side');
+    }
+    const remainingMs = {};
+    for (const side of ['red', 'blue']) {
+        const value = snapshot.remainingMs[side];
+        if (!Number.isFinite(value) || value < 0 || value > FRONTIER_DECISION_TIME_MS) {
+            throw new TypeError(`Invalid Frontier decision clock balance: ${side}`);
+        }
+        remainingMs[side] = Math.floor(value);
+    }
+    return Object.freeze({ version: 1, remainingMs: Object.freeze(remainingMs), activeSide });
+}
