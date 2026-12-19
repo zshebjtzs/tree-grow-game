@@ -23,3 +23,26 @@ test('Single Trunk AI candidate generation never branches from an existing node'
     const after = adapter.generateMoves(game, 'red', { red: 20, blue: 19 });
     assert.equal(after.some(move => move.parentNodeId === trunk.id), false);
 });
+
+test('Single Trunk AI simulation consumes root extra life instead of deleting the root', () => {
+    const game = new GameState();
+    game.currentTurn = 'red';
+    const redRoot = game.addNode(null, 0, 0, 1, 'red');
+    redRoot.maxExtraLives = 1;
+    redRoot.remainingExtraLives = 1;
+    game.addNode(redRoot.id, 10, 0, 2, 'red');
+    game.currentTurn = 'blue';
+    const blueRoot = game.addNode(null, 20, 0, 3, 'blue');
+    const adapter = new SingleTrunkAIAdapter({
+        adjacency, areaCenters, profile: getDifficultyProfile('beginner')
+    });
+
+    const next = adapter.simulateMove(game, {
+        parentNodeId: blueRoot.id, targetAreaId: 2, x: 20, y: 0
+    }, 'blue', { red: 1, blue: 3 }, { alreadyValidated: true });
+
+    assert.ok(next);
+    assert.equal(next.getNode(redRoot.id).remainingExtraLives, 0);
+    assert.equal(next.getNode(redRoot.id).isFrozen, true);
+    assert.equal(next.getNode(redRoot.id).childrenIds.length, 0);
+});
