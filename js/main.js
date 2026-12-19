@@ -285,6 +285,7 @@ let matchTracker = null;
 let matchHistory = null;
 let matchClock = null;
 let decisionClock = null;
+let pendingDecisionTimeoutSide = null;
 let undoManager = null;
 let lastMatchResult = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
@@ -1250,6 +1251,7 @@ function performTurnSwitch() {
 function handleDecisionTimeout(side) {
     if (activeModeConfig?.modeId !== 'frontier' || gamePhase !== 'playing' || game.isGameOver ||
         game.currentTurn !== side || isAnimating) return;
+    if (isPaused) { pendingDecisionTimeoutSide = side; return; }
     if (isAIPlayer(side)) invalidateAIRequest();
     selectedNodeId = null;
     showFeedback(`${side === 'red' ? '红方' : '蓝方'}决策超时，自动跳过本回合。`, 'warning', 1800);
@@ -2761,8 +2763,18 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
 pauseBtn.addEventListener('click', () => {
     if (gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking) return;
     isPaused = !isPaused;
-    if (isPaused) { matchClock?.pause(); decisionClock?.pause(); }
-    else { matchClock?.resume(); decisionClock?.resume(); }
+    if (isPaused) {
+        matchClock?.pause();
+        decisionClock?.pause();
+    } else if (pendingDecisionTimeoutSide) {
+        const expiredSide = pendingDecisionTimeoutSide;
+        pendingDecisionTimeoutSide = null;
+        matchClock?.resume();
+        handleDecisionTimeout(expiredSide);
+    } else {
+        matchClock?.resume();
+        decisionClock?.resume();
+    }
     audio.play(isPaused ? 'pause' : 'resume');
     selectedNodeId = null; updateUI(); renderGame();
     if (!isPaused && isAIPlayer(game.currentTurn)) triggerAITurn();
