@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    getSingleTrunkBoundarySide,
+    getSingleTrunkBoundarySides,
     getOppositeSingleTrunkBoundarySide,
     validateSingleTrunkBaseEdges
 } from './SingleTrunkBaseSelection.js';
@@ -11,14 +11,14 @@ const height = 1200;
 const area = (id, vertices) => ({ id, vertices });
 
 test('detects a unique rectangular boundary side', () => {
-    assert.equal(getSingleTrunkBoundarySide(area(1, [[0, 200], [0, 400], [120, 400], [120, 200]]), width, height), 'left');
-    assert.equal(getSingleTrunkBoundarySide(area(2, [[200, 0], [400, 0], [400, 100], [200, 100]]), width, height), 'top');
-    assert.equal(getSingleTrunkBoundarySide(area(3, [[200, 1100], [400, 1100], [400, 1200], [200, 1200]]), width, height), 'bottom');
-    assert.equal(getSingleTrunkBoundarySide(area(4, [[1700, 200], [1800, 200], [1800, 400], [1700, 400]]), width, height), 'right');
+    assert.equal(getSingleTrunkBoundarySides(area(1, [[0, 200], [0, 400], [120, 400], [120, 200]]), width, height), ['left']);
+    assert.equal(getSingleTrunkBoundarySides(area(2, [[200, 0], [400, 0], [400, 100], [200, 100]]), width, height), ['top']);
+    assert.equal(getSingleTrunkBoundarySides(area(3, [[200, 1100], [400, 1100], [400, 1200], [200, 1200]]), width, height), ['bottom']);
+    assert.equal(getSingleTrunkBoundarySides(area(4, [[1700, 200], [1800, 200], [1800, 400], [1700, 400]]), width, height), ['right']);
 });
 
-test('rejects corner regions that touch two sides', () => {
-    assert.equal(getSingleTrunkBoundarySide(area(1, [[0, 0], [100, 0], [100, 100], [0, 100]]), width, height), null);
+test('supports corner regions that touch two adjacent sides', () => {
+    assert.deepEqual(getSingleTrunkBoundarySides(area(1, [[0, 0], [100, 0], [100, 100], [0, 100]]), width, height), ['top', 'left']);
 });
 
 test('blue base must be on the edge opposite the red base', () => {
