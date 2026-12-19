@@ -925,7 +925,7 @@ function undoMatchAction(side) {
     return true;
 }
 
-function finishMatch(winner, reason) {
+function finishMatch(winner, reason, { deferHistorySnapshot = false } = {}) {
     pendingDecisionTimeoutSide = null;
     let frontierScoreSnapshot = null;
     if (activeModeConfig?.modeId === 'frontier' && reason === 'timeout') {
@@ -945,7 +945,11 @@ function finishMatch(winner, reason) {
     lastMatchResult = baseResult
         ? Object.freeze({ ...baseResult, modeId: activeModeConfig?.modeId || 'classic', ...(frontierScoreSnapshot ? { frontierScores: frontierScoreSnapshot } : {}) })
         : null;
-    matchHistory?.updateCurrentSnapshot(captureHistorySnapshot());
+    // A growth victory is finalized before its action is appended to history.
+    // In that case, recordCompletedGrowth will capture the terminal snapshot
+    // after this function returns; updating the previous record here would
+    // overwrite its after-state with a state that already includes the pending action.
+    if (!deferHistorySnapshot) matchHistory?.updateCurrentSnapshot(captureHistorySnapshot());
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
     if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); }
 }
@@ -1151,7 +1155,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
             enemyBaseId
         });
         if (victory) {
-            finishMatch(victory.winner, victory.reason);
+            finishMatch(victory.winner, victory.reason, { deferHistorySnapshot: true });
             showFeedback(`${owner === 'red' ? '红方' : '蓝方'}成功突入敌方基地，获得胜利。`, 'success', 3600);
             audio.play('victory');
             updateUI(); renderGame();
