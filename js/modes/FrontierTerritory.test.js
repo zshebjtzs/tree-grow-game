@@ -69,6 +69,8 @@ test('Frontier central value scales with map area count', () => {
             ...map, redBaseId: 1, blueBaseId: count
         });
         assert.equal(result.centralValue, expected);
+        assert.equal(result.redTerritory.length, Math.max(1, Math.round(count * 0.15)));
+        assert.equal(result.blueTerritory.length, Math.max(1, Math.round(count * 0.15)));
     }
 });
 
