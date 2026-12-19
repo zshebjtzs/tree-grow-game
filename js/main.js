@@ -929,7 +929,9 @@ function describeMatchEvent(event, result) {
         case 'COMBAT': return { title: side + ' 触发战斗 · ' + event.destroyedNodes + ' 个节点被摧毁', detail: event.outcome === 'branch-cut' ? '切断目标枝条' : event.outcome === 'branch-destroyed' ? '摧毁分叉节点及其后代' : event.outcome === 'tree-destroyed' ? '摧毁整棵防守树' : '完成战斗结算' };
         case 'FREEZE': return { title: side + ' 的节点被冻结', detail: '节点 #' + event.nodeId + ' · 由' + resultSideLabel(event.causedBy, result) + '的攻击造成' };
         case 'ROOT_DESTROYED': return { title: side + ' 根节点被摧毁', detail: '本次损失 ' + event.count + ' 个，剩余 ' + event.remaining + ' 个' };
-        case 'VICTORY': return { title: side + ' 获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地' : event.reason === 'timeout' ? '对方棋钟耗尽' : '摧毁对方全部根节点' };
+        case 'VICTORY': return event.side === null
+            ? { title: '双方平局', detail: '棋钟耗尽，双方当前区域分数相同' }
+            : { title: side + ' 获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地' : event.reason === 'timeout' ? '对方棋钟耗尽' : '摧毁对方全部根节点' };
         default: return null;
     }
 }
