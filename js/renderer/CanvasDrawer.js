@@ -51,7 +51,6 @@ function clipFloatingMap(ctx, width = 1800, height = 1200) {
     traceFloatingMap(ctx, width, height);
     ctx.clip();
 }
-}
 function drawPolygon(ctx,x,y,radius,sides,rotation=-Math.PI/2) {
     ctx.beginPath();
     for(let i=0;i<sides;i++){const a=rotation+i*Math.PI*2/sides;const px=x+Math.cos(a)*radius;const py=y+Math.sin(a)*radius;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
