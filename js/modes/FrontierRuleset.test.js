@@ -37,7 +37,8 @@ test('Frontier mode and ruleset register independently from Classic and Quick', 
     assert.equal(mode.name, '边境争夺');
     assert.equal(mode.rulesetId, 'frontier');
     assert.equal(mode.capabilities.clock, true);
-    assert.equal(mode.capabilities.persistence, false);
+    assert.equal(mode.capabilities.persistence, true);
+    assert.equal(mode.capabilities.replay, true);
     assert.ok(runtime instanceof FrontierRuleset);
     assert.equal(runtime.getInitialRootCount(), 2);
 });
