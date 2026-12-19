@@ -1424,7 +1424,9 @@ function updateUI() {
             ? `快攻模式 · ${matchTypeLabel}`
             : activeModeConfig?.modeId === 'frontier'
                 ? `边境争夺 · ${matchTypeLabel}`
-                : matchTypeLabel;
+                : activeModeConfig?.modeId === 'single-trunk'
+                    ? `单干线模式 · ${matchTypeLabel}`
+                    : matchTypeLabel;
     }
     if (isPaused) turnIndicator.textContent = '对局已暂停';
     else if (view.isGameOver) turnIndicator.textContent = '对局已结束';
