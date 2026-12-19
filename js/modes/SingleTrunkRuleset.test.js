@@ -4,6 +4,7 @@ import { GameState } from '../game/GameState.js';
 import { ClassicRuleset } from './ClassicRuleset.js';
 import { SingleTrunkRuleset, SINGLE_TRUNK_RULESET } from './SingleTrunkRuleset.js';
 import { RulesetRegistry } from './RulesetRegistry.js';
+import { resolveCombat } from '../game/CombatResolver.js';
 
 const adjacency = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [
     index + 1,
@@ -69,4 +70,35 @@ test('Classic growth remains unchanged by Single Trunk restrictions', () => {
     state.addNode(trunk.id, 0, 0, 3, 'red');
     const classic = new ClassicRuleset({ mapManager });
     assert.equal(classic.canGrow(state, trunk, 4).allowed, true);
+});
+
+test('Single Trunk roots receive one extra life and survive the first lethal chain hit frozen', () => {
+    const ruleset = new SingleTrunkRuleset({ mapManager });
+    const state = new GameState();
+    state.currentTurn = 'blue';
+    const redRoot = ruleset.placeRootNode(state, 0, 0, 1, 'red');
+    const redChild = state.addNode(redRoot.id, 10, 0, 2, 'red');
+    const blueRoot = state.addNode(null, 20, 0, 3, 'blue');
+
+    assert.equal(redRoot.maxExtraLives, 1);
+    assert.equal(redRoot.remainingExtraLives, 1);
+
+    const firstCombat = resolveCombat(state, blueRoot, redChild);
+    assert.deepEqual(firstCombat.protectedRootIds, [redRoot.id]);
+    const firstMutation = ruleset.applyCombatResult(state, firstCombat);
+    assert.deepEqual(firstMutation.deletedNodeIds, [redChild.id]);
+    assert.equal(state.getNode(redRoot.id), redRoot);
+    assert.equal(redRoot.remainingExtraLives, 0);
+    assert.equal(redRoot.isFrozen, true);
+
+    const snapshot = state.toJSON();
+    const restored = GameState.fromJSON(snapshot);
+    assert.equal(restored.getNode(redRoot.id).remainingExtraLives, 0);
+    assert.equal(restored.getNode(redRoot.id).isFrozen, true);
+
+    const secondCombat = resolveCombat(state, blueRoot, redRoot);
+    assert.deepEqual(secondCombat.protectedRootIds, []);
+    const secondMutation = ruleset.applyCombatResult(state, secondCombat);
+    assert.ok(secondMutation.deletedNodeIds.includes(redRoot.id));
+    assert.equal(state.getNode(redRoot.id), undefined);
 });
