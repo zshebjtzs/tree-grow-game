@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GameState } from '../game/GameState.js';
+import { ClassicRuleset } from './ClassicRuleset.js';
+import { SingleTrunkRuleset, SINGLE_TRUNK_RULESET } from './SingleTrunkRuleset.js';
+import { RulesetRegistry } from './RulesetRegistry.js';
+
+const adjacency = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [
+    index + 1,
+    Array.from({ length: 20 }, (_, neighbor) => neighbor + 1).filter(id => id !== index + 1)
+]));
+const mapAreas = Array.from({ length: 20 }, (_, index) => ({ id: index + 1, center: [index * 10, 0] }));
+const mapManager = { adjacency, areas: mapAreas };
+
+test('Single Trunk is independently registered and declares three roots', () => {
+    const registry = new RulesetRegistry();
+    registry.register(SINGLE_TRUNK_RULESET);
+    const runtime = registry.create('single-trunk', { mapManager });
+    assert.equal(runtime.id, 'single-trunk');
+    assert.equal(runtime.rulesVersion, 1);
+    assert.equal(runtime.getInitialRootCount(), 3);
+});
+
+test('each side can place exactly three roots', () => {
+    const ruleset = new SingleTrunkRuleset({ mapManager });
+    const state = ruleset.createInitialState();
+    for (let id = 1; id <= 3; id++) assert.ok(ruleset.placeRootNode(state, 0, 0, id, 'red'));
+    assert.equal(ruleset.placeRootNode(state, 0, 0, 4, 'red'), null);
+    for (let id = 5; id <= 7; id++) assert.ok(ruleset.placeRootNode(state, 0, 0, id, 'blue'));
+    assert.equal(ruleset.placeRootNode(state, 0, 0, 8, 'blue'), null);
+});
+
+test('a node may grow once but cannot create a second successor', () => {
+    const ruleset = new SingleTrunkRuleset({ mapManager });
+    const state = new GameState();
+    state.currentTurn = 'red';
+    const root = state.addNode(null, 0, 0, 1, 'red');
+    const trunk = state.addNode(root.id, 10, 0, 2, 'red');
+    assert.equal(ruleset.canGrow(state, trunk, 3).allowed, true);
+    const first = ruleset.executeGrowthAction({
+        gameState: state, mapAreas, parentNodeId: trunk.id, targetAreaId: 3, owner: 'red'
+    });
+    assert.equal(first.ok, true);
+    assert.equal(ruleset.canGrow(state, trunk, 4).allowed, false);
+    assert.deepEqual(ruleset.getLegalGrowthAreas(state, trunk, [4, 5]), []);
+});
+
+test('players may independently extend any of their three trunks', () => {
+    const ruleset = new SingleTrunkRuleset({ mapManager });
+    const state = new GameState();
+    state.currentTurn = 'red';
+    const roots = [1, 5, 9].map(id => state.addNode(null, 0, 0, id, 'red'));
+    for (const [index, root] of roots.entries()) {
+        const result = ruleset.executeGrowthAction({
+            gameState: state, mapAreas, parentNodeId: root.id,
+            targetAreaId: [2, 6, 10][index], owner: 'red'
+        });
+        assert.equal(result.ok, true);
+    }
+    assert.equal(state.nodes.filter(node => node.owner === 'red' && node.isRoot).length, 3);
+    assert.equal(roots.every(root => root.childrenIds.length === 1), true);
+});
+
+test('Classic growth remains unchanged by Single Trunk restrictions', () => {
+    const state = new GameState();
+    state.currentTurn = 'red';
+    const root = state.addNode(null, 0, 0, 1, 'red');
+    const trunk = state.addNode(root.id, 0, 0, 2, 'red');
+    state.addNode(trunk.id, 0, 0, 3, 'red');
+    const classic = new ClassicRuleset({ mapManager });
+    assert.equal(classic.canGrow(state, trunk, 4).allowed, true);
+});
