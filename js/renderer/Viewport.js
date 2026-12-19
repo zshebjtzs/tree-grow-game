@@ -29,3 +29,11 @@ export function calculateZoomOffset(offset, anchor, currentZoom, nextZoom) {
     }
     return anchor - (anchor - offset) * (nextZoom / currentZoom);
 }
+
+
+export function getCenteredCanvasTransform(offsetX, offsetY) {
+    if (!Number.isFinite(offsetX) || !Number.isFinite(offsetY)) {
+        throw new TypeError('Canvas offsets must be finite');
+    }
+    return `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`;
+}
