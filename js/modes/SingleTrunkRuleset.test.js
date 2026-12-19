@@ -126,3 +126,27 @@ test('root extra lives are configurable and disabled for Classic by default', ()
     assert.equal(campaignRoot.maxExtraLives, 3);
     assert.equal(campaignRoot.remainingExtraLives, 3);
 });
+
+test('a root can regrow after its previous trunk is destroyed without gaining a second branch', () => {
+    const ruleset = new SingleTrunkRuleset({ mapManager });
+    const state = new GameState();
+    state.currentTurn = 'red';
+    const root = ruleset.placeRootNode(state, 0, 0, 1, 'red');
+    const originalTrunk = state.addNode(root.id, 10, 0, 2, 'red');
+    assert.equal(root.hasUsedRootGrowth, true);
+
+    state.deleteNodes([originalTrunk.id]);
+    assert.deepEqual(root.childrenIds, []);
+    assert.equal(root.hasUsedRootGrowth, true);
+
+    const canRegrow = ruleset.canGrow(state, root, 3);
+    assert.equal(canRegrow.allowed, true);
+    const regrowth = ruleset.executeGrowthAction({
+        gameState: state, mapAreas, parentNodeId: root.id, targetAreaId: 3, owner: 'red'
+    });
+    assert.equal(regrowth.ok, true);
+    assert.deepEqual(root.childrenIds, [regrowth.node.id]);
+
+    assert.equal(ruleset.canGrow(state, root, 4).allowed, false,
+        'a root with a living successor must not branch');
+});
