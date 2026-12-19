@@ -2,6 +2,7 @@ import { GameState } from '../game/GameState.js';
 import { RuleEngine } from '../game/RuleEngine.js';
 import { executeGrowthAction } from '../game/GrowthActionService.js';
 import { resolveCombat } from '../game/CombatResolver.js';
+import { applyCombatMutation } from '../game/CombatMutation.js';
 
 /**
  * Classic's authoritative rules adapter.
@@ -67,42 +68,7 @@ export class ClassicRuleset {
     }
 
     applyCombatResult(gameState, combatResult) {
-        if (!gameState ||
-            typeof gameState.deleteNodes !== 'function' ||
-            typeof gameState.getNode !== 'function' ||
-            !combatResult ||
-            !Array.isArray(combatResult.nodesToDelete)) {
-            throw new TypeError('Classic combat application requires a GameState and combat result');
-        }
-
-        const protectedRootIds = Array.isArray(combatResult.protectedRootIds)
-            ? combatResult.protectedRootIds
-            : [];
-        const frozenNodeIds = [];
-        for (const rootId of protectedRootIds) {
-            const root = gameState.getNode(rootId);
-            if (!root || !root.isRoot || (root.remainingExtraLives ?? 0) <= 0) continue;
-            root.remainingExtraLives--;
-            root.isFrozen = true;
-            frozenNodeIds.push(root.id);
-        }
-        const deletedNodeIds = gameState.deleteNodes(combatResult.nodesToDelete);
-        let frozenNodeId = null;
-        if (combatResult.freezeTargetId !== null && combatResult.freezeTargetId !== undefined) {
-            const freezeTarget = gameState.getNode(combatResult.freezeTargetId);
-            if (freezeTarget) {
-                freezeTarget.isFrozen = true;
-                frozenNodeId = freezeTarget.id;
-                frozenNodeIds.push(freezeTarget.id);
-            }
-        }
-
-        return Object.freeze({
-            deletedNodeIds: Object.freeze([...deletedNodeIds]),
-            frozenNodeId,
-            frozenNodeIds: Object.freeze([...new Set(frozenNodeIds)]),
-            protectedRootIds: Object.freeze([...protectedRootIds])
-        });
+        return applyCombatMutation(gameState, combatResult);
     }
 
     getPresentationSnapshot(gameState, selectedNodeId = null) {
