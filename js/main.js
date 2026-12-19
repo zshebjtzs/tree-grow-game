@@ -1767,7 +1767,6 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             throw new TypeError('当前版本不支持该模式的存档协议');
         }
 
-        const restoredGame = GameState.fromJSON(data.gameState);
         // Rebuild on a temporary manager so a bad save cannot mutate the active map.
         const restoredMapManager = new MapManager(1800, 1200);
         const restoredMapAreas = restoredMapManager.loadMapFromSeeds(data.mapSeeds);
@@ -1775,6 +1774,8 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         const restoredRuleset = rulesetRegistry.create(data.rulesetId, { mapManager: restoredMapManager, maxFortresses: rulesetConfig.maxFortresses });
         if (mode.id === 'frontier' && data.gamePhase === 'playing') restoredRuleset.restoreTerritories(rulesetConfig.territories);
         if (['quick', 'single-trunk', 'frontier'].includes(mode.id) && data.gamePhase === 'playing') ReplaySaveValidator.validate(data);
+        // Replay validation may migrate legacy Single Trunk durability fields.
+        const restoredGame = GameState.fromJSON(data.gameState);
         for (const side of ['red', 'blue']) {
             if (restoredGame.getPlayerRootNodes(side).length > restoredRuleset.getInitialRootCount()) {
                 throw new TypeError('存档根节点数量超过当前模式限制');
