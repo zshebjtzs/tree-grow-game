@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { calculateCanvasFit, clampPanOffset, calculateZoomOffset } from './Viewport.js';
 
 test('fits a complete 3:2 map inside a landscape viewport', () => {
@@ -39,4 +40,15 @@ test('invalid pan and zoom transforms are rejected', () => {
 test('dynamic world dimensions fit without a one-pixel floating-point gap', () => {
     const fit = calculateCanvasFit(1000, 500, 2546, 1697);
     assert.deepEqual(fit, { width: 750, height: 500, scale: 500 / 1697 });
+});
+
+test('map panning containers clip transformed overflow instead of enabling native scrolling', () => {
+    const css = readFileSync(new URL('../../css/style.css', import.meta.url), 'utf8');
+    const rules = [...css.matchAll(/([^{}]*#canvas-container[^{}]*)\\{([^{}]*)\\}/g)];
+    const overflowDeclarations = rules
+        .map(([, selector, declarations]) => ({ selector, match: declarations.match(/\\boverflow\\s*:\\s*([^;]+)\\s*;/) }))
+        .filter(rule => rule.match);
+    assert.ok(overflowDeclarations.length > 0, 'map viewport overflow must be explicitly configured');
+    assert.equal(overflowDeclarations.at(-1).match[1].trim(), 'hidden',
+        'transform-based panning must not create a native scroll range in only one direction');
 });
