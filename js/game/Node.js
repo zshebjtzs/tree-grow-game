@@ -11,6 +11,9 @@ export class Node {
         this.hasUsedRootGrowth = false; // 根节点是否已经使用过首次生长机会
         this.isDestroyed = false; // 是否被摧毁
         this.isFrozen = false; // 是否被冻结
+        // Generic extra durability. Legacy saves default to zero extra lives.
+        this.maxExtraLives = 0;
+        this.remainingExtraLives = 0;
     }
 
     // 添加子节点
