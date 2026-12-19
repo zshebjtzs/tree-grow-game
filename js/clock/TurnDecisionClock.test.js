@@ -35,6 +35,8 @@ test('decision clock times out the active side once', () => {
     fixture.advance(4_000);
     assert.equal(fixture.clock.status, 'timeout');
     assert.deepEqual(fixture.timeouts, ['blue']);
+    assert.equal(fixture.clock.startTurn('red'), true);
+    assert.equal(fixture.clock.getSnapshot().remainingMs, 4_000);
 });
 
 test('decision clock pause and restore preserve the remaining decision time', () => {
