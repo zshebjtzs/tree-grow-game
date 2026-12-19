@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatReplayEvent } from './ReplayFormatter.js';
+import { formatReplayAction, formatReplayEvent } from './ReplayFormatter.js';
 
 test('Frontier timeout draw replay event is described as a draw', () => {
     assert.deepEqual(formatReplayEvent({
