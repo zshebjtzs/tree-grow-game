@@ -19,3 +19,13 @@ test('timeout victory replay event explains that the opponent clock expired', ()
         detail: '对方棋钟耗尽'
     });
 });
+
+test('Frontier decision-timeout skip is clearly identified in replay', () => {
+    assert.deepEqual(formatReplayAction({
+        side: 'red', action: { type: 'skip', owner: 'red', reason: 'decision-timeout' }
+    }), {
+        title: '红方决策超时 · 自动跳过',
+        detail: '超过 4 秒决策时限，本回合自动跳过',
+        type: 'skip'
+    });
+});
