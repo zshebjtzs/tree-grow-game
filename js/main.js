@@ -913,7 +913,7 @@ function finishMatch(winner, reason) {
         ? Object.freeze({ ...baseResult, modeId: activeModeConfig?.modeId || 'classic', ...(frontierScoreSnapshot ? { frontierScores: frontierScoreSnapshot } : {}) })
         : null;
     matchHistory?.updateCurrentSnapshot(captureHistorySnapshot());
-    try { localStorage.removeItem(LAST_MATCH_KEY); catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
+    try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
     if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); }
 }
 function formatMatchDuration(milliseconds) {
