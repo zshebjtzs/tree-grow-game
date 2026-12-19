@@ -7,6 +7,7 @@ import { ModeRegistry } from './modes/ModeRegistry.js';
 import { CLASSIC_MODE } from './modes/ClassicMode.js';
 import { QUICK_MODE } from './modes/QuickMode.js';
 import { SINGLE_TRUNK_MODE } from './modes/SingleTrunkMode.js';
+import { getSingleTrunkBoundarySide, getOppositeSingleTrunkBoundarySide, getSingleTrunkBoundarySideLabel, validateSingleTrunkBaseEdges } from './modes/SingleTrunkBaseSelection.js';
 import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, createFrontierDecisionClockSaveData } from './modes/FrontierMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
@@ -1487,8 +1488,25 @@ function updateUI() {
     if (stageCaption && gameHint) {
         if (isPaused) { stageCaption.textContent = '已暂停'; gameHint.textContent = '对局已暂停。点击“继续”恢复操作。'; }
         else if (view.isGameOver) { stageCaption.textContent = '对局结束'; gameHint.textContent = '本局已结束。可查看结果，或进入回放分析行动记录。'; }
-        else if (gamePhase === 'selectRed') { stageCaption.textContent = '基地部署'; gameHint.textContent = '点击地图区域，为红方选择基地。'; }
-        else if (gamePhase === 'selectBlue') { stageCaption.textContent = '基地部署'; gameHint.textContent = '红方基地已确定。点击另一个区域，为蓝方选择基地。'; }
+        else if (gamePhase === 'selectRed') {
+            stageCaption.textContent = '基地部署';
+            gameHint.textContent = activeModeConfig?.modeId === 'single-trunk'
+                ? '红方先选择基地：请点击矩形地图四条边之一上的区域（角落区域不可选）。'
+                : '点击地图区域，为红方选择基地。';
+        }
+        else if (gamePhase === 'selectBlue') {
+            stageCaption.textContent = '基地部署';
+            if (activeModeConfig?.modeId === 'single-trunk') {
+                const redSide = getSingleTrunkBoundarySide(
+                    mapAreas.find(area => area.id === redBaseId), mapManager.width, mapManager.height
+                );
+                const oppositeSide = getOppositeSingleTrunkBoundarySide(redSide);
+                gameHint.textContent = '红方基地位于' + getSingleTrunkBoundarySideLabel(redSide) +
+                    '，蓝方只能在对边（' + getSingleTrunkBoundarySideLabel(oppositeSide) + '）选择基地。';
+            } else {
+                gameHint.textContent = '红方基地已确定。点击另一个区域，为蓝方选择基地。';
+            }
+        }
         else if (isAIThinking) { stageCaption.textContent = 'AI 思考'; gameHint.textContent = `AI 对手正在分析局面。当前进度：${formatAIProgress(aiProgress)}`; }
         else if (isAnimating) { stageCaption.textContent = '行动处理中'; gameHint.textContent = '当前行动正在结算，请稍候。'; }
         else if (selectedNode && !selectedNode.isDestroyed) {
@@ -1768,6 +1786,12 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             (data.blueBaseId !== null && (!areaIds.has(data.blueBaseId) || data.blueBaseId === data.redBaseId)) ||
             restoredGame.nodes.some(node => !areaIds.has(node.areaId))) {
             throw new TypeError('存档节点或基地引用了不存在的区域');
+        }
+        if (mode.id === 'single-trunk' && !validateSingleTrunkBaseEdges({
+            areas: restoredMapAreas, redBaseId: data.redBaseId, blueBaseId: data.blueBaseId,
+            width: restoredMapManager.width, height: restoredMapManager.height
+        })) {
+            throw new TypeError('单干线模式存档中的双方基地不在相对的地图边界上');
         }
 
         // Validate all persisted match metadata against the detached game before
@@ -2661,6 +2685,15 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
 
     // ... 基地选址代码保持不变 ...
     if (gamePhase === 'selectRed') {
+        if (activeModeConfig?.modeId === 'single-trunk') {
+            const side = getSingleTrunkBoundarySide(
+                mapAreas.find(area => area.id === clickedAreaId), mapManager.width, mapManager.height
+            );
+            if (!side) {
+                showFeedback('单干线模式的红方基地必须位于地图某一条边上，角落区域不可选。', 'warning');
+                return;
+            }
+        }
         redBaseId = clickedAreaId;
         gamePhase = 'selectBlue';
         drawer.renderMap(mapAreas, redBaseId, null); 
@@ -2672,6 +2705,19 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         return;
     }
     if (gamePhase === 'selectBlue') {
+        if (activeModeConfig?.modeId === 'single-trunk' &&
+            !validateSingleTrunkBaseEdges({
+                areas: mapAreas, redBaseId, blueBaseId: clickedAreaId,
+                width: mapManager.width, height: mapManager.height
+            })) {
+            const redSide = getSingleTrunkBoundarySide(
+                mapAreas.find(area => area.id === redBaseId), mapManager.width, mapManager.height
+            );
+            const oppositeSide = getOppositeSingleTrunkBoundarySide(redSide);
+            showFeedback('蓝方基地必须选择红方基地所在边的对边（' +
+                getSingleTrunkBoundarySideLabel(oppositeSide) + '）。', 'warning');
+            return;
+        }
         // 双人模式走原有的逻辑
         if (clickedAreaId === redBaseId) { showFeedback('该区域已经被红方占领，请选择其他区域。', 'warning'); return; }
         blueBaseId = clickedAreaId;
