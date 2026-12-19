@@ -10,7 +10,7 @@ export function formatReplayAction(action, context = {}) {
     const side = formatReplaySide(action.side, context);
     const data = action.action;
     if (data.type === 'skip') {
-        return { title: side + '跳过回合', detail: '本步没有产生地图变化', type: 'skip' };
+        return { title: side + (data.reason === 'decision-timeout' ? '决策超时 · 自动跳过' : '跳过回合'), detail: data.reason === 'decision-timeout' ? '超过 4 秒决策时限，本回合自动跳过' : '本步没有产生地图变化', type: 'skip' };
     }
     return {
         title: side + (data.isAttack ? '发起攻击' : '生长节点'),
