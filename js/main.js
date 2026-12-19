@@ -1588,7 +1588,7 @@ async function getGameBlob() {
         undoManager: undoManager?.toJSON() || null,
         lastMatchResult,
         ...(clockSave ? { clock: clockSave } : {}),
-        ...(decisionClock ? { decisionClock: { version: 1, remainingMs: decisionClock.getSnapshot().remainingMs, activeSide: decisionClock.activeSide || game.currentTurn } } : {})
+        ...(decisionClock ? { decisionClock: createFrontierDecisionClockSaveData(decisionClock.getSnapshot(), game.currentTurn) } : {})
     };
     return encodeSaveFile(data);
 }
