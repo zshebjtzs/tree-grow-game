@@ -45,7 +45,7 @@ export class TurnDecisionClock {
     }
 
     startTurn(side) {
-        if (!['red', 'blue'].includes(side) || ['finished', 'timeout'].includes(this.#status)) return false;
+        if (!['red', 'blue'].includes(side) || this.#status === 'finished') return false;
         this.#clear();
         this.#activeSide = side;
         this.#remainingMs = this.#durationMs;
