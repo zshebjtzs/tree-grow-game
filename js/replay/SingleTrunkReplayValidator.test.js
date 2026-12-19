@@ -21,8 +21,16 @@ const areaIds = new Set(Array.from({ length: 20 }, (_, index) => index + 1));
 
 function createOpening() {
     const game = new GameState();
-    for (let index = 0; index < 3; index++) game.addNode(null, 10, 0, 1, 'red');
-    for (let index = 0; index < 3; index++) game.addNode(null, 100, 0, 10, 'blue');
+    for (let index = 0; index < 3; index++) {
+        const root = game.addNode(null, 10, 0, 1, 'red');
+        root.maxExtraLives = 1;
+        root.remainingExtraLives = 1;
+    }
+    for (let index = 0; index < 3; index++) {
+        const root = game.addNode(null, 100, 0, 10, 'blue');
+        root.maxExtraLives = 1;
+        root.remainingExtraLives = 1;
+    }
     const snapshot = { gameState: game.toJSON(), matchTracker: null, lastMatchResult: null };
     const history = MatchHistory.start(snapshot, { rulesetId: 'single-trunk', rulesetVersion: 1 });
     return { game, snapshot, history };
