@@ -70,6 +70,7 @@ test('Frontier combat never deletes a root, but still deletes its attacked desce
     const redRoot = game.addNode(null, 10, 0, 1, 'red');
     const attacker = game.addNode(redRoot.id, 20, 0, 2, 'red');
     const blueRoot = game.addNode(null, 190, 0, 20, 'blue');
+    game.currentTurn = 'blue';
     const defender = game.addNode(blueRoot.id, 180, 0, 19, 'blue');
 
     const combat = ruleset.resolveCombat(game, attacker, defender);
@@ -89,6 +90,7 @@ test('Frontier attacking a root preserves the root while removing its existing t
     const redRoot = game.addNode(null, 10, 0, 1, 'red');
     const attacker = game.addNode(redRoot.id, 20, 0, 2, 'red');
     const blueRoot = game.addNode(null, 190, 0, 20, 'blue');
+    game.currentTurn = 'blue';
     const defender = game.addNode(blueRoot.id, 180, 0, 19, 'blue');
     const leaf = game.addNode(defender.id, 170, 0, 18, 'blue');
 
