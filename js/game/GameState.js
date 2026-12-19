@@ -118,6 +118,8 @@ export class GameState {
                 hasUsedRootGrowth: node.hasUsedRootGrowth,
                 isDestroyed: node.isDestroyed,
                 isFrozen: node.isFrozen,
+                maxExtraLives: node.maxExtraLives ?? 0,
+                remainingExtraLives: node.remainingExtraLives ?? 0,
                 areaId: node.areaId
             })),
             currentTurn: this.currentTurn,
@@ -144,6 +146,9 @@ export class GameState {
                 !Array.isArray(raw.childrenIds) ||
                 typeof raw.isRoot !== 'boolean' || typeof raw.isDestroyed !== 'boolean' ||
                 typeof raw.isFrozen !== 'boolean' ||
+                (raw.maxExtraLives !== undefined && (!Number.isSafeInteger(raw.maxExtraLives) || raw.maxExtraLives < 0)) ||
+                (raw.remainingExtraLives !== undefined && (!Number.isSafeInteger(raw.remainingExtraLives) || raw.remainingExtraLives < 0)) ||
+                ((raw.remainingExtraLives ?? 0) > (raw.maxExtraLives ?? 0)) ||
                 (raw.hasUsedRootGrowth !== undefined && typeof raw.hasUsedRootGrowth !== 'boolean')) {
                 throw new TypeError('存档包含无效节点');
             }
@@ -208,7 +213,9 @@ export class GameState {
                 childrenIds: [...raw.childrenIds],
                 // Older saves did not store this history flag. A surviving child
                 // is sufficient evidence that the root has already grown.
-                hasUsedRootGrowth: raw.hasUsedRootGrowth ?? (raw.isRoot && raw.childrenIds.length > 0)
+                hasUsedRootGrowth: raw.hasUsedRootGrowth ?? (raw.isRoot && raw.childrenIds.length > 0),
+                maxExtraLives: raw.maxExtraLives ?? 0,
+                remainingExtraLives: raw.remainingExtraLives ?? 0
             });
             state.nodes[index] = node;
             state._nodeById.set(node.id, node);
