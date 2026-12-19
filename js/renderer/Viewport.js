@@ -5,7 +5,11 @@ export function calculateCanvasFit(containerWidth, containerHeight, logicalWidth
     if (logicalWidth === 0 || logicalHeight === 0) throw new RangeError('Logical canvas dimensions must be positive');
     if (containerWidth === 0 || containerHeight === 0) return { width: 0, height: 0, scale: 0 };
     const scale = Math.min(containerWidth / logicalWidth, containerHeight / logicalHeight);
-    return { width: Math.floor(logicalWidth * scale), height: Math.floor(logicalHeight * scale), scale };
+    return {
+        width: Math.min(containerWidth, Math.round(logicalWidth * scale)),
+        height: Math.min(containerHeight, Math.round(logicalHeight * scale)),
+        scale
+    };
 }
 
 export function clampPanOffset(offset, mapSize, viewportSize) {
@@ -24,4 +28,14 @@ export function calculateZoomOffset(offset, anchor, currentZoom, nextZoom) {
         throw new TypeError('Zoom transform values must be finite and zoom values positive');
     }
     return anchor - (anchor - offset) * (nextZoom / currentZoom);
+}
+
+
+export function getCenteredCanvasTransform(offsetX, offsetY) {
+    if (!Number.isFinite(offsetX) || !Number.isFinite(offsetY)) {
+        throw new TypeError('Canvas offsets must be finite');
+    }
+    const x = offsetX < 0 ? `- ${Math.abs(offsetX)}px` : `+ ${offsetX}px`;
+    const y = offsetY < 0 ? `- ${Math.abs(offsetY)}px` : `+ ${offsetY}px`;
+    return `translate(calc(-50% ${x}), calc(-50% ${y}))`;
 }

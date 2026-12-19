@@ -1,12 +1,11 @@
 // js/renderer/CanvasDrawer.js
-import { calculateCanvasFit, clampPanOffset, calculateZoomOffset } from './Viewport.js';
+import { calculateCanvasFit, clampPanOffset, calculateZoomOffset, getCenteredCanvasTransform } from './Viewport.js';
+import { calculateAdaptiveMapFit } from './MapLayout.js';
 
-const MAP_RENDER_BOUNDS = Object.freeze({ x: 76, y: 66, width: 1648, height: 1068 });
-const MAP_RENDER_SCALE = Object.freeze({ x: MAP_RENDER_BOUNDS.width / 1800, y: MAP_RENDER_BOUNDS.height / 1200 });
-function applyMapTransform(ctx) {
-    ctx.translate(MAP_RENDER_BOUNDS.x, MAP_RENDER_BOUNDS.y);
-    ctx.scale(MAP_RENDER_SCALE.x, MAP_RENDER_SCALE.y);
-}
+const BASE_MAP_RENDER_BOUNDS = Object.freeze({ x: 76, y: 66, width: 1648, height: 1068 });
+function getMapRenderBounds(width=1800,height=1200){const b=BASE_MAP_RENDER_BOUNDS;return{x:b.x*width/1800,y:b.y*height/1200,width:b.width*width/1800,height:b.height*height/1200};}
+function getMapRenderScale(width=1800,height=1200){const b=getMapRenderBounds(width,height);return{x:b.width/width,y:b.height/height};}
+function applyMapTransform(ctx,width=1800,height=1200){const b=getMapRenderBounds(width,height),s=getMapRenderScale(width,height);ctx.translate(b.x,b.y);ctx.scale(s.x,s.y);}
 function getCanvasTheme() {
     return globalThis.document?.documentElement?.dataset?.theme === 'light' ? 'light' : 'dark';
 }
@@ -34,7 +33,9 @@ function getMapPalette() {
         hover: light ? '#287d68' : '#67ddc0'
     };
 }
-function traceFloatingMap(ctx) {
+function traceFloatingMap(ctx,width=1800,height=1200){
+    const needsScale = width !== 1800 || height !== 1200;
+    if (needsScale) { ctx.save(); ctx.scale(width / 1800, height / 1200); }
     ctx.beginPath();
     ctx.moveTo(138,30); ctx.bezierCurveTo(360,8,545,28,720,20); ctx.lineTo(1060,24);
     ctx.bezierCurveTo(1285,30,1480,5,1660,58); ctx.lineTo(1748,130);
@@ -44,9 +45,10 @@ function traceFloatingMap(ctx) {
     ctx.bezierCurveTo(72,1140,28,1030,32,900); ctx.lineTo(18,610);
     ctx.bezierCurveTo(35,420,18,280,52,145); ctx.bezierCurveTo(68,82,92,48,138,30);
     ctx.closePath();
+    if (needsScale) ctx.restore();
 }
-function clipFloatingMap(ctx) {
-    traceFloatingMap(ctx);
+function clipFloatingMap(ctx, width = 1800, height = 1200) {
+    traceFloatingMap(ctx, width, height);
     ctx.clip();
 }
 function drawPolygon(ctx,x,y,radius,sides,rotation=-Math.PI/2) {
@@ -108,8 +110,12 @@ export class CanvasDrawer {
         this.mapCtx = this.mapCanvas.getContext('2d');
         this.logicalWidth = this.canvas.width;
         this.logicalHeight = this.canvas.height;
+        this.areaCount = 50;
         this.zoom = 1;
         this.fitSize = null;
+        this.defaultFitSize = null;
+        this.viewportFitMode = 'default';
+        this.hasUserAdjustedViewport = false;
         this.container = null;
         this.offsetX = 0;
         this.offsetY = 0;
@@ -117,6 +123,16 @@ export class CanvasDrawer {
     }
 
     get isLocked() { return this.mode === 'locked'; }
+
+    setWorldSize(width,height,areaCount=50){
+        if(!Number.isSafeInteger(width)||width<=0||!Number.isSafeInteger(height)||height<=0)throw new TypeError('World dimensions must be positive safe integers');
+        if(!Number.isSafeInteger(areaCount)||areaCount<=0)throw new TypeError('Area count must be a positive safe integer');
+        this.logicalWidth=width;this.logicalHeight=height;this.areaCount=areaCount;
+        this.canvas.width=width;this.canvas.height=height;
+        if(this.mapCanvas){this.mapCanvas.width=width;this.mapCanvas.height=height;}
+        this.zoom=1;this.fitSize=null;this.defaultFitSize=null;this.viewportFitMode='default';this.hasUserAdjustedViewport=false;this.offsetX=0;this.offsetY=0;
+        return{width,height};
+    }
 
     setMode(mode) {
         if (mode !== 'locked' && mode !== 'unlocked') throw new TypeError('Viewport mode must be locked or unlocked');
@@ -146,8 +162,15 @@ export class CanvasDrawer {
         this.canvas.style.height = `${Math.round(height)}px`;
         this.canvas.style.maxWidth = 'none';
         this.canvas.style.maxHeight = 'none';
+        // Keep the transform origin at the viewport center even when the canvas
+        // is larger than its flex container. Auto margins are not a stable
+        // positioning anchor once free space becomes negative.
+        this.canvas.style.position = 'absolute';
+        this.canvas.style.left = '50%';
+        this.canvas.style.top = '50%';
+        this.canvas.style.margin = '0';
         this._clampPan();
-        this.canvas.style.transform = `translate3d(${this.offsetX}px, ${this.offsetY}px, 0)`;
+        this.canvas.style.transform = getCenteredCanvasTransform(this.offsetX, this.offsetY);
     }
 
     setZoom(value, anchorX = 0, anchorY = 0) {
@@ -158,6 +181,7 @@ export class CanvasDrawer {
         this.offsetX = calculateZoomOffset(this.offsetX, anchorX, this.zoom, nextZoom);
         this.offsetY = calculateZoomOffset(this.offsetY, anchorY, this.zoom, nextZoom);
         this.zoom = nextZoom;
+        this.hasUserAdjustedViewport = true;
         this._applyDisplaySize();
         return this.zoom;
     }
@@ -166,26 +190,41 @@ export class CanvasDrawer {
         if (!Number.isFinite(offsetX) || !Number.isFinite(offsetY)) throw new TypeError('Pan offsets must be finite');
         this.offsetX = offsetX;
         this.offsetY = offsetY;
+        this.hasUserAdjustedViewport = true;
         this._applyDisplaySize();
         return { x: this.offsetX, y: this.offsetY };
     }
 
     resetViewport() {
-        this.zoom = 1;
-        this.offsetX = 0;
-        this.offsetY = 0;
+        this.viewportFitMode='default';this.zoom=1;this.offsetX=0;this.offsetY=0;this.hasUserAdjustedViewport=false;
+        if(this.defaultFitSize)this.fitSize=this.defaultFitSize;
         this._applyDisplaySize();
     }
 
     fitToContainer(container) {
-        if (!container || !this.canvas) return null;
-        this.container = container;
-        const fit = calculateCanvasFit(container.clientWidth, container.clientHeight, this.logicalWidth, this.logicalHeight);
-        if (fit.width && fit.height) {
-            this.fitSize = fit;
+        if(!container||!this.canvas)return null;
+        this.container=container;
+        const defaultFit=calculateAdaptiveMapFit(container.clientWidth,container.clientHeight,this.logicalWidth,this.logicalHeight,this.areaCount||50);
+        if(defaultFit.width&&defaultFit.height){
+            this.defaultFitSize={width:defaultFit.width,height:defaultFit.height,scale:defaultFit.scale};
+            this.fitSize=this.viewportFitMode==='fit'?calculateCanvasFit(container.clientWidth,container.clientHeight,this.logicalWidth,this.logicalHeight):this.defaultFitSize;
+            if(!this.hasUserAdjustedViewport){this.zoom=1;this.offsetX=0;this.offsetY=0;}
             this._applyDisplaySize();
         }
-        return fit;
+        return this.fitSize;
+    }
+
+    fitMapToContainer(container) {
+        if(!container||!this.canvas)return null;
+        this.container=container;
+        const defaultFit=calculateAdaptiveMapFit(container.clientWidth,container.clientHeight,this.logicalWidth,this.logicalHeight,this.areaCount||50);
+        if(defaultFit.width&&defaultFit.height){
+            this.defaultFitSize={width:defaultFit.width,height:defaultFit.height,scale:defaultFit.scale};
+            this.fitSize=calculateCanvasFit(container.clientWidth,container.clientHeight,this.logicalWidth,this.logicalHeight);
+            this.viewportFitMode='fit';this.zoom=1;this.offsetX=0;this.offsetY=0;this.hasUserAdjustedViewport=false;
+            this._applyDisplaySize();
+        }
+        return this.fitSize;
     }
 
     getLogicalPoint(clientX, clientY) {
@@ -193,40 +232,42 @@ export class CanvasDrawer {
         if (!rect.width || !rect.height) return null;
         const displayX=(clientX-rect.left)*this.logicalWidth/rect.width;
         const displayY=(clientY-rect.top)*this.logicalHeight/rect.height;
-        const bounds=MAP_RENDER_BOUNDS;
+        const bounds=getMapRenderBounds(this.logicalWidth,this.logicalHeight);
+        const renderScale=getMapRenderScale(this.logicalWidth,this.logicalHeight);
         if(displayX<bounds.x||displayX>bounds.x+bounds.width||displayY<bounds.y||displayY>bounds.y+bounds.height)return null;
         // The hit-test boundary must match the visible organic map, not its
         // rectangular logical bounding box.
         if (this.mapCtx && typeof this.mapCtx.isPointInPath === 'function') {
-            traceFloatingMap(this.mapCtx);
+            traceFloatingMap(this.mapCtx,this.logicalWidth,this.logicalHeight);
             if (!this.mapCtx.isPointInPath(displayX, displayY)) return null;
         }
-        return {x:(displayX-bounds.x)/MAP_RENDER_SCALE.x,y:(displayY-bounds.y)/MAP_RENDER_SCALE.y};
+        return {x:(displayX-bounds.x)/renderScale.x,y:(displayY-bounds.y)/renderScale.y};
     }
 
     renderMap(areas, redBaseId = null, blueBaseId = null, shortEdges = [], legalAreaIds = new Set(), hoverAreaId = null, highlightAreaId = null, frontierTerritories = null, portals = {}) {
         const ctx=this.mapCtx,palette=getMapPalette();
+        const worldWidth=this.logicalWidth||1800,worldHeight=this.logicalHeight||1200;
         ctx.clearRect(0,0,this.mapCanvas.width,this.mapCanvas.height);
-        const atmosphere=ctx.createRadialGradient(900,560,80,900,600,920);
+        const atmosphere=ctx.createRadialGradient(worldWidth*.5,worldHeight*.4667,Math.min(worldWidth,worldHeight)*.0667,worldWidth*.5,worldHeight*.5,Math.min(worldWidth,worldHeight)*.7667);
         atmosphere.addColorStop(0,getCanvasTheme()==='light'?'#edf4f0':'#172b3b');
         atmosphere.addColorStop(1,getCanvasTheme()==='light'?'#dce7e1':'#091522');
         ctx.fillStyle=atmosphere;ctx.fillRect(0,0,this.mapCanvas.width,this.mapCanvas.height);
 
         // Decorative floating perimeter; it never clips or redefines logical cells.
-        ctx.save();traceFloatingMap(ctx);
+        ctx.save();traceFloatingMap(ctx,worldWidth,worldHeight);
         ctx.shadowColor=getCanvasTheme()==='light'?'rgba(32,67,53,.22)':'rgba(0,0,0,.55)';
         ctx.shadowBlur=34;ctx.shadowOffsetY=18;
-        const frame=ctx.createLinearGradient(120,20,1640,1160);
+        const frame=ctx.createLinearGradient(worldWidth*120/1800,worldHeight*20/1200,worldWidth*1640/1800,worldHeight*1160/1200);
         frame.addColorStop(0,palette.frame[0]);frame.addColorStop(1,palette.frame[1]);
         ctx.fillStyle=frame;ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;
         ctx.strokeStyle=palette.rim;ctx.lineWidth=3;ctx.stroke();ctx.restore();
 
         // The organic perimeter is the visual mask for the complete map surface.
         // Keep the logical Voronoi geometry unchanged; only clip its presentation.
-        ctx.save();clipFloatingMap(ctx);applyMapTransform(ctx);
-        const surface=ctx.createLinearGradient(0,0,1800,1200);
+        ctx.save();clipFloatingMap(ctx,worldWidth,worldHeight);applyMapTransform(ctx,worldWidth,worldHeight);
+        const surface=ctx.createLinearGradient(0,0,worldWidth,worldHeight);
         surface.addColorStop(0,palette.surface[0]);surface.addColorStop(1,palette.surface[1]);
-        ctx.fillStyle=surface;ctx.fillRect(0,0,1800,1200);
+        ctx.fillStyle=surface;ctx.fillRect(0,0,worldWidth,worldHeight);
         areas.forEach(area=>{
             const pts=area.vertices;if(!pts||pts.length<3)return;
             ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
@@ -381,8 +422,8 @@ export class CanvasDrawer {
         if (this.mapCanvas) ctx.drawImage(this.mapCanvas, 0, 0);
         ctx.save();
         // Nodes and graph edges must obey the same visible perimeter as the map.
-        clipFloatingMap(ctx);
-        applyMapTransform(ctx);
+        clipFloatingMap(ctx,this.logicalWidth,this.logicalHeight);
+        applyMapTransform(ctx,this.logicalWidth,this.logicalHeight);
         const alive = nodes.filter(n => !n.isDestroyed);
 
         if (dyingNodes && dyingNodes.length > 0) {

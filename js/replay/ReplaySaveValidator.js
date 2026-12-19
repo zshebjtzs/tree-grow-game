@@ -4,6 +4,7 @@ import { getMatchMode } from '../app/MatchSides.js';
 import { migrateSaveData } from '../storage/SaveMigration.js';
 import { normalizeClockSaveData } from '../clock/ClockConfig.js';
 import { DEFAULT_REPLAY_VALIDATORS } from './ReplayValidatorRegistry.js';
+import { resolveMapDimensions } from '../renderer/MapLayout.js';
 
 // Compare JSON-shaped values without constructing additional serialized copies.
 // This is part of the generic history-chain validator, not Classic rule logic.
@@ -138,9 +139,12 @@ export class ReplaySaveValidator {
             (data.generationSeed != null && (!Number.isInteger(data.generationSeed) || data.generationSeed < 0 || data.generationSeed > 0xffffffff)) ||
             (data.mapGeneratorVersion != null && (!Number.isInteger(data.mapGeneratorVersion) || data.mapGeneratorVersion < 1)) ||
             !data.mapSeeds.every(seed => Array.isArray(seed) && seed.length === 2 &&
-                Number.isFinite(seed[0]) && Number.isFinite(seed[1]) &&
-                seed[0] >= 0 && seed[0] <= 1800 && seed[1] >= 0 && seed[1] <= 1200)) {
+                Number.isFinite(seed[0]) && Number.isFinite(seed[1]))) {
             throw new TypeError('存档地图种子无效或地图区域数量不正确');
+        }
+        const mapDimensions = resolveMapDimensions(data, data.areaCount ?? data.mapSeeds.length);
+        if (!data.mapSeeds.every(seed => seed[0] >= 0 && seed[0] <= mapDimensions.width && seed[1] >= 0 && seed[1] <= mapDimensions.height)) {
+            throw new TypeError('存档地图种子超出声明的地图尺寸');
         }
         if (data.gamePhase != null && data.gamePhase !== 'playing') {
             throw new TypeError('只有正式对局开始后的存档可以进入回放');
@@ -154,7 +158,7 @@ export class ReplaySaveValidator {
         }
 
         const playersConfig = data.playersConfig;
-        const mapManager = new MapManager(1800, 1200);
+        const mapManager = new MapManager(mapDimensions.width, mapDimensions.height);
         const mapAreas = mapManager.loadMapFromSeeds(data.mapSeeds);
         const areaIds = new Set(mapAreas.map(area => area.id));
         if (!areaIds.has(data.redBaseId) || !areaIds.has(data.blueBaseId)) {
@@ -214,6 +218,7 @@ export class ReplaySaveValidator {
 
         const normalizedData = {
             ...data,
+            mapDimensions: { width: mapDimensions.width, height: mapDimensions.height },
             matchTracker: currentSnapshot.matchTracker,
             lastMatchResult: currentSnapshot.lastMatchResult,
             ...(clockSave ? { clock: clockSave } : {})
@@ -240,6 +245,8 @@ export class ReplaySaveValidator {
                 redBaseId: data.redBaseId,
                 blueBaseId: data.blueBaseId,
                 areaCount: data.areaCount ?? data.mapSeeds.length,
+                mapDimensions: { width: mapDimensions.width, height: mapDimensions.height },
+                mapDimensionsLegacy: mapDimensions.legacy,
                 generationSeed: data.generationSeed ?? null,
                 mapGeneratorVersion: data.mapGeneratorVersion ?? null,
                 clock: clockSave,

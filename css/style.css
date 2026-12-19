@@ -846,7 +846,8 @@ html[data-animation-style="C"] #result-screen:not([hidden]) .result-hero h1{anim
 /* V1/V2 Bio-Digital map and game-object presentation */
 :root{--tg-map-shadow:0 26px 64px rgba(0,0,0,.42),0 5px 18px rgba(0,0,0,.24);--tg-map-rim:rgba(105,213,190,.26)}
 :root[data-theme="light"]{--tg-map-shadow:0 22px 54px rgba(35,65,55,.18),0 4px 14px rgba(35,65,55,.1);--tg-map-rim:rgba(54,111,91,.3)}
-#canvas-container{position:relative;isolation:isolate;overflow:auto;border:0;border-radius:14px;background:radial-gradient(ellipse at 50% 42%,rgba(67,135,132,.13),transparent 62%),radial-gradient(ellipse at 50% 100%,rgba(17,50,66,.38),transparent 58%),linear-gradient(145deg,#0a1724,#101f2d 58%,#0b1723)}
+/* Pan is transform-driven; native scrolling expands transformed overflow asymmetrically. */
+#canvas-container{position:relative;isolation:isolate;overflow:hidden;border:0;border-radius:14px;background:radial-gradient(ellipse at 50% 42%,rgba(67,135,132,.13),transparent 62%),radial-gradient(ellipse at 50% 100%,rgba(17,50,66,.38),transparent 58%),linear-gradient(145deg,#0a1724,#101f2d 58%,#0b1723)}
 #canvas-container::before{inset:0;background:radial-gradient(ellipse at 50% 48%,transparent 38%,rgba(2,8,14,.28) 100%),linear-gradient(120deg,transparent 0 48%,rgba(117,207,190,.025) 50%,transparent 52%)}
 #gameCanvas{filter:drop-shadow(0 18px 28px rgba(0,0,0,.22));border:0;background:transparent}
 :root[data-theme="light"] #canvas-container{background:radial-gradient(ellipse at 50% 42%,rgba(105,160,139,.14),transparent 62%),radial-gradient(ellipse at 50% 100%,rgba(84,130,112,.12),transparent 58%),linear-gradient(145deg,#e3ece7,#edf3ef 58%,#dce8e1)}
@@ -978,3 +979,6 @@ html[data-theme="light"] .frontier-score-detail{color:#71877c}
 .frontier-decision-clock[hidden]{display:none!important}
 html[data-theme="light"] .frontier-decision-clock{color:#28775c;background:#edf3ef}
 html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94747}
+
+#gameCanvas.is-panning,#replayCanvas.is-panning{cursor:grabbing}
+#replayCanvas.is-pan-mode{cursor:grab}

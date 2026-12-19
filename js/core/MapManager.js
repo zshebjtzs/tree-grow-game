@@ -1,7 +1,7 @@
 // js/core/MapManager.js
 import * as d3 from 'd3-delaunay';
 
-export const MAP_GENERATOR_VERSION = 1;
+export const MAP_GENERATOR_VERSION = 2;
 
 const EPSILON = 1e-6;
 
@@ -60,6 +60,7 @@ function polygonCentroid(polygon) {
 
 export class MapManager {
     constructor(canvasWidth, canvasHeight) {
+        if (!Number.isSafeInteger(canvasWidth) || canvasWidth <= 0 || !Number.isSafeInteger(canvasHeight) || canvasHeight <= 0) throw new TypeError('Map dimensions must be positive safe integers');
         this.width = canvasWidth;
         this.height = canvasHeight;
         this.areas = [];
@@ -72,20 +73,24 @@ export class MapManager {
     }
 
     generateMap(areaCount = 50, iterations = 6, random = Math.random) {
+        if (!Number.isSafeInteger(areaCount) || areaCount < 2) throw new TypeError('Area count must be an integer of at least 2');
+        if (!Number.isSafeInteger(iterations) || iterations < 0 || typeof random !== 'function') throw new TypeError('Map generation iterations and random source are invalid');
         let seeds = [];
         const minDistance = Math.min(120, Math.min(this.width, this.height) / Math.sqrt(areaCount) * 0.8);
+        const marginX = Math.min(this.width / 2, 30 * this.width / 1800);
+        const marginY = Math.min(this.height / 2, 30 * this.height / 1200);
         let attempts = 0;
         while (seeds.length < areaCount && attempts < areaCount * 100) {
             attempts++;
-            const x = 30 + random() * Math.max(1, this.width - 60);
-            const y = 30 + random() * Math.max(1, this.height - 60);
+            const x = marginX + random() * Math.max(1, this.width - 2 * marginX);
+            const y = marginY + random() * Math.max(1, this.height - 2 * marginY);
             if (seeds.every(s => Math.hypot(s[0] - x, s[1] - y) >= minDistance)) seeds.push([x, y]);
         }
         // A pathological canvas/seed spacing must not produce fewer than requested cells.
         while (seeds.length < areaCount) {
             seeds.push([
-                30 + random() * Math.max(1, this.width - 60),
-                30 + random() * Math.max(1, this.height - 60)
+                marginX + random() * Math.max(1, this.width - 2 * marginX),
+                marginY + random() * Math.max(1, this.height - 2 * marginY)
             ]);
         }
 

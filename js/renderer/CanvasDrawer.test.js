@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CanvasDrawer } from './CanvasDrawer.js';
+import { getMapDimensions } from './MapLayout.js';
 
 function createDrawer() {
     const calls = [];
@@ -153,7 +154,11 @@ test('viewport pan is bounded and reflected in the canvas transform', () => {
     drawer.setZoom(2);
     const pan = drawer.setPan(10000, -10000);
     assert.deepEqual(pan, { x: 322, y: -322 });
-    assert.equal(canvas.style.transform, 'translate3d(322px, -322px, 0)');
+    assert.equal(canvas.style.transform, 'translate(calc(-50% + 322px), calc(-50% - 322px))');
+    assert.equal(canvas.style.position, 'absolute');
+    assert.equal(canvas.style.left, '50%');
+    assert.equal(canvas.style.top, '50%');
+    assert.equal(canvas.style.margin, '0');
 });
 
 test('resetViewport restores default zoom and centered position', () => {
@@ -165,7 +170,7 @@ test('resetViewport restores default zoom and centered position', () => {
     assert.equal(drawer.zoom, 1);
     assert.equal(drawer.offsetX, 0);
     assert.equal(drawer.offsetY, 0);
-    assert.equal(canvas.style.transform, 'translate3d(0px, 0px, 0)');
+    assert.equal(canvas.style.transform, 'translate(calc(-50% + 0px), calc(-50% + 0px))');
 });
 
 test('screen coordinates map back to the unchanged logical canvas coordinates', () => {
@@ -275,4 +280,48 @@ test('pointer hit testing rejects points outside the organic perimeter',()=>{
     });
     assert.equal(drawer.getLogicalPoint(100,100),null);
     assert.ok(pathCalls.some(call=>Array.isArray(call)&&call[0]===100&&call[1]===100));
+});
+
+test('adaptive world dimensions keep the base ratio and scale with region count', () => {
+    assert.deepEqual(getMapDimensions(20), { width: 1138, height: 759 });
+    assert.deepEqual(getMapDimensions(30), { width: 1394, height: 930 });
+    assert.deepEqual(getMapDimensions(50), { width: 1800, height: 1200 });
+    assert.deepEqual(getMapDimensions(75), { width: 2205, height: 1470 });
+    assert.deepEqual(getMapDimensions(100), { width: 2546, height: 1697 });
+    for (const invalid of [0, -1, 1.5, NaN, Infinity, undefined]) assert.throws(() => getMapDimensions(invalid), TypeError);
+});
+
+test('large maps keep baseline scale by default and fit only on explicit request', () => {
+    const { drawer, canvas } = createViewportDrawer();
+    drawer.mapCanvas = { width: 1800, height: 1200 };
+    const dimensions = getMapDimensions(100);
+    drawer.setWorldSize(dimensions.width, dimensions.height, 100);
+    drawer.fitToContainer({ clientWidth: 1000, clientHeight: 500 });
+    assert.ok(parseInt(canvas.style.width, 10) > 750);
+    assert.ok(parseInt(canvas.style.height, 10) > 500);
+    drawer.fitMapToContainer({ clientWidth: 1000, clientHeight: 500 });
+    assert.equal(canvas.style.width, '750px');
+    assert.ok(Math.abs(parseInt(canvas.style.height, 10) - 500) <= 1);
+    drawer.resetViewport();
+    assert.ok(parseInt(canvas.style.width, 10) > 750);
+});
+
+test('smaller maps retain approximately the baseline display size', () => {
+    const { drawer, canvas } = createViewportDrawer();
+    const dimensions = getMapDimensions(20);
+    drawer.setWorldSize(dimensions.width, dimensions.height, 20);
+    drawer.fitToContainer({ clientWidth: 1000, clientHeight: 500 });
+    assert.ok(Math.abs(parseInt(canvas.style.width, 10) - 750) <= 1);
+    assert.equal(canvas.style.height, '500px');
+});
+
+test('resizing after a manual pan preserves the viewport offset', () => {
+    const { drawer } = createViewportDrawer();
+    const dimensions = getMapDimensions(100);
+    drawer.setWorldSize(dimensions.width, dimensions.height, 100);
+    drawer.fitToContainer({ clientWidth: 1000, clientHeight: 500 });
+    drawer.setPan(80, -40);
+    drawer.fitToContainer({ clientWidth: 900, clientHeight: 480 });
+    assert.equal(drawer.offsetX, 80);
+    assert.equal(drawer.offsetY, -40);
 });
