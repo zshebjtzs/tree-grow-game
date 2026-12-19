@@ -1,6 +1,7 @@
 import { ClassicReplayValidator } from './ClassicReplayValidator.js';
 import { QuickReplayValidator } from './QuickReplayValidator.js';
 import { FrontierReplayValidator } from './FrontierReplayValidator.js';
+import { SingleTrunkReplayValidator } from './SingleTrunkReplayValidator.js';
 
 function requireId(value, field) {
     if (typeof value !== 'string' || value.trim().length === 0) {
@@ -73,4 +74,8 @@ DEFAULT_REPLAY_VALIDATORS.register({
 DEFAULT_REPLAY_VALIDATORS.register({
     modeId: 'frontier', rulesetId: 'frontier', supportedVersions: [1],
     validate: options => FrontierReplayValidator.validate(options)
+});
+DEFAULT_REPLAY_VALIDATORS.register({
+    modeId: 'single-trunk', rulesetId: 'single-trunk', supportedVersions: [1],
+    validate: options => SingleTrunkReplayValidator.validate(options)
 });
