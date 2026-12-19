@@ -313,6 +313,9 @@ let replayAnimationController = null;
 let replayMapManager = null;
 let replayMapAreas = [];
 let replayMetadata = null;
+let panGesture = null;
+let replayPanGesture = null;
+let spacePanActive = false;
 let replayImportWorker = null;
 let replayImportRequestId = 0;
 let replayTimelineEntries = [];
@@ -1970,6 +1973,8 @@ function showAppScreen(screen) {
     resultScreen.hidden = screen !== 'result';
     replayScreen.hidden = screen !== 'replay';
     document.body.dataset.screen = screen;
+    if (screen !== 'game') finishPanGesture();
+    if (screen !== 'replay') finishReplayPanGesture();
     mountThemeToggle();
     if (screen === 'game') requestAnimationFrame(() => fitGameCanvas());
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
@@ -2974,7 +2979,6 @@ const gameCanvas = document.getElementById('gameCanvas');
 const viewportModeHint = document.getElementById('viewport-mode-hint');
 let zoomAnchorX = 0;
 let zoomAnchorY = 0;
-let panGesture = null;
 let suppressNextCanvasClick = false;
 
 function updateZoomUI() {
@@ -3053,7 +3057,6 @@ function updateZoomAnchor(clientX, clientY) {
 function isKeyboardTextTarget(target) {
     return Boolean(target?.closest?.('input, textarea, select, button, a, [role="button"], [contenteditable="true"], [role="textbox"]'));
 }
-let spacePanActive = false;
 document.addEventListener('keydown', event => {
     if (event.code !== 'Space' || event.repeat || isKeyboardTextTarget(event.target) || (gameScreen.hidden && replayScreen.hidden)) return;
     spacePanActive = true;
@@ -3141,7 +3144,6 @@ gameCanvas.addEventListener('click', event => {
 
 const replayCanvas = document.getElementById('replayCanvas');
 const replayCanvasContainer = document.getElementById('replay-canvas-container');
-let replayPanGesture = null;
 function updateReplayZoomUI() {
     const level = document.getElementById('replay-zoom-level');
     const zoomOut = document.getElementById('replay-zoom-out-btn');
