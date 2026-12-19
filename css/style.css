@@ -933,3 +933,28 @@ button:disabled{cursor:not-allowed;filter:saturate(.45)}
 :root[data-reduce-motion="true"] *,:root[data-reduce-motion="true"] *::before,:root[data-reduce-motion="true"] *::after{
     scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;
 }
+
+
+/* Viewport ownership: the application shell never creates a page-level scrollbar. */
+html,body{
+    width:100%;height:100%;min-height:0;overflow:hidden;
+}
+#app{
+    width:100%;height:100%;height:100dvh;min-height:0;overflow:hidden;
+}
+#app>.app-screen{
+    width:100%;height:100%;height:100dvh;min-height:0;max-height:100%;
+}
+#menu-screen:not([hidden]),#setup-screen:not([hidden]){
+    min-height:0;overflow-x:hidden;overflow-y:auto;
+}
+#result-screen:not([hidden]){
+    height:100%;min-height:0;overflow-x:hidden;overflow-y:auto;
+}
+#tutorial-screen:not([hidden]),#game-screen:not([hidden]),#replay-screen:not([hidden]){
+    height:100%;min-height:0;overflow:hidden;
+}
+@media(max-height:620px){
+    #menu-screen:not([hidden]){padding-top:16px;padding-bottom:16px;}
+    #menu-screen:not([hidden]) .menu-footer{margin-top:20px;}
+}
