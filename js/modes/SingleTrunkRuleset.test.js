@@ -90,6 +90,15 @@ test('Single Trunk roots receive one extra life and survive the first lethal cha
     assert.equal(state.getNode(redRoot.id), redRoot);
     assert.equal(redRoot.remainingExtraLives, 0);
     assert.equal(redRoot.isFrozen, true);
+    assert.deepEqual(redRoot.childrenIds, []);
+
+    // The defender's next turn is frozen; the freeze expires after that turn.
+    ruleset.advanceTurn(state);
+    assert.equal(state.currentTurn, 'red');
+    assert.equal(redRoot.isFrozen, true);
+    ruleset.advanceTurn(state);
+    assert.equal(state.currentTurn, 'blue');
+    assert.equal(redRoot.isFrozen, false);
 
     const snapshot = state.toJSON();
     const restored = GameState.fromJSON(snapshot);
@@ -101,4 +110,18 @@ test('Single Trunk roots receive one extra life and survive the first lethal cha
     const secondMutation = ruleset.applyCombatResult(state, secondCombat);
     assert.ok(secondMutation.deletedNodeIds.includes(redRoot.id));
     assert.equal(state.getNode(redRoot.id), undefined);
+});
+
+test('root extra lives are configurable and disabled for Classic by default', () => {
+    const classic = new ClassicRuleset({ mapManager });
+    const classicState = classic.createInitialState();
+    const classicRoot = classic.placeRootNode(classicState, 0, 0, 1, 'red');
+    assert.equal(classicRoot.maxExtraLives, 0);
+    assert.equal(classicRoot.remainingExtraLives, 0);
+
+    const campaignLike = new ClassicRuleset({ mapManager, rootExtraLives: 3 });
+    const campaignState = campaignLike.createInitialState();
+    const campaignRoot = campaignLike.placeRootNode(campaignState, 0, 0, 1, 'red');
+    assert.equal(campaignRoot.maxExtraLives, 3);
+    assert.equal(campaignRoot.remainingExtraLives, 3);
 });
