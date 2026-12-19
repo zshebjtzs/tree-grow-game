@@ -68,12 +68,7 @@ export class SingleTrunkRuleset extends ClassicRuleset {
             throw new TypeError('Single Trunk root placement requires a GameState and valid side');
         }
         if (gameState.getPlayerRootNodes(owner).length >= this.initialRootCount) return null;
-        const root = gameState.addNode(null, x, y, areaId, owner);
-        if (root) {
-            root.maxExtraLives = this.rootExtraLives;
-            root.remainingExtraLives = this.rootExtraLives;
-        }
-        return root;
+        return super.placeRootNode(gameState, x, y, areaId, owner);
     }
 }
 
