@@ -1,5 +1,6 @@
 import { QuickRuleset } from './QuickRuleset.js';
 import { generateFrontierTerritories, getFrontierTerritoryOwner } from './FrontierTerritory.js';
+import { FrontierScoreTracker } from './FrontierScoreTracker.js';
 
 const VALID_SIDES = new Set(['red', 'blue']);
 
@@ -10,6 +11,7 @@ const VALID_SIDES = new Set(['red', 'blue']);
  */
 export class FrontierRuleset extends QuickRuleset {
     #territories = null;
+    #scoreTracker = null;
 
     constructor(options = {}) {
         super(options);
@@ -26,6 +28,7 @@ export class FrontierRuleset extends QuickRuleset {
             redBaseId,
             blueBaseId
         });
+        this.#scoreTracker = new FrontierScoreTracker(this.#territories);
         return this.#territories;
     }
 
@@ -105,9 +108,16 @@ export class FrontierRuleset extends QuickRuleset {
         return super.applyCombatResult(gameState, protectedResult);
     }
 
+    getScoreSnapshot(gameState) {
+        if (!this.#scoreTracker) {
+            throw new TypeError('Frontier scoring requires initialized territories');
+        }
+        return this.#scoreTracker.getSnapshot(gameState);
+    }
+
     getVictoryResult() {
-        // Frontier has no base-invasion or root-destruction victory condition.
-        // Its score-and-clock settlement is implemented in the next phase.
+        // Frontier never ends through base invasion or root destruction.
+        // The shared chess clock resolves the final score when time expires.
         return null;
     }
 }
