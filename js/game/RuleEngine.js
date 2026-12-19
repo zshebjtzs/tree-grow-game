@@ -3,6 +3,8 @@ export class RuleEngine {
     constructor(mapManager) {
         this.mapManager = mapManager;
         this.adjacency = mapManager.adjacency || {};
+        // Mode adapters may allow a root to regrow after its former trunk is destroyed.
+        this.allowRootRegrowth = false;
     }
 
     createGrowthContext(gameState, owner) {
@@ -72,8 +74,11 @@ export class RuleEngine {
         }
         if (parentNode.owner !== gameState.currentTurn) return { allowed: false, reason: '不能操作对方的节点' };
         if (parentNode.isFrozen) return { allowed: false, reason: '该节点本回合被冻结' };
-        if (parentNode.isRoot && (parentNode.hasUsedRootGrowth || parentNode.childrenIds.length > 0)) {
-            return { allowed: false, reason: '根节点只能生长第一根枝条，不能再次分叉' };
+        if (parentNode.isRoot && parentNode.childrenIds.length > 0) {
+            return { allowed: false, reason: '根节点已有后继节点，不能再次分叉' };
+        }
+        if (parentNode.isRoot && parentNode.hasUsedRootGrowth && !this.allowRootRegrowth) {
+            return { allowed: false, reason: '根节点不能重复使用首次生长机会' };
         }
         if (!Number.isInteger(childAreaId) || childAreaId < 1) {
             return { allowed: false, reason: '目标区域无效' };
