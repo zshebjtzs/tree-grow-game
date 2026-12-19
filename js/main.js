@@ -1186,7 +1186,13 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
             matchTracker?.syncAfterMutation(game);
             dyingNodes = [];
             if (combatMutation.deletedNodeIds.length > 0) audio.play('destroy');
-            if (combatMutation.frozenNodeId !== null) audio.play('freeze');
+            if (combatMutation.frozenNodeIds?.length || combatMutation.frozenNodeId !== null) {
+                audio.play('freeze');
+                for (const nodeId of combatMutation.frozenNodeIds || [combatMutation.frozenNodeId]) {
+                    const frozenNode = game.getNode(nodeId);
+                    if (frozenNode) presentation.playFreeze({ node: { id: frozenNode.id, x: frozenNode.x, y: frozenNode.y } });
+                }
+            }
             isAnimating = false;
             const victory = ruleset.getVictoryResult(game);
             if (victory) {
@@ -1203,10 +1209,12 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
 
         if (nodesToDelete.length === 0) {
             const combatMutation = ruleset.applyCombatResult(game, combat);
-            if (combatMutation.frozenNodeId !== null) {
+            if (combatMutation.frozenNodeIds?.length || combatMutation.frozenNodeId !== null) {
                 audio.play('freeze');
-                const frozenNode = game.getAliveNodes().find(node => node.id === combatMutation.frozenNodeId);
-                if (frozenNode) presentation.playFreeze({ node: { id: frozenNode.id, x: frozenNode.x, y: frozenNode.y } });
+                for (const nodeId of combatMutation.frozenNodeIds || [combatMutation.frozenNodeId]) {
+                    const frozenNode = game.getNode(nodeId);
+                    if (frozenNode) presentation.playFreeze({ node: { id: frozenNode.id, x: frozenNode.x, y: frozenNode.y } });
+                }
             }
             matchTracker?.syncAfterMutation(game);
             isAnimating = false;
