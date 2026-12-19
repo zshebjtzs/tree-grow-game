@@ -198,7 +198,7 @@ export class CanvasDrawer {
         return {x:(displayX-bounds.x)/MAP_RENDER_SCALE.x,y:(displayY-bounds.y)/MAP_RENDER_SCALE.y};
     }
 
-    renderMap(areas, redBaseId = null, blueBaseId = null, shortEdges = [], legalAreaIds = new Set(), hoverAreaId = null, highlightAreaId = null) {
+    renderMap(areas, redBaseId = null, blueBaseId = null, shortEdges = [], legalAreaIds = new Set(), hoverAreaId = null, highlightAreaId = null, frontierTerritories = null, portals = {}) {
         const ctx=this.mapCtx,palette=getMapPalette();
         ctx.clearRect(0,0,this.mapCanvas.width,this.mapCanvas.height);
         const atmosphere=ctx.createRadialGradient(900,560,80,900,600,920);
@@ -229,11 +229,28 @@ export class CanvasDrawer {
             else if(area.id===blueBaseId)ctx.fillStyle=palette.blue;
             else ctx.fillStyle=area.id%2===0?palette.regionA:palette.regionB;
             ctx.fill();
+            const territoryOwner = frontierTerritories?.ownerByArea?.[area.id];
+            if (territoryOwner === 'red') { ctx.fillStyle = 'rgba(231, 91, 105, 0.15)'; ctx.fill(); }
+            else if (territoryOwner === 'blue') { ctx.fillStyle = 'rgba(76, 151, 220, 0.16)'; ctx.fill(); }
+            else if (territoryOwner === 'neutral') { ctx.fillStyle = 'rgba(75, 190, 164, 0.055)'; ctx.fill(); }
             if(legalAreaIds?.has(area.id)){ctx.fillStyle='rgba(25, 178, 145, 0.30)';ctx.fill();}
             if(area.id===highlightAreaId){ctx.fillStyle='rgba(236, 174, 65, 0.28)';ctx.fill();}
             ctx.strokeStyle=area.id===highlightAreaId?palette.focus:area.id===hoverAreaId?palette.hover:palette.edge;
             ctx.lineWidth=area.id===highlightAreaId?5:area.id===hoverAreaId?3.5:1.5;ctx.stroke();
         });
+        if (frontierTerritories?.ownerByArea) {
+            ctx.save(); ctx.lineCap='round';
+            for (const portal of Object.values(portals || {})) {
+                if (!portal?.p1 || !portal?.p2 || !Number.isInteger(portal.a1) || !Number.isInteger(portal.a2)) continue;
+                const firstOwner=frontierTerritories.ownerByArea[portal.a1], secondOwner=frontierTerritories.ownerByArea[portal.a2];
+                if (!firstOwner || !secondOwner || firstOwner===secondOwner) continue;
+                ctx.beginPath();ctx.moveTo(portal.p1[0],portal.p1[1]);ctx.lineTo(portal.p2[0],portal.p2[1]);
+                ctx.strokeStyle=firstOwner!=='neutral'&&secondOwner!=='neutral'?'rgba(247,210,137,.96)':'rgba(106,218,191,.82)';
+                ctx.lineWidth=firstOwner!=='neutral'&&secondOwner!=='neutral'?5:3;
+                ctx.setLineDash(firstOwner!=='neutral'&&secondOwner!=='neutral'?[]:[8,6]);ctx.stroke();
+            }
+            ctx.setLineDash([]);ctx.restore();
+        }
         ctx.save();ctx.strokeStyle=getCanvasTheme()==='light'?'rgba(140,85,68,.85)':'rgba(255,126,113,.9)';ctx.lineWidth=3;ctx.lineCap='round';
         for(const edge of shortEdges){ctx.beginPath();ctx.moveTo(edge.p1[0],edge.p1[1]);ctx.lineTo(edge.p2[0],edge.p2[1]);ctx.stroke();}
         ctx.restore();
@@ -244,6 +261,14 @@ export class CanvasDrawer {
             ctx.fillStyle=palette.label;ctx.font=`600 ${fontSize}px system-ui,sans-serif`;
             ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(area.id),area.center[0],area.center[1]);
         });
+        if (frontierTerritories && Number.isSafeInteger(frontierTerritories.centralAreaId)) {
+            const central=areas.find(area=>area.id===frontierTerritories.centralAreaId);
+            if(central?.center){ctx.save();ctx.beginPath();ctx.arc(central.center[0],central.center[1],27,0,Math.PI*2);
+                ctx.strokeStyle=getCanvasTheme()==='light'?'rgba(143,102,42,.95)':'rgba(242,205,128,.95)';ctx.lineWidth=3.5;
+                ctx.shadowColor='rgba(238,190,103,.65)';ctx.shadowBlur=13;ctx.stroke();ctx.shadowBlur=0;
+                ctx.fillStyle=getCanvasTheme()==='light'?'#76531f':'#f4d99e';ctx.font='700 13px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+                ctx.fillText('◆',central.center[0],central.center[1]);ctx.font='650 11px system-ui,sans-serif';ctx.fillText(String(frontierTerritories.centralValue),central.center[0],central.center[1]+43);ctx.restore();}
+        }
         ctx.restore();
         this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);this.ctx.drawImage(this.mapCanvas,0,0);
     }

@@ -10,7 +10,7 @@ export function formatReplayAction(action, context = {}) {
     const side = formatReplaySide(action.side, context);
     const data = action.action;
     if (data.type === 'skip') {
-        return { title: side + '跳过回合', detail: '本步没有产生地图变化', type: 'skip' };
+        return { title: side + (data.reason === 'decision-timeout' ? '决策超时 · 自动跳过' : '跳过回合'), detail: data.reason === 'decision-timeout' ? '超过 4 秒决策时限，本回合自动跳过' : '本步没有产生地图变化', type: 'skip' };
     }
     return {
         title: side + (data.isAttack ? '发起攻击' : '生长节点'),
@@ -31,7 +31,15 @@ export function formatReplayEvent(event, context = {}) {
         case 'ROOT_DESTROYED':
             return { title: side + '根节点被摧毁', detail: `损失 ${event.count} 个，剩余 ${event.remaining} 个` };
         case 'VICTORY':
-            return { title: side + '获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地' : '摧毁对方全部根节点' };
+            if (event.side === null) {
+                return { title: '双方平局', detail: '棋钟耗尽，双方当前区域分数相同' };
+            }
+            return {
+                title: side + '获胜',
+                detail: event.reason === 'timeout' ? '对方棋钟耗尽'
+                    : event.reason === 'enemy_base_reached' ? '成功突入敌方基地'
+                        : '摧毁对方全部根节点'
+            };
         default:
             return { title: side + '发生事件', detail: event.type };
     }

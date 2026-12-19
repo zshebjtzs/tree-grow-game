@@ -57,7 +57,7 @@
 <p class="eyebrow">NEW MATCH</p><h1 id="setup-title">对局配置</h1><p class="setup-description">选择游戏模式、配置双方控制方式与地图，开始一场新的对局。</p>
 <section class="mode-setup-panel" aria-labelledby="mode-setup-title">
 <div class="map-setup-heading"><span class="map-setup-kicker">GAME MODE</span><h2 id="mode-setup-title">游戏模式</h2></div>
-<div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option></select></div>
+<div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option><option value="frontier">边境争夺</option></select></div>
 <div id="quick-mode-options" class="quick-mode-options" hidden>
 <div class="setup-field"><label for="max-fortresses-select">每方堡垒数量上限</label><select id="max-fortresses-select"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></div>
 <p class="map-setup-hint">可选范围根据地图区域数量动态计算。快攻模式支持双人及人机对战、存档、读档、对局回放与可选棋钟。</p>
@@ -150,6 +150,13 @@
 <div id="game-status-area" class="game-statusbar" aria-label="对局实时状态">
     <div class="status-row"><span class="status-chip" id="mode-indicator">双人对战</span><span class="status-chip map-seed-chip" id="map-seed-indicator" title="当前地图的复现种子">地图 50 · Seed —</span><span id="phase-indicator" class="status-chip phase-chip" data-state="setup">基地部署</span><span id="selection-indicator" class="status-chip selection-chip">等待红方部署基地</span><span id="threat-indicator" class="status-chip threat-chip" role="status" hidden></span><span class="status-chip red-chip">红方节点 <strong id="red-node-count">0</strong></span><span class="status-chip blue-chip">蓝方节点 <strong id="blue-node-count">0</strong></span></div>
     <section id="clock-hud" class="clock-hud" aria-label="双方棋钟" hidden><div class="clock-side clock-side-red" data-side="red"><span>红方</span><strong id="red-clock-value">05:00</strong></div><div class="clock-side clock-side-blue" data-side="blue"><span>蓝方</span><strong id="blue-clock-value">05:00</strong></div><p id="clock-hud-status" class="clock-hud-status" aria-live="polite">等待开局</p></section>
+    <section id="frontier-score-hud" class="frontier-score-hud" aria-label="边境争夺实时计分" hidden>
+        <div class="frontier-score-side frontier-score-red"><span>红方分数</span><strong id="frontier-red-score">0</strong></div>
+        <div class="frontier-score-side frontier-score-blue"><span>蓝方分数</span><strong id="frontier-blue-score">0</strong></div>
+        <p id="frontier-territory-summary" class="frontier-score-detail"></p>
+        <p id="frontier-central-summary" class="frontier-score-detail"></p>
+    </section>
+    <div id="frontier-decision-clock" class="frontier-decision-clock" aria-live="polite" hidden></div>
     <div id="turnIndicator" class="turn-indicator">准备开局</div>
 </div>
 </section>
