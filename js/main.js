@@ -6,7 +6,7 @@ import { MatchLifecycle } from './app/MatchLifecycle.js';
 import { ModeRegistry } from './modes/ModeRegistry.js';
 import { CLASSIC_MODE } from './modes/ClassicMode.js';
 import { QUICK_MODE } from './modes/QuickMode.js';
-import { FRONTIER_MODE } from './modes/FrontierMode.js';
+import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG } from './modes/FrontierMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
@@ -695,11 +695,8 @@ const matchLifecycle = new MatchLifecycle({
 });
 function startModeMatchContext(modeId, config, mapConfig, rulesetConfig = {}, clockConfig = null) {
     const mode = modeRegistry.get(modeId);
-    const frontierClockPreset = mode.id === 'frontier'
-        ? CLOCK_PRESETS.find(preset => preset.id === '1+0')
-        : null;
     const normalizedClockConfig = mode.id === 'frontier'
-        ? normalizeClockConfig(frontierClockPreset)
+        ? normalizeClockConfig(FRONTIER_CLOCK_CONFIG)
         : mode.capabilities.clock && clockConfig != null
             ? normalizeClockConfig(clockConfig)
             : null;
@@ -2402,7 +2399,7 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
         throw new TypeError(`${mode.name}最多支持 ${maxAISides} 方使用 AI。`);
     }
     const selectedClockConfig = mode.id === 'frontier'
-        ? normalizeClockConfig(CLOCK_PRESETS.find(preset => preset.id === '1+0'))
+        ? normalizeClockConfig(FRONTIER_CLOCK_CONFIG)
         : mode.capabilities.clock
             ? (clockConfigOverride === undefined ? readClockSetupConfig() : clockConfigOverride)
             : null;
