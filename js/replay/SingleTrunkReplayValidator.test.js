@@ -78,3 +78,34 @@ test('replay validation rejects an opening with the wrong root count', () => {
         data: createData(game), history: malformedHistory, mapManager, areaIds
     }), /根节点数量/);
 });
+
+test('legacy Single Trunk replay roots are upgraded to one extra life', () => {
+    const { game, history } = createOpening();
+    const data = createData(game);
+    for (const node of data.gameState.nodes) {
+        delete node.maxExtraLives;
+        delete node.remainingExtraLives;
+    }
+    for (const node of history.initialSnapshot.gameState.nodes) {
+        delete node.maxExtraLives;
+        delete node.remainingExtraLives;
+    }
+
+    SingleTrunkReplayValidator.validate({ data, history, mapManager, areaIds });
+    assert.ok(data.gameState.nodes.filter(node => node.isRoot).every(node =>
+        node.maxExtraLives === 1 && node.remainingExtraLives === 1
+    ));
+    assert.ok(history.initialSnapshot.gameState.nodes.filter(node => node.isRoot).every(node =>
+        node.maxExtraLives === 1 && node.remainingExtraLives === 1
+    ));
+});
+
+test('replay validation rejects roots with more than one configured extra life', () => {
+    const { game, history } = createOpening();
+    const data = createData(game);
+    data.gameState.nodes.find(node => node.isRoot).maxExtraLives = 2;
+    data.gameState.nodes.find(node => node.isRoot).remainingExtraLives = 2;
+    assert.throws(() => SingleTrunkReplayValidator.validate({
+        data, history, mapManager, areaIds
+    }), /额外生命值/);
+});
