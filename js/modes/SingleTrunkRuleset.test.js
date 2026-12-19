@@ -75,9 +75,10 @@ test('Classic growth remains unchanged by Single Trunk restrictions', () => {
 test('Single Trunk roots receive one extra life and survive the first lethal chain hit frozen', () => {
     const ruleset = new SingleTrunkRuleset({ mapManager });
     const state = new GameState();
-    state.currentTurn = 'blue';
+    state.currentTurn = 'red';
     const redRoot = ruleset.placeRootNode(state, 0, 0, 1, 'red');
     const redChild = state.addNode(redRoot.id, 10, 0, 2, 'red');
+    state.currentTurn = 'blue';
     const blueRoot = state.addNode(null, 20, 0, 3, 'blue');
 
     assert.equal(redRoot.maxExtraLives, 1);
