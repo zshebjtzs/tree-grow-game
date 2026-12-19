@@ -52,3 +52,13 @@ test('position key distinguishes frozen and destroyed node state', () => {
     assert.notEqual(getPositionKey(game), getPositionKey(frozen));
     assert.notEqual(getPositionKey(game), getPositionKey(destroyed));
 });
+
+test('position key distinguishes different remaining extra lives', () => {
+    const { game, root } = createRootState();
+    root.maxExtraLives = 1;
+    root.remainingExtraLives = 1;
+    const protectedState = game.clone();
+    protectedState.getNode(root.id).remainingExtraLives = 0;
+
+    assert.notEqual(getPositionKey(game), getPositionKey(protectedState));
+});
