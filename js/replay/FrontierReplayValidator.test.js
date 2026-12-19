@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { GameState } from '../game/GameState.js';
 import { MatchHistory } from '../game/MatchHistory.js';
 import { FrontierRuleset } from '../modes/FrontierRuleset.js';
+import { createFrontierDecisionClockSaveData, FRONTIER_DECISION_TIME_MS } from '../modes/FrontierMode.js';
 import { FrontierReplayValidator } from './FrontierReplayValidator.js';
 
 function createPathMap(count = 20) {
@@ -60,4 +61,16 @@ test('Frontier replay rejects non-standard time controls', () => {
     const fixture = createReplayFixture();
     fixture.data.clock.config.initialTimeMs = 180_000;
     assert.throws(() => FrontierReplayValidator.validate(fixture), /固定为 1 分钟/);
+});
+
+test('Frontier decision clock save data preserves both side balances as integers', () => {
+    const saved = createFrontierDecisionClockSaveData({
+        activeSide: null,
+        remainingMs: { red: 2_345.8, blue: FRONTIER_DECISION_TIME_MS }
+    }, 'red');
+    assert.deepEqual(saved, {
+        version: 1,
+        remainingMs: { red: 2_345, blue: FRONTIER_DECISION_TIME_MS },
+        activeSide: 'red'
+    });
 });
