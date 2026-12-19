@@ -1,4 +1,4 @@
-import { QuickRuleset, getQuickFortressLimit } from './QuickRuleset.js';
+import { QuickRuleset } from './QuickRuleset.js';
 import { generateFrontierTerritories, getFrontierTerritoryOwner } from './FrontierTerritory.js';
 
 const VALID_SIDES = new Set(['red', 'blue']);
@@ -117,7 +117,3 @@ export const FRONTIER_RULESET = Object.freeze({
     rulesVersion: 1,
     createRuntime: options => new FrontierRuleset(options)
 });
-
-export function getFrontierFortressLimit(areaCount) {
-    return getQuickFortressLimit(areaCount);
-}
