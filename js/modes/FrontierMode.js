@@ -9,7 +9,7 @@ export const FRONTIER_MODE = Object.freeze({
     capabilities: Object.freeze({
         clock: true,
         maxAISides: 1,
-        persistence: false,
-        replay: false
+        persistence: true,
+        replay: true
     })
 });
