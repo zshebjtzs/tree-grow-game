@@ -97,3 +97,20 @@ Prefer reusable cached surface treatments. Bound particle counts and avoid expen
 - [ ] Light and Dark preserve map/object contrast.
 - [ ] Perimeter and effects are not clipped at viewport edges.
 - [ ] Performance remains acceptable with effects enabled and disabled.
+
+
+## Organic perimeter clipping and map contrast refinement
+
+The floating organic perimeter is the shared visual boundary for the complete map
+presentation. The Voronoi regions, region labels, branches, roots, fortresses,
+leaves, and transient graph effects must be clipped to the same perimeter. The
+logical Voronoi cells, adjacency graph, generated map domain, and game rules
+remain unchanged. Pointer hit testing must reject positions outside the visible
+organic perimeter even when they fall inside the canvas rectangle.
+
+Map colors are independent semantic tokens rather than panel colors:
+- Dark theme uses a lighter slate-blue map surface and regions than the surrounding
+  dark panels and environment.
+- Light theme uses a darker muted blue-teal map surface and regions than the
+  surrounding light panels and environment.
+- Region edges and labels must remain legible without excessive glow or contrast.
