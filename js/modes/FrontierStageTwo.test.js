@@ -26,11 +26,11 @@ test('Frontier ruleset exposes score snapshots based on current neutral-area con
     const territories = ruleset.initializeTerritories(1, 20);
     const game = new GameState();
     const redRoot = game.addNode(null, 0, 0, 1, 'red');
-    game.currentTurn = 'blue';
-    const blueRoot = game.addNode(null, 190, 0, 20, 'blue');
     const neutralArea = territories.neutralAreaIds.find(id => id !== territories.centralAreaId);
     const central = territories.centralAreaId;
     game.addNode(redRoot.id, neutralArea * 10, 0, neutralArea, 'red');
+    game.currentTurn = 'blue';
+    const blueRoot = game.addNode(null, 190, 0, 20, 'blue');
     game.addNode(blueRoot.id, central * 10, 0, central, 'blue');
 
     const snapshot = ruleset.getScoreSnapshot(game);
