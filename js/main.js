@@ -1971,8 +1971,6 @@ function showAppScreen(screen) {
     replayScreen.hidden = screen !== 'replay';
     document.body.dataset.screen = screen;
     mountThemeToggle();
-    if (screen !== 'game') finishPanGesture();
-    if (screen !== 'replay') finishReplayPanGesture();
     if (screen === 'game') requestAnimationFrame(() => fitGameCanvas());
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
     if (screen === 'menu') updateMenuUI();
@@ -3118,9 +3116,11 @@ gameCanvas.addEventListener('pointermove', event => {
 });
 function finishPanGesture(event) {
     if (!panGesture || (event && panGesture.pointerId !== event.pointerId)) return;
-    const moved = panGesture.moved;
-    const suppressClick = panGesture.suppressClick;
+    const gesture = panGesture;
+    const moved = gesture.moved;
+    const suppressClick = gesture.suppressClick;
     panGesture = null;
+    try { if (gameCanvas.hasPointerCapture?.(gesture.pointerId)) gameCanvas.releasePointerCapture(gesture.pointerId); } catch {}
     gameCanvas.classList.toggle('is-pan-mode', !drawer.isLocked || spacePanActive);
     gameCanvas.classList.remove('is-panning');
     if (moved || suppressClick) {
@@ -3207,7 +3207,9 @@ replayCanvas?.addEventListener('pointermove', event => {
 });
 function finishReplayPanGesture(event) {
     if (!replayPanGesture || (event && replayPanGesture.pointerId !== event.pointerId)) return;
+    const gesture = replayPanGesture;
     replayPanGesture = null;
+    try { if (replayCanvas?.hasPointerCapture?.(gesture.pointerId)) replayCanvas.releasePointerCapture(gesture.pointerId); } catch {}
     replayCanvas?.classList.remove('is-panning');
 }
 replayCanvas?.addEventListener('pointerup', finishReplayPanGesture);
