@@ -56,9 +56,9 @@ test('map panning containers clip transformed overflow instead of enabling nativ
 
 test('centered canvas transform keeps positive and negative pan offsets on the same viewport anchor', () => {
     assert.equal(getCenteredCanvasTransform(120, -240),
-        'translate(calc(-50% + 120px), calc(-50% + -240px))');
+        'translate(calc(-50% + 120px), calc(-50% - 240px))');
     assert.equal(getCenteredCanvasTransform(-120, 240),
-        'translate(calc(-50% + -120px), calc(-50% + 240px))');
+        'translate(calc(-50% - 120px), calc(-50% + 240px))');
     assert.throws(() => getCenteredCanvasTransform(NaN, 0), TypeError);
 });
 
