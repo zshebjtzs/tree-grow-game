@@ -238,7 +238,7 @@ export class TreeGrowAIAdapter {
         const growthContext = this.ruleEngine.createGrowthContext(game, side);
         const moves = [];
         for (const parent of game.getAliveNodesByOwner(side)) {
-            if (parent.isFrozen || (parent.isRoot && parent.hasUsedRootGrowth)) continue;
+            if (parent.isFrozen || (parent.isRoot && parent.hasUsedRootGrowth && !this.ruleEngine.allowRootRegrowth)) continue;
             const isFirstRootBranch = parent.isRoot && !parent.hasUsedRootGrowth && parent.childrenIds.length === 0;
             const targets = isFirstRootBranch
                 ? this.getRootGrowthTargets(parent, growthContext)
