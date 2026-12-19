@@ -554,7 +554,7 @@ function formatClockTime(milliseconds) {
 function renderDecisionClockHUD(snapshot = decisionClock?.getSnapshot()) {
     const element = document.getElementById('frontier-decision-clock');
     if (!element) return;
-    const enabled = Boolean(decisionClock && snapshot && activeModeConfig?.modeId === 'frontier');
+    const enabled = Boolean(decisionClock && snapshot && activeModeConfig?.modeId === 'frontier' && gamePhase === 'playing');
     element.hidden = !enabled;
     if (!enabled) return;
     const remainingMs = snapshot.activeSide ? snapshot.remainingMs[snapshot.activeSide]
@@ -922,6 +922,7 @@ function undoMatchAction(side) {
 }
 
 function finishMatch(winner, reason) {
+    pendingDecisionTimeoutSide = null;
     let frontierScoreSnapshot = null;
     if (activeModeConfig?.modeId === 'frontier' && reason === 'timeout') {
         frontierScoreSnapshot = ruleset.getScoreSnapshot(game);
@@ -1771,7 +1772,8 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         if (mode.id === 'frontier' && restoredDecisionClock &&
             (restoredDecisionClock.version !== 1 || !restoredDecisionClock.remainingMs || typeof restoredDecisionClock.remainingMs !== 'object' ||
              !['red', 'blue'].every(side => Number.isSafeInteger(restoredDecisionClock.remainingMs[side]) && restoredDecisionClock.remainingMs[side] >= 0 && restoredDecisionClock.remainingMs[side] <= FRONTIER_DECISION_TIME_MS) ||
-             !['red', 'blue'].includes(restoredDecisionClock.activeSide))) throw new TypeError('边境争夺决策计时存档无效');
+             !['red', 'blue'].includes(restoredDecisionClock.activeSide) ||
+             restoredDecisionClock.activeSide !== restoredGame.currentTurn)) throw new TypeError('边境争夺决策计时存档无效');
         if (mode.id !== 'frontier' && restoredDecisionClock) throw new TypeError('非边境争夺模式不能包含决策计时');
         if (restoredClock && !mode.capabilities.clock) {
             throw new TypeError('该模式不支持存档中的棋钟配置');
@@ -2495,6 +2497,7 @@ function persistLastMatch() {
 }
 
 function beginNewMatch(configOverride = null, mapConfigOverride = null, clockConfigOverride = undefined, modeConfigOverride = null) {
+    pendingDecisionTimeoutSide = null;
     lastMatchResult = null;
     loadRequestId++;
     const config = createRematchConfig(configOverride || readSetupConfig());
