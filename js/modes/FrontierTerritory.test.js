@@ -25,9 +25,9 @@ test('Frontier territory partition is deterministic, balanced, and keeps both ba
     });
 
     assert.deepEqual(first, second);
-    assert.equal(first.redTerritory.length, 5);
-    assert.equal(first.blueTerritory.length, 5);
-    assert.equal(first.neutralAreaIds.length, 10);
+    assert.equal(first.redTerritory.length, 3);
+    assert.equal(first.blueTerritory.length, 3);
+    assert.equal(first.neutralAreaIds.length, 14);
     assert.ok(first.redTerritory.includes(1));
     assert.ok(first.blueTerritory.includes(20));
     assert.equal(first.ownerByArea[1], 'red');
@@ -56,6 +56,8 @@ test('Frontier exclusive territories are connected to their respective bases', (
         }
         assert.equal(visited.size, territory.length);
     };
+    assert.equal(result.redTerritory.length, 6);
+    assert.equal(result.blueTerritory.length, 6);
     checkConnected(2, result.redTerritory);
     checkConnected(39, result.blueTerritory);
 });
