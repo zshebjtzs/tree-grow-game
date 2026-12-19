@@ -74,3 +74,15 @@ test('Frontier decision clock save data preserves both side balances as integers
         activeSide: 'red'
     });
 });
+
+test('Frontier decision clock save data normalizes sides that have not started a turn', () => {
+    const saved = createFrontierDecisionClockSaveData({
+        activeSide: 'red',
+        remainingMs: { red: 3_200, blue: 30_000 }
+    }, 'red');
+    assert.deepEqual(saved, {
+        version: 1,
+        remainingMs: { red: 3_200, blue: FRONTIER_DECISION_TIME_MS },
+        activeSide: 'red'
+    });
+});
