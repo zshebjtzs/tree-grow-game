@@ -1,5 +1,5 @@
 // js/renderer/CanvasDrawer.js
-import { calculateCanvasFit, clampPanOffset, calculateZoomOffset } from './Viewport.js';
+import { calculateCanvasFit, clampPanOffset, calculateZoomOffset, getCenteredCanvasTransform } from './Viewport.js';
 import { calculateAdaptiveMapFit } from './MapLayout.js';
 
 const BASE_MAP_RENDER_BOUNDS = Object.freeze({ x: 76, y: 66, width: 1648, height: 1068 });
@@ -162,8 +162,15 @@ export class CanvasDrawer {
         this.canvas.style.height = `${Math.round(height)}px`;
         this.canvas.style.maxWidth = 'none';
         this.canvas.style.maxHeight = 'none';
+        // Keep the transform origin at the viewport center even when the canvas
+        // is larger than its flex container. Auto margins are not a stable
+        // positioning anchor once free space becomes negative.
+        this.canvas.style.position = 'absolute';
+        this.canvas.style.left = '50%';
+        this.canvas.style.top = '50%';
+        this.canvas.style.margin = '0';
         this._clampPan();
-        this.canvas.style.transform = `translate3d(${this.offsetX}px, ${this.offsetY}px, 0)`;
+        this.canvas.style.transform = getCenteredCanvasTransform(this.offsetX, this.offsetY);
     }
 
     setZoom(value, anchorX = 0, anchorY = 0) {
