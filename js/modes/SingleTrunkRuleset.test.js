@@ -127,26 +127,39 @@ test('root extra lives are configurable and disabled for Classic by default', ()
     assert.equal(campaignRoot.remainingExtraLives, 3);
 });
 
-test('a root can regrow after its previous trunk is destroyed without gaining a second branch', () => {
+test('a root can regrow after its extra life preserves it from trunk destruction', () => {
     const ruleset = new SingleTrunkRuleset({ mapManager });
     const state = new GameState();
     state.currentTurn = 'red';
     const root = ruleset.placeRootNode(state, 0, 0, 1, 'red');
     const originalTrunk = state.addNode(root.id, 10, 0, 2, 'red');
-    assert.equal(root.hasUsedRootGrowth, true);
+    state.currentTurn = 'blue';
+    const attacker = state.addNode(null, 20, 0, 3, 'blue');
 
-    state.deleteNodes([originalTrunk.id]);
+    const combat = resolveCombat(state, attacker, originalTrunk);
+    ruleset.applyCombatResult(state, combat);
+    assert.equal(root.remainingExtraLives, 0);
+    assert.equal(root.isFrozen, true);
     assert.deepEqual(root.childrenIds, []);
     assert.equal(root.hasUsedRootGrowth, true);
 
-    const canRegrow = ruleset.canGrow(state, root, 3);
+    // Let the root's one-turn freeze expire.
+    ruleset.advanceTurn(state);
+    ruleset.advanceTurn(state);
+    state.currentTurn = 'red';
+
+    const canRegrow = ruleset.canGrow(state, root, 4);
     assert.equal(canRegrow.allowed, true);
     const regrowth = ruleset.executeGrowthAction({
-        gameState: state, mapAreas, parentNodeId: root.id, targetAreaId: 3, owner: 'red'
+        gameState: state, mapAreas, parentNodeId: root.id, targetAreaId: 4, owner: 'red'
     });
     assert.equal(regrowth.ok, true);
     assert.deepEqual(root.childrenIds, [regrowth.node.id]);
 
-    assert.equal(ruleset.canGrow(state, root, 4).allowed, false,
+    assert.equal(ruleset.canGrow(state, root, 5).allowed, false,
         'a root with a living successor must not branch');
+
+    const classic = new ClassicRuleset({ mapManager });
+    assert.equal(classic.canGrow(state, root, 6).allowed, false,
+        'Classic must retain its original one-time root growth restriction');
 });
