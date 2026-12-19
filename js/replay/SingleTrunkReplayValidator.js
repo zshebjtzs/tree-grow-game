@@ -2,6 +2,7 @@ import { GameState } from '../game/GameState.js';
 import { ClassicReplayValidator } from './ClassicReplayValidator.js';
 import { SingleTrunkRuleEngine } from '../modes/SingleTrunkRuleset.js';
 import { normalizeClockSaveData } from '../clock/ClockConfig.js';
+import { validateSingleTrunkBaseEdges } from '../modes/SingleTrunkBaseSelection.js';
 
 function validateSingleTrunkSnapshot(snapshot, label, { initial = false } = {}) {
     const game = GameState.fromJSON(snapshot.gameState);
@@ -24,6 +25,15 @@ export class SingleTrunkReplayValidator {
     static validate({ data, history, mapManager, areaIds }) {
         if (data.clock != null) normalizeClockSaveData(data.clock);
         const currentGame = ClassicReplayValidator.validate({ data, history, mapManager, areaIds });
+        if (!validateSingleTrunkBaseEdges({
+            areas: mapManager.areas,
+            redBaseId: data.redBaseId,
+            blueBaseId: data.blueBaseId,
+            width: mapManager.width,
+            height: mapManager.height
+        })) {
+            throw new TypeError('单干线模式棋谱中的双方基地不在相对的地图边界上');
+        }
         const ruleEngine = new SingleTrunkRuleEngine(mapManager);
         validateSingleTrunkSnapshot(history.initialSnapshot, '棋谱初始局面', { initial: history.historyIncomplete !== true });
 
