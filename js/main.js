@@ -1758,7 +1758,9 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
 
         activeModeConfig = Object.freeze({
             modeId: mode.id,
-            rulesetConfig: Object.freeze({ ...rulesetConfig })
+            rulesetConfig: Object.freeze(mode.id === 'classic' ? {} : {
+                maxFortresses: rulesetConfig.maxFortresses
+            })
         });
         startModeMatchContext(mode.id, restoredConfig, {
             areaCount: restoredMapAreas.length,
