@@ -6,7 +6,7 @@ import { MatchLifecycle } from './app/MatchLifecycle.js';
 import { ModeRegistry } from './modes/ModeRegistry.js';
 import { CLASSIC_MODE } from './modes/ClassicMode.js';
 import { QUICK_MODE } from './modes/QuickMode.js';
-import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG } from './modes/FrontierMode.js';
+import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS } from './modes/FrontierMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
@@ -436,7 +436,7 @@ function syncModeSetupFields() {
     quickModeOptions.hidden = !quickMode;
     const modeHint = quickModeOptions.querySelector('.map-setup-hint');
     if (modeHint) modeHint.textContent = frontierMode
-        ? '边境争夺沿用快攻生长与堡垒规则；领土边界在双方选定基地后固定，控制中立区域获得分数，棋钟固定为 1 分钟 + 0 秒。'
+        ? '边境争夺沿用快攻生长与堡垒规则；双方专属领土各约 15%，控制中立区域获得分数。整局棋钟为 1 分钟 + 0 秒，每回合另有 4 秒决策时限，超时自动跳过。'
         : '可选范围根据地图区域数量动态计算。快攻模式支持双人及人机对战、存档、读档、对局回放与可选棋钟。';
     if (clockSetupPanel) clockSetupPanel.hidden = mode.capabilities.clock !== true;
     if (frontierMode) {
@@ -744,7 +744,7 @@ function startModeMatchContext(modeId, config, mapConfig, rulesetConfig = {}, cl
     matchClock = null;
     decisionClock = null;
     if (mode.id === 'frontier') {
-        const timer = new TurnDecisionClock({ durationMs: 4_000,
+        const timer = new TurnDecisionClock({ durationMs: FRONTIER_DECISION_TIME_MS,
             onTimeout: side => handleDecisionTimeout(side),
             onChange: snapshot => renderDecisionClockHUD(snapshot) });
         decisionClock = timer;
@@ -1249,7 +1249,7 @@ function performTurnSwitch() {
 // --- 主动跳过回合（针对玩家或 AI 无棋可走） ---
 function handleDecisionTimeout(side) {
     if (activeModeConfig?.modeId !== 'frontier' || gamePhase !== 'playing' || game.isGameOver ||
-        game.currentTurn !== side || isAnimating || isPaused) return;
+        game.currentTurn !== side || isAnimating) return;
     if (isAIPlayer(side)) invalidateAIRequest();
     selectedNodeId = null;
     showFeedback(`${side === 'red' ? '红方' : '蓝方'}决策超时，自动跳过本回合。`, 'warning', 1800);
@@ -1765,13 +1765,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         const restoredDecisionClock = data.decisionClock == null ? null : data.decisionClock;
         if (mode.id === 'frontier' && restoredDecisionClock &&
             (restoredDecisionClock.version !== 1 || !Number.isSafeInteger(restoredDecisionClock.remainingMs) ||
-             restoredDecisionClock.remainingMs < 0 || restoredDecisionClock.remainingMs > 4_000 ||
-             !['red', 'blue'].includes(restoredDecisionClock.activeSide))) throw new TypeError('边境争夺决策计时存档无效');
-        if (mode.id !== 'frontier' && restoredDecisionClock) throw new TypeError('非边境争夺模式不能包含决策计时');
-        const restoredDecisionClock = data.decisionClock == null ? null : data.decisionClock;
-        if (mode.id === 'frontier' && restoredDecisionClock &&
-            (restoredDecisionClock.version !== 1 || !Number.isSafeInteger(restoredDecisionClock.remainingMs) ||
-             restoredDecisionClock.remainingMs < 0 || restoredDecisionClock.remainingMs > 4_000 ||
+             restoredDecisionClock.remainingMs < 0 || restoredDecisionClock.remainingMs > FRONTIER_DECISION_TIME_MS ||
              !['red', 'blue'].includes(restoredDecisionClock.activeSide))) throw new TypeError('边境争夺决策计时存档无效');
         if (mode.id !== 'frontier' && restoredDecisionClock) throw new TypeError('非边境争夺模式不能包含决策计时');
         if (restoredClock && !mode.capabilities.clock) {
@@ -1816,9 +1810,6 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             areaCount: restoredMapAreas.length,
             seed: data.generationSeed ?? null
         }, rulesetConfig, restoredClock?.config ?? null);
-        if (restoredDecisionClock && !restoredGame.isGameOver && data.gamePhase === 'playing') {
-            decisionClock?.restorePaused({ remainingMs: restoredDecisionClock.remainingMs, activeSide: restoredDecisionClock.activeSide });
-        }
         if (!restoredGame.isGameOver && data.gamePhase === 'playing') {
             decisionClock?.restorePaused({ remainingMs: restoredDecisionClock?.remainingMs ?? 4_000,
                 activeSide: restoredDecisionClock?.activeSide ?? restoredGame.currentTurn });
