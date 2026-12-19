@@ -1,5 +1,5 @@
 import { QuickRuleset } from './QuickRuleset.js';
-import { generateFrontierTerritories, getFrontierTerritoryOwner } from './FrontierTerritory.js';
+import { generateFrontierTerritories, getFrontierTerritoryOwner, restoreFrontierTerritories, serializeFrontierTerritories } from './FrontierTerritory.js';
 import { FrontierScoreTracker } from './FrontierScoreTracker.js';
 
 const VALID_SIDES = new Set(['red', 'blue']);
@@ -38,6 +38,17 @@ export class FrontierRuleset extends QuickRuleset {
 
     getTerritoryOwner(areaId) {
         return getFrontierTerritoryOwner(this.#territories, areaId);
+    }
+
+    getTerritoryConfig() {
+        return this.#territories ? serializeFrontierTerritories(this.#territories) : null;
+    }
+
+    restoreTerritories(config) {
+        this.#territories = restoreFrontierTerritories({ territories: config, areas: this.mapManager.areas,
+            adjacency: this.adjacency, redBaseId: config?.redBaseId, blueBaseId: config?.blueBaseId });
+        this.#scoreTracker = new FrontierScoreTracker(this.#territories);
+        return this.#territories;
     }
 
     getCentralArea() {
