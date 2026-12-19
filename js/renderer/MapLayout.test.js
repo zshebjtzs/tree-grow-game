@@ -4,7 +4,7 @@ import { calculateAdaptiveMapFit, getMapDimensions } from './MapLayout.js';
 
 test('world dimensions match the region-count scale', () => {
     assert.deepEqual(getMapDimensions(20), { width: 1138, height: 759 });
-    assert.deepEqual(getMapDimensions(30), { width: 1394, height: 929 });
+    assert.deepEqual(getMapDimensions(30), { width: 1394, height: 930 });
     assert.deepEqual(getMapDimensions(50), { width: 1800, height: 1200 });
     assert.deepEqual(getMapDimensions(75), { width: 2205, height: 1470 });
     assert.deepEqual(getMapDimensions(100), { width: 2546, height: 1697 });

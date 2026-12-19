@@ -34,7 +34,8 @@ function getMapPalette() {
     };
 }
 function traceFloatingMap(ctx,width=1800,height=1200){
-    ctx.save();ctx.scale(width/1800,height/1200);
+    const needsScale = width !== 1800 || height !== 1200;
+    if (needsScale) { ctx.save(); ctx.scale(width / 1800, height / 1200); }
     ctx.beginPath();
     ctx.moveTo(138,30); ctx.bezierCurveTo(360,8,545,28,720,20); ctx.lineTo(1060,24);
     ctx.bezierCurveTo(1285,30,1480,5,1660,58); ctx.lineTo(1748,130);
@@ -43,9 +44,13 @@ function traceFloatingMap(ctx,width=1800,height=1200){
     ctx.bezierCurveTo(930,1160,720,1190,500,1172); ctx.lineTo(210,1152);
     ctx.bezierCurveTo(72,1140,28,1030,32,900); ctx.lineTo(18,610);
     ctx.bezierCurveTo(35,420,18,280,52,145); ctx.bezierCurveTo(68,82,92,48,138,30);
-    ctx.closePath();ctx.restore();
+    ctx.closePath();
+    if (needsScale) ctx.restore();
 }
-function clipFloatingMap(ctx,width=1800,height=1200){traceFloatingMap(ctx,width,height);ctx.clip();
+function clipFloatingMap(ctx, width = 1800, height = 1200) {
+    traceFloatingMap(ctx, width, height);
+    ctx.clip();
+}
 }
 function drawPolygon(ctx,x,y,radius,sides,rotation=-Math.PI/2) {
     ctx.beginPath();

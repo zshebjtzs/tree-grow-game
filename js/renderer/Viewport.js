@@ -5,7 +5,11 @@ export function calculateCanvasFit(containerWidth, containerHeight, logicalWidth
     if (logicalWidth === 0 || logicalHeight === 0) throw new RangeError('Logical canvas dimensions must be positive');
     if (containerWidth === 0 || containerHeight === 0) return { width: 0, height: 0, scale: 0 };
     const scale = Math.min(containerWidth / logicalWidth, containerHeight / logicalHeight);
-    return { width: Math.floor(logicalWidth * scale), height: Math.floor(logicalHeight * scale), scale };
+    return {
+        width: Math.min(containerWidth, Math.round(logicalWidth * scale)),
+        height: Math.min(containerHeight, Math.round(logicalHeight * scale)),
+        scale
+    };
 }
 
 export function clampPanOffset(offset, mapSize, viewportSize) {

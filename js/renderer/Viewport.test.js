@@ -35,3 +35,8 @@ test('invalid pan and zoom transforms are rejected', () => {
     assert.throws(() => clampPanOffset(NaN, 100, 50), TypeError);
     assert.throws(() => calculateZoomOffset(0, 0, 0, 1), TypeError);
 });
+
+test('dynamic world dimensions fit without a one-pixel floating-point gap', () => {
+    const fit = calculateCanvasFit(1000, 500, 2546, 1697);
+    assert.deepEqual(fit, { width: 750, height: 500, scale: 500 / 1697 });
+});
