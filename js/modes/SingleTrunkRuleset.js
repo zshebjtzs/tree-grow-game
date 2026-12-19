@@ -27,7 +27,7 @@ export class SingleTrunkRuleset extends ClassicRuleset {
     #singleTrunkRuleEngine;
 
     constructor(options = {}) {
-        super(options);
+        super({ ...options, rootExtraLives: options.rootExtraLives ?? 1 });
         this.id = 'single-trunk';
         this.rulesVersion = 1;
         this.initialRootCount = 3;
