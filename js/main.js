@@ -1117,7 +1117,7 @@ if (!aiWorkerClient.available) {
 
 // --- 【核心提取】通用成长后处理函数（人类和 AI 共用） ---
 function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
-    if (decisionClock && !decisionClock.completeTurn(owner)) return;
+    if (decisionClock && !decisionClock.completeAction(owner)) return;
     if (matchClock && !matchClock.completeAction(owner)) return;
     const context = matchLifecycle.current;
     if (!context?.isActive) return;
@@ -1263,7 +1263,7 @@ function handleDecisionTimeout(side) {
 }
 function performSkipTurn({ decisionTimeout = false } = {}) {
     const skippingSide = game.currentTurn;
-    if (!decisionTimeout && decisionClock && !decisionClock.completeTurn(skippingSide)) return;
+    if (!decisionTimeout && decisionClock && !decisionClock.completeAction(skippingSide)) return;
     if (matchClock && !matchClock.completeAction(skippingSide)) return;
     const beforeSkipSnapshot = matchHistory ? captureHistorySnapshot() : null;
     matchTracker?.recordSkip(skippingSide);
