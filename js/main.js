@@ -13,6 +13,7 @@ import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
 import { getMapDimensions, resolveMapDimensions } from './renderer/MapLayout.js';
+import { isMapPanStart, createMapPanGesture, updateMapPanGesture, matchesMapPanPointer } from './renderer/MapPanGesture.js';
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
@@ -3089,36 +3090,23 @@ gameCanvas.addEventListener('wheel', event => {
     updateZoomUI();
 }, { passive: false });
 gameCanvas.addEventListener('pointerdown', event => {
-    const isMiddlePan = event.button === 1 && event.pointerType !== 'touch';
-    const isSpacePan = event.button === 0 && spacePanActive;
-    const isUnlockedPan = event.button === 0 && !drawer.isLocked;
-    if ((!isMiddlePan && !isSpacePan && !isUnlockedPan) || !canvasContainer) return;
+    if (!isMapPanStart(event, { locked: drawer.isLocked, spacePanActive, allowUnlockedDrag: true }) || !canvasContainer) return;
     event.preventDefault();
-    panGesture = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        originX: drawer.offsetX,
-        originY: drawer.offsetY,
-        moved: false,
-        suppressClick: true
-    };
+    panGesture = createMapPanGesture(event, drawer.offsetX, drawer.offsetY, { suppressClick: true });
     try { gameCanvas.setPointerCapture(event.pointerId); } catch { finishPanGesture(); return; }
     gameCanvas.classList.add('is-panning');
 });
 gameCanvas.addEventListener('pointermove', event => {
     updateZoomAnchor(event.clientX, event.clientY);
-    if (!panGesture || panGesture.pointerId !== event.pointerId) return;
-    const dx = event.clientX - panGesture.startX;
-    const dy = event.clientY - panGesture.startY;
-    if (Math.hypot(dx, dy) > 3) panGesture.moved = true;
-    if (panGesture.moved) {
+    const delta = updateMapPanGesture(panGesture, event);
+    if (!delta) return;
+    if (delta.moved) {
         event.preventDefault();
-        drawer.setPan(panGesture.originX + dx, panGesture.originY + dy);
+        drawer.setPan(panGesture.originX + delta.dx, panGesture.originY + delta.dy);
     }
 });
 function finishPanGesture(event) {
-    if (!panGesture || (event && panGesture.pointerId !== event.pointerId)) return;
+    if (!matchesMapPanPointer(panGesture, event)) return;
     const moved = panGesture.moved;
     const suppressClick = panGesture.suppressClick;
     panGesture = null;
@@ -3178,32 +3166,22 @@ replayCanvas?.addEventListener('contextmenu', event => {
     if (event.button === 1 || spacePanActive) event.preventDefault();
 });
 replayCanvas?.addEventListener('pointerdown', event => {
-    const isMiddlePan = event.button === 1 && event.pointerType !== 'touch';
-    if ((!isMiddlePan && !(event.button === 0 && spacePanActive)) || !replayCanvasContainer) return;
+    if (!isMapPanStart(event, { locked: true, spacePanActive, allowUnlockedDrag: false }) || !replayCanvasContainer) return;
     event.preventDefault();
-    replayPanGesture = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        originX: replayDrawer.offsetX,
-        originY: replayDrawer.offsetY,
-        moved: false
-    };
+    replayPanGesture = createMapPanGesture(event, replayDrawer.offsetX, replayDrawer.offsetY);
     try { replayCanvas.setPointerCapture(event.pointerId); } catch { finishReplayPanGesture(); return; }
     replayCanvas.classList.add('is-panning');
 });
 replayCanvas?.addEventListener('pointermove', event => {
-    if (!replayPanGesture || replayPanGesture.pointerId !== event.pointerId) return;
-    const dx = event.clientX - replayPanGesture.startX;
-    const dy = event.clientY - replayPanGesture.startY;
-    if (Math.hypot(dx, dy) > 3) replayPanGesture.moved = true;
-    if (replayPanGesture.moved) {
+    const delta = updateMapPanGesture(replayPanGesture, event);
+    if (!delta) return;
+    if (delta.moved) {
         event.preventDefault();
-        replayDrawer.setPan(replayPanGesture.originX + dx, replayPanGesture.originY + dy);
+        replayDrawer.setPan(replayPanGesture.originX + delta.dx, replayPanGesture.originY + delta.dy);
     }
 });
 function finishReplayPanGesture(event) {
-    if (!replayPanGesture || (event && replayPanGesture.pointerId !== event.pointerId)) return;
+    if (!matchesMapPanPointer(replayPanGesture, event)) return;
     replayPanGesture = null;
     replayCanvas?.classList.remove('is-panning');
 }
