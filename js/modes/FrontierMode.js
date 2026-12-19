@@ -27,10 +27,12 @@ export function createFrontierDecisionClockSaveData(snapshot, fallbackActiveSide
     const remainingMs = {};
     for (const side of ['red', 'blue']) {
         const value = snapshot.remainingMs[side];
-        if (!Number.isFinite(value) || value < 0 || value > FRONTIER_DECISION_TIME_MS) {
+        if (!Number.isFinite(value) || value < 0) {
             throw new TypeError(`Invalid Frontier decision clock balance: ${side}`);
         }
-        remainingMs[side] = Math.floor(value);
+        // MatchClock initializes each side with its 30-second base duration;
+        // a side that has not taken its first turn still has the 4-second turn allowance.
+        remainingMs[side] = Math.floor(Math.min(value, FRONTIER_DECISION_TIME_MS));
     }
     return Object.freeze({ version: 1, remainingMs: Object.freeze(remainingMs), activeSide });
 }
