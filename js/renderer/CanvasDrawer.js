@@ -11,17 +11,27 @@ function getCanvasTheme() {
     return globalThis.document?.documentElement?.dataset?.theme === 'light' ? 'light' : 'dark';
 }
 function getMapPalette() {
-    if (getCanvasTheme() === 'light') return {
-        surface: ['#f8fbf9', '#e4eee9'], regionA: '#edf4f0', regionB: '#e7f0eb',
-        edge: 'rgba(58,88,77,.34)', label: 'rgba(48,72,65,.58)', frame: ['#dbe8e1','#b9cec4'],
-        rim: 'rgba(54,111,91,.58)', red: 'rgba(190,65,74,.22)', blue: 'rgba(53,105,177,.22)',
-        focus: '#9a6a20', hover: '#287d68'
-    };
+    const light = getCanvasTheme() === 'light';
+    const root = globalThis.document?.documentElement;
+    const computed = root && typeof globalThis.getComputedStyle === 'function'
+        ? globalThis.getComputedStyle(root)
+        : null;
+    const token = (name, fallback) => computed?.getPropertyValue(name)?.trim() || fallback;
     return {
-        surface: ['#203344', '#142433'], regionA: '#1c3040', regionB: '#203747',
-        edge: 'rgba(157,190,202,.34)', label: 'rgba(206,224,229,.58)', frame: ['#304a5a','#142433'],
-        rim: 'rgba(105,213,190,.72)', red: 'rgba(255,91,103,.25)', blue: 'rgba(88,143,255,.26)',
-        focus: '#e6b85c', hover: '#67ddc0'
+        surface: [
+            token('--tg-map-surface-start', light ? '#486268' : '#2b4050'),
+            token('--tg-map-surface-end', light ? '#3b535b' : '#223646')
+        ],
+        regionA: token('--tg-map-region-a', light ? '#405b62' : '#2a3f4e'),
+        regionB: token('--tg-map-region-b', light ? '#49656b' : '#304858'),
+        edge: token('--tg-map-edge', light ? 'rgba(205,226,222,.38)' : 'rgba(170,201,210,.34)'),
+        label: token('--tg-map-label', light ? 'rgba(239,247,244,.82)' : 'rgba(222,237,240,.72)'),
+        frame: light ? ['#dbe8e1','#b9cec4'] : ['#304a5a','#142433'],
+        rim: light ? 'rgba(54,111,91,.58)' : 'rgba(105,213,190,.72)',
+        red: light ? 'rgba(190,65,74,.28)' : 'rgba(255,91,103,.28)',
+        blue: light ? 'rgba(53,105,177,.28)' : 'rgba(88,143,255,.30)',
+        focus: light ? '#9a6a20' : '#e6b85c',
+        hover: light ? '#287d68' : '#67ddc0'
     };
 }
 function traceFloatingMap(ctx) {
@@ -34,6 +44,10 @@ function traceFloatingMap(ctx) {
     ctx.bezierCurveTo(72,1140,28,1030,32,900); ctx.lineTo(18,610);
     ctx.bezierCurveTo(35,420,18,280,52,145); ctx.bezierCurveTo(68,82,92,48,138,30);
     ctx.closePath();
+}
+function clipFloatingMap(ctx) {
+    traceFloatingMap(ctx);
+    ctx.clip();
 }
 function drawPolygon(ctx,x,y,radius,sides,rotation=-Math.PI/2) {
     ctx.beginPath();
@@ -175,6 +189,12 @@ export class CanvasDrawer {
         const displayY=(clientY-rect.top)*this.logicalHeight/rect.height;
         const bounds=MAP_RENDER_BOUNDS;
         if(displayX<bounds.x||displayX>bounds.x+bounds.width||displayY<bounds.y||displayY>bounds.y+bounds.height)return null;
+        // The hit-test boundary must match the visible organic map, not its
+        // rectangular logical bounding box.
+        if (this.mapCtx && typeof this.mapCtx.isPointInPath === 'function') {
+            traceFloatingMap(this.mapCtx);
+            if (!this.mapCtx.isPointInPath(displayX, displayY)) return null;
+        }
         return {x:(displayX-bounds.x)/MAP_RENDER_SCALE.x,y:(displayY-bounds.y)/MAP_RENDER_SCALE.y};
     }
 
@@ -195,7 +215,9 @@ export class CanvasDrawer {
         ctx.fillStyle=frame;ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;
         ctx.strokeStyle=palette.rim;ctx.lineWidth=3;ctx.stroke();ctx.restore();
 
-        ctx.save();applyMapTransform(ctx);
+        // The organic perimeter is the visual mask for the complete map surface.
+        // Keep the logical Voronoi geometry unchanged; only clip its presentation.
+        ctx.save();clipFloatingMap(ctx);applyMapTransform(ctx);
         const surface=ctx.createLinearGradient(0,0,1800,1200);
         surface.addColorStop(0,palette.surface[0]);surface.addColorStop(1,palette.surface[1]);
         ctx.fillStyle=surface;ctx.fillRect(0,0,1800,1200);
@@ -327,6 +349,8 @@ export class CanvasDrawer {
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         if (this.mapCanvas) ctx.drawImage(this.mapCanvas, 0, 0);
         ctx.save();
+        // Nodes and graph edges must obey the same visible perimeter as the map.
+        clipFloatingMap(ctx);
         applyMapTransform(ctx);
         const alive = nodes.filter(n => !n.isDestroyed);
 

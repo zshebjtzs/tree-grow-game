@@ -28,6 +28,12 @@
   --tg-shadow-panel:0 14px 38px rgba(0,0,0,.24);
   --tg-surface-glass:rgba(22,37,51,.88);
   --tg-focus-ring:0 0 0 3px rgba(101,203,176,.22);
+  --tg-map-surface-start:#2b4050;
+  --tg-map-surface-end:#223646;
+  --tg-map-region-a:#2a3f4e;
+  --tg-map-region-b:#304858;
+  --tg-map-edge:rgba(170,201,210,.34);
+  --tg-map-label:rgba(222,237,240,.72);
 }
 :root[data-theme="light"]{
   color-scheme:light;
@@ -47,4 +53,10 @@
   --tg-surface-glass:rgba(250,253,251,.9);
   --tg-focus-ring:0 0 0 3px rgba(57,126,104,.18);
   --tg-glow-strength:.16;
+  --tg-map-surface-start:#486268;
+  --tg-map-surface-end:#3b535b;
+  --tg-map-region-a:#405b62;
+  --tg-map-region-b:#49656b;
+  --tg-map-edge:rgba(205,226,222,.38);
+  --tg-map-label:rgba(239,247,244,.82);
 }
