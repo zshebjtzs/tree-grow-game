@@ -25,7 +25,7 @@ export class SingleTrunkReplayValidator {
         if (data.clock != null) normalizeClockSaveData(data.clock);
         const currentGame = ClassicReplayValidator.validate({ data, history, mapManager, areaIds });
         const ruleEngine = new SingleTrunkRuleEngine(mapManager);
-        validateSingleTrunkSnapshot(history.initialSnapshot, '棋谱初始局面', { initial: true });
+        validateSingleTrunkSnapshot(history.initialSnapshot, '棋谱初始局面', { initial: history.historyIncomplete !== true });
 
         for (const [index, record] of history.actions.entries()) {
             const before = validateSingleTrunkSnapshot(record.before, `棋谱第 ${index + 1} 步行动前`);
