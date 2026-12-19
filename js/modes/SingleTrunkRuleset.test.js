@@ -92,6 +92,11 @@ test('Single Trunk roots receive one extra life and survive the first lethal cha
     assert.equal(redRoot.isFrozen, true);
     assert.deepEqual(redRoot.childrenIds, []);
 
+    const frozenSnapshot = state.toJSON();
+    const restoredFrozen = GameState.fromJSON(frozenSnapshot);
+    assert.equal(restoredFrozen.getNode(redRoot.id).remainingExtraLives, 0);
+    assert.equal(restoredFrozen.getNode(redRoot.id).isFrozen, true);
+
     // The defender's next turn is frozen; the freeze expires after that turn.
     ruleset.advanceTurn(state);
     assert.equal(state.currentTurn, 'red');
@@ -99,11 +104,6 @@ test('Single Trunk roots receive one extra life and survive the first lethal cha
     ruleset.advanceTurn(state);
     assert.equal(state.currentTurn, 'blue');
     assert.equal(redRoot.isFrozen, false);
-
-    const snapshot = state.toJSON();
-    const restored = GameState.fromJSON(snapshot);
-    assert.equal(restored.getNode(redRoot.id).remainingExtraLives, 0);
-    assert.equal(restored.getNode(redRoot.id).isFrozen, true);
 
     const secondCombat = resolveCombat(state, blueRoot, redRoot);
     assert.deepEqual(secondCombat.protectedRootIds, []);
