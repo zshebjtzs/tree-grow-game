@@ -154,7 +154,7 @@ test('viewport pan is bounded and reflected in the canvas transform', () => {
     drawer.setZoom(2);
     const pan = drawer.setPan(10000, -10000);
     assert.deepEqual(pan, { x: 322, y: -322 });
-    assert.equal(canvas.style.transform, 'translate(calc(-50% + 322px), calc(-50% + -322px))');
+    assert.equal(canvas.style.transform, 'translate(calc(-50% + 322px), calc(-50% - 322px))');
     assert.equal(canvas.style.position, 'absolute');
     assert.equal(canvas.style.left, '50%');
     assert.equal(canvas.style.top, '50%');
