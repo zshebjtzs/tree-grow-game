@@ -959,7 +959,8 @@ function renderMatchResult(result) {
     resultMeta.replaceChildren(); const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
         `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
-    const meta = [modeLabel, ...aiSummary, `地图 ${mapAreaCount} 区域`, `Seed ${generationSeed ?? '未知'}`, '获胜方：' + winnerLabel];
+    const gameModeLabel = result.modeId === 'frontier' ? '边境争夺' : result.modeId === 'quick' ? '快攻模式' : '经典模式';
+    const meta = [modeLabel, gameModeLabel, ...aiSummary, `地图 ${mapAreaCount} 区域`, `Seed ${generationSeed ?? '未知'}`, '获胜方：' + winnerLabel];
     if (result.historyIncomplete) meta.push('部分历史数据不可用'); meta.forEach(value => appendResultText(resultMeta, 'span', '', value));
     const overview = [['对局时长', formatMatchDuration(result.durationMs)], ['总回合数', result.totalTurns], ['红方最终存活', result.players.red.survivingNodes + ' 节点 / ' + result.players.red.survivingRoots + ' 根'], ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 / ' + result.players.blue.survivingRoots + ' 根']];
     if (result.frontierScores?.scores) overview.push(['红方最终区域分数', result.frontierScores.scores.red], ['蓝方最终区域分数', result.frontierScores.scores.blue]);
