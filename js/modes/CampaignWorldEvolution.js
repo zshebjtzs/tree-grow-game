@@ -428,16 +428,23 @@ export class CampaignWorldEvolution {
             },
             privateIntelFor: this.#preview.privateIntelFor
         } : null;
+        const phaseEndsAtRound = this.#phase === 'awakening'
+            ? this.#config.phaseDurations.awakening
+            : this.#phase === 'active'
+                ? this.#config.phaseDurations.awakening + this.#config.phaseDurations.active
+                : this.#config.phaseDurations.awakening + this.#config.phaseDurations.active +
+                    this.#config.phaseDurations.turmoil;
+        const nextPhase = this.#phase === 'awakening' ? 'active'
+            : this.#phase === 'active' ? 'turmoil' : null;
+        const phasePreview = nextPhase && this.#round + 1 === phaseEndsAtRound
+            ? { phase: nextPhase, label: PHASE_LABELS[nextPhase], dueRound: phaseEndsAtRound }
+            : null;
         return Object.freeze({
             round: this.#round,
             phase: this.#phase,
             phaseLabel: PHASE_LABELS[this.#phase],
-            phaseEndsAtRound: this.#phase === 'awakening'
-                ? this.#config.phaseDurations.awakening
-                : this.#phase === 'active'
-                    ? this.#config.phaseDurations.awakening + this.#config.phaseDurations.active
-                    : this.#config.phaseDurations.awakening + this.#config.phaseDurations.active +
-                        this.#config.phaseDurations.turmoil,
+            phaseEndsAtRound,
+            phasePreview,
             events,
             preview,
             eventLog: this.#eventLog.map(entry => clone(entry)),
