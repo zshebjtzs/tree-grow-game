@@ -39,10 +39,14 @@ test('world phases advance only at full-round boundaries', () => {
 });
 
 test('preview precedes event creation by one full round', () => {
-    const world = createWorld({ eventChance: { awakening: 0, active: 0, turmoil: 0.00001 } });
-    // Force the turmoil event roll to crystallization.
-    for (let i = 0; i < 2; i++) world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
-    assert.equal(world.getSnapshot().phase, 'turmoil');
+    const world = createWorld({ random: () => 0.99 });
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    const preview = world.getSnapshot().preview;
+    assert.ok(preview);
+    assert.equal(preview.dueRound, 2);
+    assert.equal(world.getSnapshot().events.length, 0);
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    assert.equal(world.getSnapshot().events.length, 1);
 });
 
 test('energy core requires stable control and two-source investment per progress', () => {
@@ -52,7 +56,8 @@ test('energy core requires stable control and two-source investment per progress
     assert.ok(preview);
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     const core = world.getSnapshot().events.find(event => event.type === 'energyCore');
-    if (!core) return; // The phase-weighted roll may select another valid event.
+    assert.ok(core, 'deterministic random source should schedule an energy core');
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     const essence = { red: 6, blue: 6 };
     assert.equal(world.investEnergyCore({
         eventId: core.id, side: 'red', stableOwners: { [core.areaIds[0]]: 'blue' }, sourceEssence: essence
@@ -63,7 +68,7 @@ test('energy core requires stable control and two-source investment per progress
         });
         if (index === 2) assert.equal(result.ok, true);
     }
-    assert.equal(core.status, 'preparing');
+    assert.equal(world.getSnapshot().events.find(event => event.id === core.id).status, 'running');
 });
 
 test('crystallization blocks growth only in its current area set and logs lifecycle changes', () => {
@@ -72,7 +77,7 @@ test('crystallization blocks growth only in its current area set and logs lifecy
         stableOwners: {}, sourceEssence: { red: 0, blue: 0 }
     });
     const crystal = world.getSnapshot().events.find(event => event.type === 'crystallization');
-    if (!crystal) return;
+    assert.ok(crystal, 'deterministic random source should schedule crystallization');
     for (const id of crystal.areaIds) assert.equal(world.isAreaGrowthBlocked(id), true);
     assert.ok(world.getSnapshot().eventLog.some(entry => entry.type === 'spawned'));
 });
@@ -82,7 +87,7 @@ test('event income is separate from base economy and never exceeds depleted geod
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     const geode = world.getSnapshot().events.find(event => event.type === 'geode');
-    if (!geode) return;
+    assert.ok(geode, 'deterministic random source should schedule a geode');
     const stable = Object.fromEntries(geode.areaIds.map((id, index) => [id, index % 2 ? 'blue' : 'red']));
     const sourceEssence = { red: 0, blue: 0 };
     const before = world.getSnapshot().events.find(event => event.id === geode.id);
@@ -98,7 +103,7 @@ test('probe recovery requires stable control and grants a one-time net reward', 
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     const probe = world.getSnapshot().events.find(event => event.type === 'probe');
-    if (!probe) return;
+    assert.ok(probe, 'deterministic random source should schedule a probe');
     const essence = { red: 3, blue: 0 };
     const wrong = world.recoverProbe({
         eventId: probe.id, side: 'red', stableOwners: { [probe.areaIds[0]]: 'blue' }, sourceEssence: essence
@@ -117,7 +122,8 @@ test('energy-core income runs for five full rounds and then stops', () => {
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     const core = world.getSnapshot().events.find(event => event.type === 'energyCore');
-    if (!core) return;
+    assert.ok(core, 'deterministic random source should schedule an energy core');
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     const essence = { red: 6, blue: 0 };
     for (let i = 0; i < 3; i++) world.investEnergyCore({
         eventId: core.id, side: 'red', stableOwners: { [core.areaIds[0]]: 'red' }, sourceEssence: essence
@@ -128,5 +134,5 @@ test('energy-core income runs for five full rounds and then stops', () => {
         total += result.income.red;
     }
     assert.equal(total, 10);
-    assert.equal(core.status, 'dormant');
+    assert.equal(world.getSnapshot().events.find(event => event.id === core.id).status, 'dormant');
 });
