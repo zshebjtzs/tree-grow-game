@@ -302,7 +302,13 @@ const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
 let mapManager = new MapManager(1800, 1200);
 function createRulesetForMode(modeId = 'classic', rulesetConfig = {}) {
     const mode = modeRegistry.get(modeId);
-    return rulesetRegistry.create(mode.rulesetId, { mapManager, ...rulesetConfig });
+    const runtimeOptions = { mapManager, ...rulesetConfig };
+    if (modeId === 'campaign') {
+        runtimeOptions.random = generationSeed == null
+            ? Math.random
+            : createRandom((generationSeed ^ 0xc4a9f17b) >>> 0);
+    }
+    return rulesetRegistry.create(mode.rulesetId, runtimeOptions);
 }
 let ruleset = createRulesetForMode();
 let game = ruleset.createInitialState();
@@ -508,7 +514,32 @@ function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
         if (duration !== null && (!Number.isSafeInteger(duration) || duration < 1 || duration > 30)) {
             throw new TypeError('禁区持续时间必须是 1–30 个完整轮次。');
         }
-        return { modeId, rulesetConfig: { itemCosts, forbiddenZoneDurationRounds: duration } };
+        const readWorldInteger = (id, fallback, minimum, maximum, label) => {
+            const input = document.getElementById(id);
+            const value = input?.value.trim() === '' ? fallback : Number(input.value);
+            if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
+                throw new TypeError(label + '必须是 ' + minimum + '–' + maximum + ' 之间的整数。');
+            }
+            return value;
+        };
+        const phaseDurations = {
+            awakening: readWorldInteger('campaign-phase-awakening', 4, 1, 100, '苏醒期长度'),
+            active: readWorldInteger('campaign-phase-active', 6, 1, 100, '活跃期长度'),
+            turmoil: readWorldInteger('campaign-phase-turmoil', 8, 1, 100, '动荡期长度')
+        };
+        const eventChance = {
+            awakening: readWorldInteger('campaign-event-chance-awakening', 28, 0, 100, '苏醒期事件概率') / 100,
+            active: readWorldInteger('campaign-event-chance-active', 38, 0, 100, '活跃期事件概率') / 100,
+            turmoil: readWorldInteger('campaign-event-chance-turmoil', 48, 0, 100, '动荡期事件概率') / 100
+        };
+        return {
+            modeId,
+            rulesetConfig: {
+                itemCosts,
+                forbiddenZoneDurationRounds: duration,
+                worldConfig: { phaseDurations, eventChance, maxLargeAreaEvents: 2 }
+            }
+        };
     }
     if (modeId === 'classic' || modeId === 'single-trunk') return { modeId, rulesetConfig: {} };
     if (!['quick', 'frontier'].includes(modeId)) throw new RangeError(`未知游戏模式：${modeId}`);
@@ -533,6 +564,15 @@ function applyModeSetupConfig(modeConfig) {
     const durationInput = document.getElementById('campaign-zone-duration');
     if (durationInput) durationInput.value = Number.isSafeInteger(modeConfig?.rulesetConfig?.forbiddenZoneDurationRounds)
         ? String(modeConfig.rulesetConfig.forbiddenZoneDurationRounds) : '';
+    const worldConfig = modeConfig?.rulesetConfig?.worldConfig || {};
+    const phaseDefaults = { awakening: 4, active: 6, turmoil: 8 };
+    const chanceDefaults = { awakening: 28, active: 38, turmoil: 48 };
+    for (const phase of ['awakening', 'active', 'turmoil']) {
+        const durationField = document.getElementById('campaign-phase-' + phase);
+        const chanceField = document.getElementById('campaign-event-chance-' + phase);
+        if (durationField) durationField.value = String(worldConfig.phaseDurations?.[phase] ?? phaseDefaults[phase]);
+        if (chanceField) chanceField.value = String(Math.round((worldConfig.eventChance?.[phase] ?? chanceDefaults[phase] / 100) * 100));
+    }
 }
 function readSetupConfig() {
     const mode = modeRegistry.get(modeSelect.value);
@@ -1484,7 +1524,9 @@ function renderCampaignHUD() {
         '本轮收入：基础 +2；区域控制 红 +' + snapshot.incomeBreakdown.red.territory +
         ' / 蓝 +' + snapshot.incomeBreakdown.blue.territory +
         ' · 特殊区域 红 +' + snapshot.incomeBreakdown.red.specialArea +
-        ' / 蓝 +' + snapshot.incomeBreakdown.blue.specialArea);
+        ' / 蓝 +' + snapshot.incomeBreakdown.blue.specialArea +
+        ' · 世界事件 红 +' + (snapshot.incomeBreakdown.red.worldEvent || 0) +
+        ' / 蓝 +' + (snapshot.incomeBreakdown.blue.worldEvent || 0));
     const tacticalSnapshot = ruleset.getTacticalSnapshot(game);
     const areaDetail = document.getElementById('campaign-area-detail');
     if (areaDetail) {
@@ -1519,6 +1561,7 @@ function renderCampaignHUD() {
         }
     }
     renderCampaignTacticsPanel();
+    renderCampaignWorldPanel();
 }
 
 const CAMPAIGN_ITEM_UI = Object.freeze([
@@ -1621,6 +1664,127 @@ function renderCampaignTacticsPanel() {
     if (status) {
         status.textContent = campaignItemStatusMessage;
         status.dataset.state = campaignItemStatusState;
+    }
+}
+
+function renderCampaignWorldPanel() {
+    const panel = document.getElementById('campaign-world-panel');
+    const visible = activeModeConfig?.modeId === 'campaign' &&
+        gamePhase === 'playing' && Boolean(ruleset?.territories);
+    if (panel) panel.hidden = !visible;
+    if (!visible) return;
+
+    const world = ruleset.getWorldEvolutionSnapshot();
+    const campaign = ruleset.getCampaignSnapshot(game);
+    const side = game.currentTurn;
+    const humanTurn = !isPaused && !isAnimating && !isAIThinking && !isAIPlayer(side) && !game.isGameOver;
+    const phase = document.getElementById('campaign-world-phase');
+    if (phase) phase.textContent = world?.phaseLabel || '世界阶段';
+    const previewElement = document.getElementById('campaign-world-preview');
+    if (previewElement) {
+        const preview = world?.preview;
+        if (!preview) {
+            previewElement.textContent = '当前没有待发生的世界事件。世界阶段：' + (world?.phaseLabel || '苏醒期') + '。';
+        } else {
+            const privateAreas = preview.intelBySide?.[side] || [];
+            const visibleAreas = privateAreas.length ? privateAreas : preview.candidateAreaIds || [];
+            previewElement.textContent = '事件预告：' + preview.label + ' · 预计第 ' + preview.dueRound +
+                ' 完整轮次发生' + (visibleAreas.length ? '\\n候选区域：' + visibleAreas.map(id => '#' + id).join('、') :
+                    '\\n候选区域范围暂不公开');
+        }
+    }
+
+    const list = document.getElementById('campaign-world-events');
+    if (list) {
+        list.replaceChildren();
+        const events = (world?.events || []).filter(event => event.status !== 'ended');
+        const labels = { geode: '地脉喷涌', crystallization: '晶化蔓延', energyCore: '远古能源核心', probe: '坠落探测器' };
+        const statusLabels = {
+            active: '正在涌现', expanding: '扩张中', decaying: '消退中', dissolving: '储量耗尽 · 待消退',
+            preparing: '启动准备', available: '可以投资', running: '运行中', dormant: '休眠',
+            landed: '等待回收'
+        };
+        for (const event of events) {
+            const card = document.createElement('article');
+            card.className = 'campaign-world-event';
+            const head = document.createElement('div');
+            head.className = 'campaign-world-event-head';
+            const title = document.createElement('strong');
+            title.textContent = labels[event.type] || event.type;
+            const status = document.createElement('span');
+            status.textContent = statusLabels[event.status] || event.status;
+            head.append(title, status);
+            card.append(head);
+            const detail = document.createElement('p');
+            detail.textContent = '区域：' + (event.areaIds || []).map(id => '#' + id).join('、');
+            if (event.type === 'geode') {
+                const remaining = Object.values(event.stockByArea || {}).reduce((sum, value) => sum + value, 0);
+                detail.textContent += ' · 剩余储量 ' + remaining;
+            } else if (event.type === 'crystallization') {
+                detail.textContent += ' · 覆盖 ' + event.areaIds.length + '/' + event.maxAreaCount + ' 区域';
+            } else if (event.type === 'energyCore') {
+                detail.textContent += ' · 红方进度 ' + event.progress.red + '/3 · 蓝方进度 ' + event.progress.blue + '/3';
+                if (event.status === 'running') detail.textContent += ' · 剩余 ' + event.roundsRemaining + ' 轮';
+            } else if (event.type === 'probe') {
+                detail.textContent += ' · 回收倒计时 ' + event.roundsRemaining + ' 轮';
+            }
+            card.append(detail);
+
+            const areaId = event.areaIds?.[0];
+            const stableOwner = campaign.stableOwnerByArea?.[areaId];
+            const essence = campaign.sourceEssence[side];
+            let action = null;
+            if (event.type === 'energyCore' && event.status === 'available') {
+                action = document.createElement('button');
+                action.type = 'button';
+                action.className = 'button button-secondary';
+                action.dataset.campaignWorldAction = 'invest';
+                action.dataset.eventId = String(event.id);
+                action.textContent = '投入 2 源质 · 增加 1 点进度';
+                action.disabled = !humanTurn || stableOwner !== side || essence < 2;
+                action.title = stableOwner !== side ? '需要稳定控制能源核心所在区域' : essence < 2 ? '至少需要 2 点源质' : '';
+            } else if (event.type === 'probe' && event.status === 'landed') {
+                action = document.createElement('button');
+                action.type = 'button';
+                action.className = 'button button-secondary';
+                action.dataset.campaignWorldAction = 'recover';
+                action.dataset.eventId = String(event.id);
+                action.textContent = '支付 1 源质 · 回收并获得 5 源质';
+                action.disabled = !humanTurn || stableOwner !== side || essence < 1;
+                action.title = stableOwner !== side ? '需要稳定控制残骸所在区域' : essence < 1 ? '至少需要 1 点源质' : '';
+            }
+            if (action) card.append(action);
+            list.append(card);
+        }
+        if (!events.length) {
+            const empty = document.createElement('p');
+            empty.className = 'campaign-world-empty';
+            empty.textContent = '尚无活动中的世界事件。';
+            list.append(empty);
+        }
+    }
+
+    const log = document.getElementById('campaign-world-log');
+    if (log) {
+        log.replaceChildren();
+        const eventNames = { geode: '地脉喷涌', crystallization: '晶化蔓延', energyCore: '远古能源核心', probe: '坠落探测器' };
+        const logLabels = {
+            preview: '出现预告', spawned: '正式发生', expanded: '区域扩张', decayed: '区域消退',
+            'resource-extracted': '提取源质', 'core-invested': '投入源质', 'core-activated': '设施激活',
+            'core-income': '设施收益', 'probe-recovered': '探测器回收', ended: '事件结束',
+            'phase-changed': '世界阶段变化', skipped: '事件跳过', dissolving: '资源耗尽'
+        };
+        for (const entry of (world?.eventLog || []).slice(-5).reverse()) {
+            const item = document.createElement('li');
+            item.textContent = '第 ' + entry.round + ' 轮 · ' +
+                (eventNames[entry.eventType] || '世界') + ' · ' + (logLabels[entry.type] || entry.type);
+            log.append(item);
+        }
+        if (!log.children.length) {
+            const item = document.createElement('li');
+            item.textContent = '世界记录将在事件预告或阶段变化时出现。';
+            log.append(item);
+        }
     }
 }
 
@@ -3049,6 +3213,27 @@ document.querySelectorAll('[data-campaign-item]').forEach(button => {
 });
 document.getElementById('campaign-item-cancel')?.addEventListener('click', cancelCampaignItemTargeting);
 document.getElementById('campaign-item-confirm')?.addEventListener('click', confirmCampaignItemUse);
+document.getElementById('campaign-world-events')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-campaign-world-action]');
+    if (!button || activeModeConfig?.modeId !== 'campaign' || !game || game.isGameOver) return;
+    const eventId = Number(button.dataset.eventId);
+    if (!Number.isSafeInteger(eventId)) return;
+    const options = { eventId, side: game.currentTurn, gameState: game };
+    const result = button.dataset.campaignWorldAction === 'invest'
+        ? ruleset.investEnergyCore(options)
+        : ruleset.recoverProbe(options);
+    if (!result.ok) {
+        showFeedback(result.reason || '世界事件操作失败。', 'warning');
+        return;
+    }
+    if (button.dataset.campaignWorldAction === 'invest') {
+        showFeedback('投资成功：消耗 2 点源质，激活进度增加 1。', 'success', 2200);
+    } else {
+        showFeedback('探测器回收成功：净获得 4 点源质，并获得下一次事件情报。', 'success', 2600);
+    }
+    updateUI();
+    renderGame();
+});
 
 // ==========================================
 // 画布点击事件
