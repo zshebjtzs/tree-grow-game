@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta id="browser-theme-color" name="theme-color" content="#101722"><title>生长树：图论</title>
 <script>try{const saved=JSON.parse(localStorage.getItem("treeGrow:settings")||"null");const preference=saved?.version===1&&["system","dark","light"].includes(saved?.settings?.theme)?saved.settings.theme:(["dark","light"].includes(localStorage.getItem("treeGrow:theme"))?localStorage.getItem("treeGrow:theme"):"dark");const resolved=preference==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):preference;document.documentElement.dataset.theme=resolved;document.documentElement.dataset.themePreference=preference;document.getElementById("browser-theme-color").content=resolved==="light"?"#f2f5f3":"#101722"}catch{}</script>
-<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css">
+<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css"><link rel="stylesheet" href="./css/campaign-mode.css">
 </head>
 <body>
 <main id="app">
@@ -18,6 +18,7 @@
 <p class="menu-subtitle">生长你的树，连接你的领地，寻找对手结构中的弱点。</p>
 <nav class="menu-actions" aria-label="主菜单">
 <button id="new-game-btn" class="button button-primary">开始新游戏 <span>→</span></button>
+
 <button id="tutorial-menu-btn" class="button button-secondary">新手教程 <span>↗</span></button>
 <button id="continue-game-btn" class="button button-secondary" disabled>继续游戏</button>
 <button id="replay-menu-btn" class="button button-secondary">对局回放</button>
@@ -57,7 +58,29 @@
 <p class="eyebrow">NEW MATCH</p><h1 id="setup-title">对局配置</h1><p class="setup-description">选择游戏模式、配置双方控制方式与地图，开始一场新的对局。</p>
 <section class="mode-setup-panel" aria-labelledby="mode-setup-title">
 <div class="map-setup-heading"><span class="map-setup-kicker">GAME MODE</span><h2 id="mode-setup-title">游戏模式</h2></div>
-<div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option><option value="single-trunk">单干线模式</option><option value="frontier">边境争夺</option></select></div>
+<div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option><option value="single-trunk">单干线模式</option><option value="frontier">边境争夺</option><option value="campaign">战役模式</option></select></div>
+<div id="campaign-mode-options" class="quick-mode-options campaign-setup-options" hidden>
+<p class="map-setup-hint">战役模式使用 100 个区域的大地图。下方战术参数对红蓝双方完全相同；成本和持续时间尚未定稿，因此由本局场景配置，不预设平衡数值。</p>
+<div class="campaign-setup-heading">战术参数 <span>SCENARIO RULES</span></div>
+<div class="campaign-setup-grid">
+<label class="setup-field"><span>《荆棘》成本</span><input id="campaign-cost-thorn" type="number" min="0" max="999" step="1" placeholder="未配置"></label>
+<label class="setup-field"><span>《禁区》成本</span><input id="campaign-cost-forbidden-zone" type="number" min="0" max="999" step="1" placeholder="未配置"></label>
+<label class="setup-field"><span>《伏击》成本</span><input id="campaign-cost-ambush" type="number" min="0" max="999" step="1" placeholder="未配置"></label>
+<label class="setup-field"><span>《封印》成本</span><input id="campaign-cost-seal" type="number" min="0" max="999" step="1" placeholder="未配置"></label>
+<label class="setup-field campaign-duration-field"><span>《禁区》持续完整轮次</span><input id="campaign-zone-duration" type="number" min="1" max="30" step="1" placeholder="未配置"></label>
+</div>
+<div class="campaign-setup-heading">世界演化节奏 <span>WORLD EVOLUTION</span></div>
+<div class="campaign-setup-grid">
+<label class="setup-field"><span>苏醒期 · 完整轮次</span><input id="campaign-phase-awakening" type="number" min="1" max="100" step="1" value="4"></label>
+<label class="setup-field"><span>活跃期 · 完整轮次</span><input id="campaign-phase-active" type="number" min="1" max="100" step="1" value="6"></label>
+<label class="setup-field"><span>动荡期 · 完整轮次</span><input id="campaign-phase-turmoil" type="number" min="1" max="100" step="1" value="8"></label>
+<label class="setup-field"><span>苏醒期事件概率 · %</span><input id="campaign-event-chance-awakening" type="number" min="0" max="100" step="1" value="28"></label>
+<label class="setup-field"><span>活跃期事件概率 · %</span><input id="campaign-event-chance-active" type="number" min="0" max="100" step="1" value="38"></label>
+<label class="setup-field"><span>动荡期事件概率 · %</span><input id="campaign-event-chance-turmoil" type="number" min="0" max="100" step="1" value="48"></label>
+</div>
+<p class="campaign-setup-footnote">世界阶段长度与每轮事件触发概率均为可调整的初始测试参数。事件概率不是保证生成；若地图条件不满足，本次事件会跳过。</p>
+<p class="campaign-setup-footnote">留空的道具不会出现在可用状态。成本为双方共用的每次使用费用；不设置道具库存上限。0 表示免费使用。特殊节点不属于本阶段。</p>
+</div>
 <div id="quick-mode-options" class="quick-mode-options" hidden>
 <div class="setup-field"><label for="max-fortresses-select">每方堡垒数量上限</label><select id="max-fortresses-select"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></div>
 <p class="map-setup-hint">可选范围根据地图区域数量动态计算。快攻模式支持双人及人机对战、存档、读档、对局回放与可选棋钟。</p>
@@ -128,6 +151,15 @@
                 <div class="info-slot-heading">战斗解析</div>
                 <div class="info-slot-content"><p class="slot-empty-state">最近战斗结果将在此显示</p><section id="combat-explanation" class="combat-explanation" aria-live="polite" hidden><div class="combat-explanation-heading"><span>最近战斗 · 规则解析</span><strong id="combat-explanation-title"></strong></div><p id="combat-explanation-detail"></p><small id="combat-explanation-meta"></small></section></div>
             </section>
+            <section id="campaign-world-panel" class="info-slot campaign-world-panel" aria-label="战役世界演化" hidden>
+                <div class="info-slot-heading">世界演化 <span id="campaign-world-phase" class="campaign-tactics-side">苏醒期</span></div>
+                <div class="info-slot-content campaign-world-content">
+                    <p id="campaign-world-preview" class="campaign-world-preview">世界暂时平静。</p>
+                    <div id="campaign-world-events" class="campaign-world-events"></div>
+                    <div class="campaign-world-log-heading">近期世界记录</div>
+                    <ol id="campaign-world-log" class="campaign-world-log"></ol>
+                </div>
+            </section>
         </div>
     </details>
     <div class="sidebar-resize-handle" data-resize-handle="left" role="separator" aria-orientation="vertical" aria-label="调整左侧面板宽度" aria-valuemin="180" aria-valuemax="420" aria-valuenow="260" tabindex="0"></div>
@@ -142,6 +174,38 @@
             <section class="info-slot info-slot-status" aria-label="即时反馈">
                 <div class="info-slot-heading">即时反馈</div>
                 <div class="info-slot-content status-slot-content"><p id="game-hint" class="game-hint" role="status" aria-live="polite">点击地图区域，为红方选择基地。</p><div id="action-feedback" class="action-feedback" role="status" aria-live="polite" hidden></div><div class="node-legend" aria-label="节点图例"><span><i class="legend-dot red"></i>红方</span><span><i class="legend-dot blue"></i>蓝方</span><span><i class="legend-ring branch"></i>分叉</span><span><i class="legend-ring fortress"></i>堡垒</span><span><i class="legend-ring frozen"></i>冻结</span></div></div>
+            </section>
+            <section id="campaign-hud" class="info-slot campaign-hud" aria-label="战役模式状态" hidden>
+                <div class="info-slot-heading">战役状态 · 完整轮次 <strong id="campaign-round-value">0</strong></div>
+                <div class="info-slot-content campaign-hud-content">
+                    <div class="campaign-hud-side campaign-hud-red"><small>红方源质</small><strong id="campaign-red-source">0</strong><span id="campaign-red-income">+0 / 完整轮次</span><p id="campaign-red-control">0 稳定 · 0 初步</p></div>
+                    <div class="campaign-hud-side campaign-hud-blue"><small>蓝方源质</small><strong id="campaign-blue-source">0</strong><span id="campaign-blue-income">+0 / 完整轮次</span><p id="campaign-blue-control">0 稳定 · 0 初步</p></div>
+                    <p id="campaign-territory-summary" class="campaign-hud-note">固定领土与中立区</p>
+                    <p id="campaign-income-breakdown" class="campaign-hud-note">收入按完整轮次统一结算</p>
+                    <p id="campaign-area-detail" class="campaign-hud-note">将指针移至地图区域查看影响力。</p>
+                </div>
+            </section>
+            <section id="campaign-tactics" class="info-slot campaign-tactics" aria-label="战役战术道具" hidden>
+                <div class="info-slot-heading">战术部署 <span id="campaign-tactics-side" class="campaign-tactics-side">等待对局</span></div>
+                <div class="info-slot-content campaign-tactics-content">
+                    <p class="campaign-tactics-intro">道具不消耗回合。选择道具后，在地图上指定目标，再确认部署。</p>
+                    <div id="campaign-item-grid" class="campaign-item-grid">
+                        <button class="campaign-item-card" type="button" data-campaign-item="thorn"><span class="campaign-item-symbol thorn-symbol" aria-hidden="true">✧</span><span class="campaign-item-copy"><strong>荆棘</strong><small>长期反击 · 己方节点</small></span><span class="campaign-item-cost">未配置</span></button>
+                        <button class="campaign-item-card" type="button" data-campaign-item="forbidden-zone"><span class="campaign-item-symbol zone-symbol" aria-hidden="true">▧</span><span class="campaign-item-copy"><strong>禁区</strong><small>区域封锁 · 双方生长受限</small></span><span class="campaign-item-cost">未配置</span></button>
+                        <button class="campaign-item-card" type="button" data-campaign-item="ambush"><span class="campaign-item-symbol ambush-symbol" aria-hidden="true">⌖</span><span class="campaign-item-copy"><strong>伏击</strong><small>一次陷阱 · 空区域</small></span><span class="campaign-item-cost">未配置</span></button>
+                        <button class="campaign-item-card" type="button" data-campaign-item="seal"><span class="campaign-item-symbol seal-symbol" aria-hidden="true">◇</span><span class="campaign-item-copy"><strong>封印</strong><small>限制行动 · 敌方节点</small></span><span class="campaign-item-cost">未配置</span></button>
+                        <button class="campaign-item-card is-unavailable" type="button" data-campaign-item="fragment" disabled><span class="campaign-item-symbol fragment-symbol" aria-hidden="true">⌁</span><span class="campaign-item-copy"><strong>断章</strong><small>连锁结算规则待定</small></span><span class="campaign-item-cost">未开放</span></button>
+                        <button class="campaign-item-card is-unavailable" type="button" data-campaign-item="accelerate" disabled><span class="campaign-item-symbol accelerate-symbol" aria-hidden="true">＋</span><span class="campaign-item-copy"><strong>催生</strong><small>与每回合行动上限冲突</small></span><span class="campaign-item-cost">未开放</span></button>
+                    </div>
+                    <div id="campaign-item-targeting" class="campaign-item-targeting" hidden>
+                        <div class="campaign-targeting-heading"><strong id="campaign-targeting-title">选择目标</strong><span id="campaign-targeting-step">STEP 1</span></div>
+                        <p id="campaign-targeting-instruction">请在地图上选择目标。</p>
+                        <p id="campaign-targeting-selection" class="campaign-targeting-selection">尚未选择目标</p>
+                        <div id="campaign-zone-duration-summary" class="campaign-zone-duration-summary" hidden></div>
+                        <div class="campaign-targeting-actions"><button id="campaign-item-cancel" class="button button-secondary" type="button">取消</button><button id="campaign-item-confirm" class="button button-primary" type="button" disabled>确认部署</button></div>
+                    </div>
+                    <p id="campaign-item-status" class="campaign-item-status" role="status" aria-live="polite">当前回合可使用已配置成本的道具。</p>
+                </div>
             </section>
         </div>
     </details>

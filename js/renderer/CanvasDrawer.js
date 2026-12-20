@@ -284,7 +284,181 @@ export class CanvasDrawer {
             if(area.id===highlightAreaId){ctx.fillStyle='rgba(236, 174, 65, 0.28)';ctx.fill();}
             ctx.strokeStyle=area.id===highlightAreaId?palette.focus:area.id===hoverAreaId?palette.hover:palette.edge;
             ctx.lineWidth=area.id===highlightAreaId?5:area.id===hoverAreaId?3.5:1.5;ctx.stroke();
+            const campaignControl = frontierTerritories?.controlByArea?.[area.id];
+            if (campaignControl?.status === 'stable') {
+                ctx.save();
+                ctx.strokeStyle = campaignControl.owner === 'red' ? 'rgba(255, 105, 120, .96)' : 'rgba(104, 169, 255, .96)';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([]);
+                ctx.stroke();
+                ctx.restore();
+            } else if (campaignControl?.status === 'preliminary') {
+                ctx.save();
+                ctx.strokeStyle = campaignControl.owner === 'red' ? 'rgba(255, 130, 140, .65)' : 'rgba(130, 180, 255, .65)';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([5, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+            }
         });
+        if (frontierTerritories?.tactical?.boundaryAccess) {
+            ctx.save();
+            ctx.lineCap = 'round';
+            for (const side of ['red', 'blue']) {
+                const access = frontierTerritories.tactical.boundaryAccess[side];
+                for (const territory of Object.values(access?.byTerritory || {})) {
+                    for (const segment of territory.segments || []) {
+                        ctx.beginPath();
+                        ctx.moveTo(segment.p1[0], segment.p1[1]);
+                        ctx.lineTo(segment.p2[0], segment.p2[1]);
+                        ctx.strokeStyle = segment.open
+                            ? (side === 'red' ? 'rgba(255,116,128,.96)' : 'rgba(112,169,255,.96)')
+                            : 'rgba(180,190,198,.32)';
+                        ctx.lineWidth = segment.open ? 6 : 2;
+                        ctx.setLineDash(segment.open ? [] : [4, 7]);
+                        ctx.stroke();
+                    }
+                }
+            }
+            ctx.setLineDash([]);
+            ctx.restore();
+        }
+        if (frontierTerritories?.tactical?.areaEffects?.length) {
+            const effectsByArea = new Map();
+            for (const effect of frontierTerritories.tactical.areaEffects) {
+                for (const areaId of effect.areaIds || []) {
+                    if (!effectsByArea.has(areaId)) effectsByArea.set(areaId, []);
+                    effectsByArea.get(areaId).push(effect);
+                }
+            }
+            for (const area of areas) {
+                const effects = effectsByArea.get(area.id);
+                if (!effects?.length) continue;
+                const blocksGrowth = effects.some(effect => effect.effects?.growthBlockedFor?.length);
+                const changesInfluence = effects.some(effect => effect.effects?.influenceBonusBySide);
+                const changesIncome = effects.some(effect => effect.effects?.sourceEssencePerStableArea !== undefined);
+                ctx.beginPath();
+                ctx.moveTo(area.vertices[0][0], area.vertices[0][1]);
+                for (let i = 1; i < area.vertices.length; i++) ctx.lineTo(area.vertices[i][0], area.vertices[i][1]);
+                ctx.closePath();
+                if (blocksGrowth) {
+                    ctx.fillStyle = 'rgba(168,139,221,.24)';
+                    ctx.fill();
+                }
+                ctx.strokeStyle = blocksGrowth ? 'rgba(192,166,245,.9)'
+                    : changesIncome ? 'rgba(235,190,108,.92)'
+                    : changesInfluence ? 'rgba(105,211,190,.9)' : 'rgba(185,196,205,.75)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash(blocksGrowth ? [7, 5] : []);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                if (changesIncome || changesInfluence) {
+                    ctx.fillStyle = changesIncome ? '#f0ce91' : '#8ee2d1';
+                    ctx.font = '700 14px system-ui,sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(changesIncome ? '+' : '◇', area.center[0], area.center[1] - 16);
+                }
+            }
+        }
+        const targetingAreas = frontierTerritories?.tactical?.targeting?.selectedAreaIds || [];
+        if (targetingAreas.length) {
+            const selected = new Set(targetingAreas);
+            for (const area of areas) {
+                if (!selected.has(area.id)) continue;
+                ctx.beginPath();
+                ctx.moveTo(area.vertices[0][0], area.vertices[0][1]);
+                for (let i = 1; i < area.vertices.length; i++) ctx.lineTo(area.vertices[i][0], area.vertices[i][1]);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(103,221,192,.18)';
+                ctx.fill();
+                ctx.strokeStyle = '#78e4c5';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([8, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = '#e9fff7';
+                ctx.font = '700 16px system-ui,sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('✓', area.center[0], area.center[1]);
+            }
+        }
+        if (frontierTerritories?.tactical?.traps) {
+            for (const [areaId, trap] of Object.entries(frontierTerritories.tactical.traps)) {
+                const area = areas.find(item => item.id === Number(areaId));
+                if (!area) continue;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(area.center[0], area.center[1], 12, 0, Math.PI * 2);
+                ctx.strokeStyle = trap.owner === 'red' ? '#ff8992' : '#8ab8ff';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(area.center[0] - 6, area.center[1] - 6);
+                ctx.lineTo(area.center[0] + 6, area.center[1] + 6);
+                ctx.moveTo(area.center[0] + 6, area.center[1] - 6);
+                ctx.lineTo(area.center[0] - 6, area.center[1] + 6);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+        const worldEvolution = frontierTerritories?.worldEvolution;
+        if (worldEvolution) {
+            const eventStyle = {
+                geode: { fill: 'rgba(84,210,197,.16)', stroke: 'rgba(94,231,216,.95)', label: '脉' },
+                crystallization: { fill: 'rgba(157,202,255,.25)', stroke: 'rgba(190,220,255,.98)', label: '晶' },
+                energyCore: { fill: 'rgba(232,190,112,.12)', stroke: 'rgba(245,205,126,.98)', label: '核' },
+                probe: { fill: 'rgba(236,151,104,.12)', stroke: 'rgba(255,177,125,.98)', label: '探' }
+            };
+            for (const event of worldEvolution.events || []) {
+                if (event.status === 'ended') continue;
+                const style = eventStyle[event.type];
+                if (!style) continue;
+                for (const areaId of event.areaIds || []) {
+                    const area = areas.find(item => item.id === areaId);
+                    if (!area?.vertices?.length) continue;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(area.vertices[0][0], area.vertices[0][1]);
+                    for (let index = 1; index < area.vertices.length; index++) {
+                        ctx.lineTo(area.vertices[index][0], area.vertices[index][1]);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = style.fill;
+                    ctx.fill();
+                    ctx.strokeStyle = style.stroke;
+                    ctx.lineWidth = event.type === 'crystallization' ? 4 : 3;
+                    ctx.setLineDash(event.type === 'crystallization' ? [7, 4] : []);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = style.stroke;
+                    ctx.font = '700 15px system-ui,sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(style.label, area.center[0], area.center[1]);
+                    ctx.restore();
+                }
+            }
+            for (const areaId of worldEvolution.visiblePreviewAreaIds || []) {
+                const area = areas.find(item => item.id === areaId);
+                if (!area?.vertices?.length) continue;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(area.vertices[0][0], area.vertices[0][1]);
+                for (let index = 1; index < area.vertices.length; index++) {
+                    ctx.lineTo(area.vertices[index][0], area.vertices[index][1]);
+                }
+                ctx.closePath();
+                ctx.strokeStyle = 'rgba(255,224,150,.95)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([5, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+            }
+        }
         if (frontierTerritories?.ownerByArea) {
             ctx.save(); ctx.lineCap='round';
             for (const portal of Object.values(portals || {})) {
@@ -414,7 +588,7 @@ export class CanvasDrawer {
     }
 
     // 第三个参数：dyingNodes（即将被摧毁的节点列表）
-    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null) {
+    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null) {
         const ctx = this.ctx;
         // Every node render is a complete frame: restore the cached map before
         // drawing the current position, so destroyed nodes/edges cannot persist.
@@ -508,6 +682,41 @@ export class CanvasDrawer {
             drawNodeGlyph(ctx,node,growing,eased);
             if(growing && !node.isRoot && (node.childrenIds?.length||0)>=3) drawFortressAssembly(ctx,node,eased);
             ctx.restore();
+
+            const attachedItem = tacticalSnapshot?.nodeItems?.[node.id];
+            const sealed = tacticalSnapshot?.sealedNodes?.[node.id];
+            if (attachedItem || sealed || targeting?.targetNodeId === node.id) {
+                ctx.save();
+                if (attachedItem?.id === 'thorn') {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 24, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#e8bd68';
+                    ctx.lineWidth = 2.4;
+                    ctx.stroke();
+                    ctx.fillStyle = '#f6d994';
+                    ctx.font = '700 12px system-ui,sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('✧', node.x + 18, node.y - 18);
+                }
+                if (sealed) {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 28, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#b9a0f4';
+                    ctx.lineWidth = 2.2;
+                    ctx.setLineDash([4, 3]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                if (targeting?.targetNodeId === node.id) {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 34, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#78e4c5';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
 
             if (node.isFrozen) this._drawFrozenEffect(node,
                 animationState?.type === 'freeze' && animationState.nodeId === node.id ? animationState.progress : null,

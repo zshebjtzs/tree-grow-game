@@ -9,6 +9,7 @@ import { QUICK_MODE } from './modes/QuickMode.js';
 import { SINGLE_TRUNK_MODE } from './modes/SingleTrunkMode.js';
 import { getSingleTrunkBoundarySides, getOppositeSingleTrunkBoundarySide, getSingleTrunkBoundarySideLabel, validateSingleTrunkBaseEdges } from './modes/SingleTrunkBaseSelection.js';
 import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, createFrontierDecisionClockSaveData } from './modes/FrontierMode.js';
+import { CAMPAIGN_MODE } from './modes/CampaignMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
@@ -19,6 +20,7 @@ import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
 import { SINGLE_TRUNK_RULESET } from './modes/SingleTrunkRuleset.js';
 import { FRONTIER_RULESET } from './modes/FrontierRuleset.js';
+import { CAMPAIGN_RULESET } from './modes/CampaignRuleset.js';
 import { FrontierScoreTracker } from './modes/FrontierScoreTracker.js';
 import { PresentationController } from './presentation/PresentationController.js';
 import { createCombatEvent } from './presentation/CombatEvent.js';
@@ -228,11 +230,13 @@ modeRegistry.register(CLASSIC_MODE);
 modeRegistry.register(QUICK_MODE);
 modeRegistry.register(SINGLE_TRUNK_MODE);
 modeRegistry.register(FRONTIER_MODE);
+modeRegistry.register(CAMPAIGN_MODE);
 const rulesetRegistry = new RulesetRegistry();
 rulesetRegistry.register(CLASSIC_RULESET);
 rulesetRegistry.register(QUICK_RULESET);
 rulesetRegistry.register(SINGLE_TRUNK_RULESET);
 rulesetRegistry.register(FRONTIER_RULESET);
+rulesetRegistry.register(CAMPAIGN_RULESET);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
 const colorSchemePreference = globalThis.matchMedia?.('(prefers-color-scheme: light)');
@@ -298,7 +302,13 @@ const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
 let mapManager = new MapManager(1800, 1200);
 function createRulesetForMode(modeId = 'classic', rulesetConfig = {}) {
     const mode = modeRegistry.get(modeId);
-    return rulesetRegistry.create(mode.rulesetId, { mapManager, ...rulesetConfig });
+    const runtimeOptions = { mapManager, ...rulesetConfig };
+    if (modeId === 'campaign') {
+        runtimeOptions.random = generationSeed == null
+            ? Math.random
+            : createRandom((generationSeed ^ 0xc4a9f17b) >>> 0);
+    }
+    return rulesetRegistry.create(mode.rulesetId, runtimeOptions);
 }
 let ruleset = createRulesetForMode();
 let game = ruleset.createInitialState();
@@ -336,6 +346,9 @@ let redBaseId = null;
 let blueBaseId = null;
 let selectedNodeId = null;
 let legalAreaIds = new Set();
+let campaignItemTargeting = null;
+let campaignItemStatusMessage = '道具不消耗回合。选择道具后，在地图上指定目标。';
+let campaignItemStatusState = 'info';
 
 let dyingNodes = [];
 let isAnimating = false;
@@ -443,6 +456,13 @@ function syncModeSetupFields() {
     const mode = modeRegistry.get(modeSelect.value);
     const quickMode = mode.id === 'quick' || mode.id === 'frontier';
     const frontierMode = mode.id === 'frontier';
+    const campaignMode = mode.id === 'campaign';
+    const campaignModeOptions = document.getElementById('campaign-mode-options');
+    if (campaignModeOptions) campaignModeOptions.hidden = !campaignMode;
+    areaCountInput.min = campaignMode ? '100' : '20';
+    areaCountInput.max = '100';
+    if (campaignMode) areaCountInput.value = '100';
+    else if (Number(areaCountInput.value) > 100) areaCountInput.value = '100';
     quickModeOptions.hidden = !quickMode;
     const modeHint = quickModeOptions.querySelector('.map-setup-hint');
     if (modeHint) modeHint.textContent = frontierMode
@@ -478,6 +498,49 @@ function syncModeSetupFields() {
 }
 function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
     const modeId = modeSelect.value;
+    if (modeId === 'campaign') {
+        const itemCosts = {};
+        for (const itemId of ['thorn', 'forbidden-zone', 'ambush', 'seal']) {
+            const input = document.getElementById('campaign-cost-' + itemId);
+            if (!input || input.value.trim() === '') continue;
+            const cost = Number(input.value);
+            if (!Number.isSafeInteger(cost) || cost < 0 || cost > 999) {
+                throw new TypeError('战术道具成本必须是 0–999 之间的整数。');
+            }
+            itemCosts[itemId] = cost;
+        }
+        const durationInput = document.getElementById('campaign-zone-duration');
+        const duration = durationInput?.value.trim() === '' ? null : Number(durationInput.value);
+        if (duration !== null && (!Number.isSafeInteger(duration) || duration < 1 || duration > 30)) {
+            throw new TypeError('禁区持续时间必须是 1–30 个完整轮次。');
+        }
+        const readWorldInteger = (id, fallback, minimum, maximum, label) => {
+            const input = document.getElementById(id);
+            const value = input?.value.trim() === '' ? fallback : Number(input.value);
+            if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
+                throw new TypeError(label + '必须是 ' + minimum + '–' + maximum + ' 之间的整数。');
+            }
+            return value;
+        };
+        const phaseDurations = {
+            awakening: readWorldInteger('campaign-phase-awakening', 4, 1, 100, '苏醒期长度'),
+            active: readWorldInteger('campaign-phase-active', 6, 1, 100, '活跃期长度'),
+            turmoil: readWorldInteger('campaign-phase-turmoil', 8, 1, 100, '动荡期长度')
+        };
+        const eventChance = {
+            awakening: readWorldInteger('campaign-event-chance-awakening', 28, 0, 100, '苏醒期事件概率') / 100,
+            active: readWorldInteger('campaign-event-chance-active', 38, 0, 100, '活跃期事件概率') / 100,
+            turmoil: readWorldInteger('campaign-event-chance-turmoil', 48, 0, 100, '动荡期事件概率') / 100
+        };
+        return {
+            modeId,
+            rulesetConfig: {
+                itemCosts,
+                forbiddenZoneDurationRounds: duration,
+                worldConfig: { phaseDurations, eventChance, maxLargeAreaEvents: 2 }
+            }
+        };
+    }
     if (modeId === 'classic' || modeId === 'single-trunk') return { modeId, rulesetConfig: {} };
     if (!['quick', 'frontier'].includes(modeId)) throw new RangeError(`未知游戏模式：${modeId}`);
     const maximum = getQuickFortressLimit(areaCount);
@@ -488,10 +551,27 @@ function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
     return { modeId, rulesetConfig: { maxFortresses } };
 }
 function applyModeSetupConfig(modeConfig) {
-    modeSelect.value = ['quick', 'single-trunk', 'frontier'].includes(modeConfig?.modeId) ? modeConfig.modeId : 'classic';
+    modeSelect.value = ['quick', 'single-trunk', 'frontier', 'campaign'].includes(modeConfig?.modeId) ? modeConfig.modeId : 'classic';
     syncModeSetupFields();
     if (['quick', 'frontier'].includes(modeSelect.value) && Number.isSafeInteger(modeConfig?.rulesetConfig?.maxFortresses)) {
         maxFortressesSelect.value = String(modeConfig.rulesetConfig.maxFortresses);
+    }
+    const costs = modeConfig?.rulesetConfig?.itemCosts || {};
+    for (const itemId of ['thorn', 'forbidden-zone', 'ambush', 'seal']) {
+        const input = document.getElementById('campaign-cost-' + itemId);
+        if (input) input.value = Number.isSafeInteger(costs[itemId]) ? String(costs[itemId]) : '';
+    }
+    const durationInput = document.getElementById('campaign-zone-duration');
+    if (durationInput) durationInput.value = Number.isSafeInteger(modeConfig?.rulesetConfig?.forbiddenZoneDurationRounds)
+        ? String(modeConfig.rulesetConfig.forbiddenZoneDurationRounds) : '';
+    const worldConfig = modeConfig?.rulesetConfig?.worldConfig || {};
+    const phaseDefaults = { awakening: 4, active: 6, turmoil: 8 };
+    const chanceDefaults = { awakening: 28, active: 38, turmoil: 48 };
+    for (const phase of ['awakening', 'active', 'turmoil']) {
+        const durationField = document.getElementById('campaign-phase-' + phase);
+        const chanceField = document.getElementById('campaign-event-chance-' + phase);
+        if (durationField) durationField.value = String(worldConfig.phaseDurations?.[phase] ?? phaseDefaults[phase]);
+        if (chanceField) chanceField.value = String(Math.round((worldConfig.eventChance?.[phase] ?? chanceDefaults[phase] / 100) * 100));
     }
 }
 function readSetupConfig() {
@@ -522,8 +602,9 @@ function applySetupConfig(config) {
 }
 function readMapSetupConfig() {
     const areaCount = Number(areaCountInput.value);
-    if (!Number.isInteger(areaCount) || areaCount < 20 || areaCount > 100) {
-        throw new TypeError('区域数量必须是 20–100 之间的整数。');
+    const minimum = modeSelect.value === 'campaign' ? 100 : 20;
+    if (!Number.isInteger(areaCount) || areaCount < minimum || areaCount > 100) {
+        throw new TypeError('当前模式的区域数量必须是 ' + minimum + '–100 之间的整数。');
     }
     const rawSeed = generationSeedInput.value.trim();
     const seed = rawSeed === '' ? null : normalizeSeed(Number(rawSeed));
@@ -1154,6 +1235,18 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
             aiTargetAreaId = null;
             renderGame();
         }
+        const ambushResult = activeModeConfig?.modeId === 'campaign'
+            ? ruleset.onSuccessfulGrowth(game, newNode)
+            : null;
+        if (ambushResult) {
+            matchTracker?.syncAfterMutation(game);
+            showFeedback('《伏击》触发：新生长的节点被陷阱摧毁。', 'warning', 2600);
+            performTurnSwitch();
+            recordCompletedGrowth(owner, action, beforeActionSnapshot);
+            updateUI();
+            renderGame();
+            return;
+        }
         const enemyBaseId = owner === 'red' ? blueBaseId : redBaseId;
         const victory = ruleset.getVictoryResult(game, {
             owner,
@@ -1256,6 +1349,9 @@ function performTurnSwitch() {
 
     // 以 GameState.currentTurn 为唯一权威来源，避免调用方传错属主。
     // 这里清理的是刚结束行动的玩家；防守方被冻结节点仍保留到其行动结束。
+    if (activeModeConfig?.modeId === 'campaign') {
+        ruleset.completePlayerTurn(game, game.currentTurn);
+    }
     const turnResult = ruleset.advanceTurn(game);
     matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
     decisionClock?.startTurn(game.currentTurn);
@@ -1284,6 +1380,8 @@ function handleDecisionTimeout(side) {
     performSkipTurn({ decisionTimeout: true });
 }
 function performSkipTurn({ decisionTimeout = false } = {}) {
+    campaignItemTargeting = null;
+    setCampaignItemStatus('道具不消耗回合。选择道具后，在地图上指定目标。', 'info');
     const skippingSide = game.currentTurn;
     if (!decisionTimeout && decisionClock && !decisionClock.completeAction(skippingSide)) return;
     if (matchClock && !matchClock.completeAction(skippingSide)) return;
@@ -1395,6 +1493,344 @@ function updateUndoControls() {
     }
 }
 
+function renderCampaignHUD() {
+    const hud = document.getElementById('campaign-hud');
+    const visible = activeModeConfig?.modeId === 'campaign' &&
+        gamePhase === 'playing' && Boolean(ruleset?.territories);
+    if (hud) hud.hidden = !visible;
+    if (!visible) {
+        const tacticsPanel = document.getElementById('campaign-tactics');
+        const worldPanel = document.getElementById('campaign-world-panel');
+        if (tacticsPanel) tacticsPanel.hidden = true;
+        if (worldPanel) worldPanel.hidden = true;
+        return;
+    }
+
+    const snapshot = ruleset.getCampaignSnapshot(game);
+    const setText = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = String(value);
+    };
+    setText('campaign-round-value', snapshot.round);
+    setText('campaign-red-source', snapshot.sourceEssence.red);
+    setText('campaign-blue-source', snapshot.sourceEssence.blue);
+    setText('campaign-red-income', '+' + snapshot.lastIncome.red + ' / 完整轮次');
+    setText('campaign-blue-income', '+' + snapshot.lastIncome.blue + ' / 完整轮次');
+    setText('campaign-red-control', snapshot.counts.red.stable + ' 稳定 · ' + snapshot.counts.red.preliminary + ' 初步');
+    setText('campaign-blue-control', snapshot.counts.blue.stable + ' 稳定 · ' + snapshot.counts.blue.preliminary + ' 初步');
+    setText('campaign-territory-summary',
+        '固定领土：红 ' + Math.round(snapshot.territories.actualAreaRatio.red * 100) +
+        '% · 蓝 ' + Math.round(snapshot.territories.actualAreaRatio.blue * 100) +
+        '% · 中立 ' + snapshot.territories.neutralAreaIds.length + ' 区域');
+    setText('campaign-income-breakdown',
+        '本轮收入：基础 +2；区域控制 红 +' + snapshot.incomeBreakdown.red.territory +
+        ' / 蓝 +' + snapshot.incomeBreakdown.blue.territory +
+        ' · 特殊区域 红 +' + snapshot.incomeBreakdown.red.specialArea +
+        ' / 蓝 +' + snapshot.incomeBreakdown.blue.specialArea +
+        ' · 世界事件 红 +' + (snapshot.incomeBreakdown.red.worldEvent || 0) +
+        ' / 蓝 +' + (snapshot.incomeBreakdown.blue.worldEvent || 0));
+    const tacticalSnapshot = ruleset.getTacticalSnapshot(game);
+    const areaDetail = document.getElementById('campaign-area-detail');
+    if (areaDetail) {
+        const area = Number.isSafeInteger(hoverAreaId) ? snapshot.controlByArea[hoverAreaId] : null;
+        if (!area) {
+            areaDetail.textContent = '将指针移至地图区域，可查看该区域的归属、控制状态与双方影响力。';
+        } else {
+            const territory = area.territoryOwner === 'red' ? '红方专属领土'
+                : area.territoryOwner === 'blue' ? '蓝方专属领土' : '中立区';
+            const control = area.status === 'stable' ? '稳定控制'
+                : area.status === 'preliminary' ? '初步控制' : '中立';
+            const baseLabel = snapshot.bases.red.areaId === hoverAreaId ? ' · 红方基地'
+                : snapshot.bases.blue.areaId === hoverAreaId ? ' · 蓝方基地' : '';
+            const currentSide = game.currentTurn;
+            const boundary = tacticalSnapshot.boundaryAccess[currentSide]?.byTerritory?.[hoverAreaId];
+            const boundaryLabel = boundary
+                ? '\n本方准入边界：' + (boundary.open ? '开放' : '封锁') +
+                    ' · 覆盖 ' + Math.round(boundary.coverage * 100) + '%'
+                : '';
+            const activeEffects = tacticalSnapshot.areaEffects
+                .filter(effect => effect.areaIds.includes(hoverAreaId))
+                .map(effect => effect.id + '（' +
+                    (effect.effects.growthBlockedFor?.length ? '禁止生长' : '') +
+                    (effect.effects.influenceBonusBySide ? '影响力修正' : '') +
+                    (effect.effects.sourceEssencePerStableArea !== undefined ? '源质收益' : '') +
+                    '）')
+                .join('、');
+            const effectLabel = activeEffects ? '\n特殊区域效果：' + activeEffects : '';
+            areaDetail.textContent = '区域 #' + hoverAreaId + ' · ' + territory + ' · ' + control + baseLabel +
+                '\n红方影响力 ' + area.redInfluence + ' · 蓝方影响力 ' + area.blueInfluence +
+                boundaryLabel + effectLabel;
+        }
+    }
+    renderCampaignTacticsPanel();
+    renderCampaignWorldPanel();
+}
+
+const CAMPAIGN_ITEM_UI = Object.freeze([
+    { id: 'thorn', name: '荆棘', target: 'node', instruction: '点击一个尚未附着长期道具的己方存活节点。' },
+    { id: 'forbidden-zone', name: '禁区', target: 'area', instruction: '点击一个地图区域指定禁区范围；再次点击可取消选择。' },
+    { id: 'ambush', name: '伏击', target: 'area', instruction: '点击一个当前没有存活节点、也没有陷阱的空区域。' },
+    { id: 'seal', name: '封印', target: 'node', instruction: '点击一个尚未被封印的敌方存活节点。' },
+    { id: 'fragment', name: '断章', target: 'node', instruction: '连锁传播边界与结算顺序尚未明确，暂不开放。' },
+    { id: 'accelerate', name: '催生', target: 'node', instruction: '额外节点与每回合行动上限存在冲突，暂不开放。' }
+]);
+
+function setCampaignItemStatus(message, state = 'info') {
+    campaignItemStatusMessage = String(message);
+    campaignItemStatusState = state;
+    const status = document.getElementById('campaign-item-status');
+    if (status) {
+        status.textContent = campaignItemStatusMessage;
+        status.dataset.state = campaignItemStatusState;
+    }
+}
+
+function renderCampaignTacticsPanel() {
+    const panel = document.getElementById('campaign-tactics');
+    const visible = activeModeConfig?.modeId === 'campaign' &&
+        gamePhase === 'playing' && Boolean(ruleset?.territories);
+    if (panel) panel.hidden = !visible;
+    if (!visible) return;
+
+    const side = game.currentTurn;
+    const sideLabel = side === 'red' ? '红方回合' : '蓝方回合';
+    const sideElement = document.getElementById('campaign-tactics-side');
+    if (sideElement) sideElement.textContent = sideLabel;
+    const config = ruleset.getTacticalConfig();
+    const essence = ruleset.getCampaignSnapshot(game).sourceEssence[side];
+    const humanTurn = !isPaused && !isAnimating && !isAIThinking && !isAIPlayer(side) && !game.isGameOver;
+
+    for (const definition of CAMPAIGN_ITEM_UI) {
+        const button = document.querySelector('[data-campaign-item="' + definition.id + '"]');
+        if (!button) continue;
+        const cost = config.itemCosts[definition.id];
+        const costElement = button.querySelector('.campaign-item-cost');
+        if (costElement) costElement.textContent = Number.isSafeInteger(cost)
+            ? (cost === 0 ? '免费' : cost + ' 源质')
+            : (definition.id === 'fragment' || definition.id === 'accelerate' ? '未开放' : '成本待配置');
+        let reason = '';
+        if (definition.id === 'fragment' || definition.id === 'accelerate') reason = definition.instruction;
+        else if (!humanTurn) reason = '当前不是可操作的人类回合';
+        else if (!Number.isSafeInteger(cost)) reason = '请先在对局配置中设置该道具成本';
+        else if (essence < cost) reason = '当前源质不足';
+        else if (definition.id === 'forbidden-zone' && !Number.isSafeInteger(config.forbiddenZoneDurationRounds)) reason = '请先配置禁区持续完整轮次';
+        button.disabled = Boolean(reason);
+        button.title = reason || definition.instruction;
+        button.classList.toggle('is-selected', campaignItemTargeting?.itemId === definition.id);
+        button.setAttribute('aria-pressed', String(campaignItemTargeting?.itemId === definition.id));
+    }
+
+    const targetPanel = document.getElementById('campaign-item-targeting');
+    if (targetPanel) targetPanel.hidden = !campaignItemTargeting;
+    const confirm = document.getElementById('campaign-item-confirm');
+    const cancel = document.getElementById('campaign-item-cancel');
+    if (campaignItemTargeting) {
+        const definition = CAMPAIGN_ITEM_UI.find(item => item.id === campaignItemTargeting.itemId);
+        const cost = config.itemCosts[campaignItemTargeting.itemId];
+        const title = document.getElementById('campaign-targeting-title');
+        const instruction = document.getElementById('campaign-targeting-instruction');
+        const selection = document.getElementById('campaign-targeting-selection');
+        const step = document.getElementById('campaign-targeting-step');
+        if (title) title.textContent = '部署《' + definition.name + '》';
+        if (instruction) instruction.textContent = definition.instruction;
+        if (step) step.textContent = definition.target === 'node' ? 'TARGET SELECT' : 'AREA SELECT';
+        let selectedText = '尚未选择目标';
+        let hasTarget = false;
+        if (definition.target === 'node' && campaignItemTargeting.targetNodeId !== null) {
+            selectedText = '目标节点 #' + campaignItemTargeting.targetNodeId;
+            hasTarget = true;
+        } else if (campaignItemTargeting.selectedAreaIds.length) {
+            selectedText = '已选择区域：' + campaignItemTargeting.selectedAreaIds.map(id => '#' + id).join('、');
+            hasTarget = true;
+        }
+        const costSummary = Number.isSafeInteger(cost)
+            ? (cost === 0 ? '免费使用' : '成本 ' + cost + ' 源质 · 部署后余额 ' + (essence - cost))
+            : '成本尚未配置';
+        if (selection) selection.textContent = selectedText + '\n' + costSummary;
+        if (confirm) confirm.textContent = Number.isSafeInteger(cost)
+            ? (cost === 0 ? '确认部署 · 免费' : '确认部署 · -' + cost)
+            : '确认部署';
+        const durationSummary = document.getElementById('campaign-zone-duration-summary');
+        if (durationSummary) {
+            durationSummary.hidden = definition.id !== 'forbidden-zone';
+            durationSummary.textContent = definition.id === 'forbidden-zone'
+                ? '持续时间：' + config.forbiddenZoneDurationRounds + ' 个完整轮次' : '';
+        }
+        if (confirm) confirm.disabled = !humanTurn || !hasTarget || !Number.isSafeInteger(cost) || essence < cost;
+        if (cancel) cancel.disabled = false;
+    } else {
+        if (confirm) { confirm.disabled = true; confirm.textContent = '确认部署'; }
+        if (cancel) cancel.disabled = true;
+    }
+    const status = document.getElementById('campaign-item-status');
+    if (status) {
+        status.textContent = campaignItemStatusMessage;
+        status.dataset.state = campaignItemStatusState;
+    }
+}
+
+function renderCampaignWorldPanel() {
+    const panel = document.getElementById('campaign-world-panel');
+    const visible = activeModeConfig?.modeId === 'campaign' &&
+        gamePhase === 'playing' && Boolean(ruleset?.territories);
+    if (panel) panel.hidden = !visible;
+    if (!visible) return;
+
+    const world = ruleset.getWorldEvolutionSnapshot();
+    const campaign = ruleset.getCampaignSnapshot(game);
+    const side = game.currentTurn;
+    const humanTurn = !isPaused && !isAnimating && !isAIThinking && !isAIPlayer(side) && !game.isGameOver;
+    const phase = document.getElementById('campaign-world-phase');
+    if (phase) phase.textContent = world?.phaseLabel || '世界阶段';
+    const previewElement = document.getElementById('campaign-world-preview');
+    if (previewElement) {
+        const preview = world?.preview;
+        const phaseNotice = world?.phasePreview
+            ? '阶段预告：下一完整轮次进入' + world.phasePreview.label + '。'
+            : '';
+        if (!preview) {
+            const forecast = world?.privateForecastBySide?.[side];
+            if (forecast) {
+                previewElement.textContent = '专属情报：' + forecast.nextPhase + '阶段的事件候选方向。' +
+                    (forecast.candidateAreaIds.length
+                        ? '\\n可能区域：' + forecast.candidateAreaIds.map(id => '#' + id).join('、')
+                        : '\\n当前尚无合适的候选区域') +
+                    '\\n这只是方向预览，不代表事件已经排定。';
+            } else {
+                previewElement.textContent = world?.pendingIntelBySide?.[side]
+                    ? '已获得下一次世界事件的专属预告，等待世界生成下一项预告。'
+                    : (phaseNotice || ('当前没有待发生的世界事件。世界阶段：' + (world?.phaseLabel || '苏醒期') + '。'));
+            }
+        } else {
+            const privateAreas = preview.intelBySide?.[side] || [];
+            const visibleAreas = privateAreas.length ? privateAreas : preview.candidateAreaIds || [];
+            previewElement.textContent = phaseNotice + (phaseNotice ? '\\n' : '') +
+                '事件预告：' + preview.label + ' · 预计第 ' + preview.dueRound +
+                ' 完整轮次发生' + (visibleAreas.length ? '\\n候选区域：' + visibleAreas.map(id => '#' + id).join('、') :
+                    '\\n候选区域范围暂不公开');
+        }
+    }
+
+    const list = document.getElementById('campaign-world-events');
+    if (list) {
+        list.replaceChildren();
+        const events = (world?.events || []).filter(event => event.status !== 'ended');
+        const labels = { geode: '地脉喷涌', crystallization: '晶化蔓延', energyCore: '远古能源核心', probe: '坠落探测器' };
+        const statusLabels = {
+            active: '正在涌现', expanding: '扩张中', decaying: '消退中', dissolving: '储量耗尽 · 待消退',
+            silent: '沉寂', preparing: '启动准备', available: '可以投资', running: '运行中', dormant: '休眠',
+            landed: '等待回收'
+        };
+        for (const event of events) {
+            const card = document.createElement('article');
+            card.className = 'campaign-world-event';
+            const head = document.createElement('div');
+            head.className = 'campaign-world-event-head';
+            const title = document.createElement('strong');
+            title.textContent = labels[event.type] || event.type;
+            const status = document.createElement('span');
+            status.textContent = event.type === 'energyCore' && event.status === 'available' && event.activationPending
+                ? '等待完整轮次结算激活'
+                : statusLabels[event.status] || event.status;
+            head.append(title, status);
+            card.append(head);
+            const detail = document.createElement('p');
+            detail.textContent = '区域：' + (event.areaIds || []).map(id => '#' + id).join('、');
+            if (event.type === 'geode') {
+                const remaining = Object.values(event.stockByArea || {}).reduce((sum, value) => sum + value, 0);
+                detail.textContent += ' · 剩余储量 ' + remaining;
+            } else if (event.type === 'crystallization') {
+                detail.textContent += ' · 覆盖 ' + event.areaIds.length + '/' + event.maxAreaCount + ' 区域';
+            } else if (event.type === 'energyCore') {
+                detail.textContent += ' · 红方进度 ' + event.progress.red + '/3 · 蓝方进度 ' + event.progress.blue + '/3';
+                if (event.status === 'silent') detail.textContent += ' · 活跃期到来后进入启动准备';
+                if (event.status === 'preparing') detail.textContent += ' · 预计第 ' + event.availableAtRound + ' 轮开放投资';
+                if (event.activationPending) detail.textContent += ' · 激活将在完整轮次结算时判定';
+                if (event.status === 'running') {
+                    detail.textContent += ' · 归属' + (event.owner === 'red' ? '红方' : '蓝方') +
+                        ' · 每完整轮次 +2 源质 · 剩余 ' + event.roundsRemaining + ' 轮';
+                }
+                if (event.status === 'dormant') detail.textContent += ' · 本局不再启动';
+            } else if (event.type === 'probe') {
+                detail.textContent += ' · 回收倒计时 ' + event.roundsRemaining + ' 轮';
+            }
+            card.append(detail);
+
+            const areaId = event.areaIds?.[0];
+            const stableOwner = campaign.stableOwnerByArea?.[areaId];
+            const essence = campaign.sourceEssence[side];
+            let action = null;
+            if (event.type === 'energyCore' && event.status === 'available') {
+                action = document.createElement('button');
+                action.type = 'button';
+                action.className = 'button button-secondary';
+                action.dataset.campaignWorldAction = 'invest';
+                action.dataset.eventId = String(event.id);
+                action.textContent = event.progress[side] >= 3
+                    ? '本方进度已满 · 等待结算'
+                    : '投入 2 源质 · 增加 1 点进度';
+                action.disabled = !humanTurn || stableOwner !== side || essence < 2 || event.progress[side] >= 3;
+                action.title = stableOwner !== side ? '需要稳定控制能源核心所在区域'
+                    : event.progress[side] >= 3 ? '本方激活进度已达到上限'
+                        : essence < 2 ? '至少需要 2 点源质' : '';
+            } else if (event.type === 'probe' && event.status === 'landed') {
+                action = document.createElement('button');
+                action.type = 'button';
+                action.className = 'button button-secondary';
+                action.dataset.campaignWorldAction = 'recover';
+                action.dataset.eventId = String(event.id);
+                action.textContent = '支付 1 源质 · 回收并获得 5 源质';
+                action.disabled = !humanTurn || stableOwner !== side || essence < 1;
+                action.title = stableOwner !== side ? '需要稳定控制残骸所在区域' : essence < 1 ? '至少需要 1 点源质' : '';
+            }
+            if (action) card.append(action);
+            list.append(card);
+        }
+        if (!events.length) {
+            const empty = document.createElement('p');
+            empty.className = 'campaign-world-empty';
+            empty.textContent = '尚无活动中的世界事件。';
+            list.append(empty);
+        }
+    }
+
+    const log = document.getElementById('campaign-world-log');
+    if (log) {
+        log.replaceChildren();
+        const eventNames = { geode: '地脉喷涌', crystallization: '晶化蔓延', energyCore: '远古能源核心', probe: '坠落探测器' };
+        const logLabels = {
+            preview: '出现预告', spawned: '正式发生', expanded: '区域扩张', decayed: '区域消退',
+            'resource-extracted': '提取源质', 'core-invested': '投入源质', 'core-activated': '设施激活',
+            'core-income': '设施收益', 'core-preparing': '进入启动准备',
+            'core-activation-pending': '达到激活门槛，等待结算', 'core-activated': '设施激活',
+            'probe-recovered': '探测器回收', 'intel-granted': '获得专属情报', ended: '事件结束',
+            'phase-changed': '世界阶段变化', skipped: '事件跳过', dissolving: '资源耗尽',
+            'control-changed': '区域稳定控制方变化', 'decay-started': '进入消退阶段',
+            available: '设施开放投资', dormant: '设施进入休眠'
+        };
+        for (const entry of (world?.eventLog || []).slice(-5).reverse()) {
+            const item = document.createElement('li');
+            let detail = '';
+            if (Number.isSafeInteger(entry.detail?.areaId)) detail += ' · 区域 #' + entry.detail.areaId;
+            if (Number.isSafeInteger(entry.detail?.amount)) detail += ' · ' + (entry.detail.owner === 'blue' ? '蓝方' : '红方') + ' +' + entry.detail.amount + ' 源质';
+            if (entry.type === 'control-changed') {
+                const ownerLabel = value => value === 'red' ? '红方' : value === 'blue' ? '蓝方' : '中立';
+                detail += ' · ' + ownerLabel(entry.detail.from) + ' → ' + ownerLabel(entry.detail.to);
+            }
+            if (entry.detail?.reason) detail += ' · ' + entry.detail.reason;
+            if (entry.type === 'phase-changed' && entry.detail?.label) detail = ' · 进入' + entry.detail.label;
+            item.textContent = '第 ' + entry.round + ' 轮 · ' +
+                (eventNames[entry.eventType] || '世界') + ' · ' + (logLabels[entry.type] || entry.type) + detail;
+            log.append(item);
+        }
+        if (!log.children.length) {
+            const item = document.createElement('li');
+            item.textContent = '世界记录将在事件预告或阶段变化时出现。';
+            log.append(item);
+        }
+    }
+}
+
 function renderFrontierScoreHUD() {
     const territories = activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
     const visible = Boolean(territories && gamePhase === 'playing');
@@ -1426,6 +1862,7 @@ function updateUI() {
     renderClockHUD();
     renderDecisionClockHUD();
     renderFrontierScoreHUD();
+    renderCampaignHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
     const currentMode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
@@ -1438,8 +1875,10 @@ function updateUI() {
     if (modeIndicator) {
         const mode = getMatchMode(activeMatchConfig || { players: { red: { control: 'human' }, blue: { control: 'human' } } });
         const matchTypeLabel = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
-        modeIndicator.textContent = activeModeConfig?.modeId === 'quick'
-            ? `快攻模式 · ${matchTypeLabel}`
+        modeIndicator.textContent = activeModeConfig?.modeId === 'campaign'
+            ? '战役模式 · 双人对战'
+            : activeModeConfig?.modeId === 'quick'
+                ? `快攻模式 · ${matchTypeLabel}`
             : activeModeConfig?.modeId === 'frontier'
                 ? `边境争夺 · ${matchTypeLabel}`
                 : activeModeConfig?.modeId === 'single-trunk'
@@ -2616,6 +3055,9 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
     blueBaseId = null;
     selectedNodeId = null;
     legalAreaIds = new Set();
+    campaignItemTargeting = null;
+    campaignItemStatusMessage = '道具不消耗回合。选择道具后，在地图上指定目标。';
+    campaignItemStatusState = 'info';
     hoverAreaId = null;
     presentation.cancel();
     audio.stopAll();
@@ -2690,6 +3132,152 @@ resultRematchBtn.addEventListener('click', () => {
         matchLifecycle.current?.config?.clock ?? null, activeModeConfig);
 });
 
+function beginCampaignItemTargeting(itemId) {
+    if (activeModeConfig?.modeId !== 'campaign' || gamePhase !== 'playing' ||
+        isPaused || isAnimating || isAIThinking || isAIPlayer(game.currentTurn)) return;
+    const definition = CAMPAIGN_ITEM_UI.find(item => item.id === itemId);
+    if (!definition || ['fragment', 'accelerate'].includes(itemId)) return;
+    campaignItemTargeting = { itemId, targetNodeId: null, selectedAreaIds: [] };
+    selectedNodeId = null;
+    setCampaignItemStatus('请在地图上选择《' + definition.name + '》的目标。', 'info');
+    renderGame();
+    updateUI();
+}
+
+function cancelCampaignItemTargeting() {
+    if (!campaignItemTargeting) return;
+    campaignItemTargeting = null;
+    setCampaignItemStatus('已取消道具部署。', 'info');
+    renderGame();
+    updateUI();
+}
+
+function handleCampaignItemMapTarget(areaId, clickedNode) {
+    if (!campaignItemTargeting) return;
+    const itemId = campaignItemTargeting.itemId;
+    const snapshot = ruleset.getTacticalSnapshot(game);
+    if (itemId === 'thorn' || itemId === 'seal') {
+        if (!clickedNode) {
+            setCampaignItemStatus('请直接点击地图上的节点，而不是区域空白处。', 'warning');
+            updateUI();
+            return;
+        }
+        if (itemId === 'thorn') {
+            if (clickedNode.owner !== game.currentTurn) {
+                setCampaignItemStatus('《荆棘》只能附着于己方节点。', 'warning');
+                updateUI();
+                return;
+            }
+            if (snapshot.nodeItems[clickedNode.id]) {
+                setCampaignItemStatus('该节点已经占用长期道具槽位。', 'warning');
+                updateUI();
+                return;
+            }
+        } else {
+            if (clickedNode.owner === game.currentTurn) {
+                setCampaignItemStatus('《封印》必须指定敌方节点。', 'warning');
+                updateUI();
+                return;
+            }
+            if (snapshot.sealedNodes[clickedNode.id]) {
+                setCampaignItemStatus('该节点当前已经处于封印状态。', 'warning');
+                updateUI();
+                return;
+            }
+        }
+        campaignItemTargeting.targetNodeId = clickedNode.id;
+        setCampaignItemStatus('已选择节点 #' + clickedNode.id + '。确认后立即生效，不会改变回合。', 'info');
+    } else if (itemId === 'ambush') {
+        if (game.getAliveNodes().some(node => node.areaId === areaId)) {
+            setCampaignItemStatus('《伏击》只能布置在没有存活节点的空区域。', 'warning');
+            updateUI();
+            return;
+        }
+        if (snapshot.traps[areaId]) {
+            setCampaignItemStatus('该区域已经存在陷阱。', 'warning');
+            updateUI();
+            return;
+        }
+        campaignItemTargeting.selectedAreaIds = [areaId];
+        setCampaignItemStatus('已选择空区域 #' + areaId + '。陷阱触发一次后自动消耗。', 'info');
+    } else if (itemId === 'forbidden-zone') {
+        const existingBlock = snapshot.areaEffects.some(effect =>
+            effect.areaIds.includes(areaId) && effect.effects?.growthBlockedFor?.length
+        );
+        if (existingBlock) {
+            setCampaignItemStatus('该区域已经受到禁止生长效果影响，不能重复覆盖。', 'warning');
+            updateUI();
+            return;
+        }
+        campaignItemTargeting.selectedAreaIds =
+            campaignItemTargeting.selectedAreaIds[0] === areaId ? [] : [areaId];
+        setCampaignItemStatus(campaignItemTargeting.selectedAreaIds.length
+            ? '已选择区域 #' + areaId + '。确认后双方都无法在该区域新生长。'
+            : '已取消区域选择，请重新指定禁区范围。', 'info');
+    }
+    renderGame();
+    updateUI();
+}
+
+function confirmCampaignItemUse() {
+    if (!campaignItemTargeting || activeModeConfig?.modeId !== 'campaign') return;
+    const pending = campaignItemTargeting;
+    const config = ruleset.getTacticalConfig();
+    const result = ruleset.useItem({
+        itemId: pending.itemId,
+        owner: game.currentTurn,
+        gameState: game,
+        targetNodeId: pending.targetNodeId,
+        targetAreaIds: pending.selectedAreaIds,
+        cost: config.itemCosts[pending.itemId],
+        expiresAfterRounds: config.forbiddenZoneDurationRounds
+    });
+    if (!result.ok) {
+        setCampaignItemStatus(result.reason, 'warning');
+        showFeedback('道具未能使用：' + result.reason, 'warning');
+        updateUI();
+        return;
+    }
+    const itemName = CAMPAIGN_ITEM_UI.find(item => item.id === pending.itemId)?.name || pending.itemId;
+    campaignItemTargeting = null;
+    selectedNodeId = null;
+    setCampaignItemStatus('《' + itemName + '》已部署 · 消耗 ' + result.cost + ' 点源质。回合未改变。', 'success');
+    renderGame();
+    updateUI();
+    showFeedback('《' + itemName + '》部署成功，消耗 ' + result.cost + ' 点源质；当前回合保持不变。', 'success', 2600);
+}
+
+document.querySelectorAll('[data-campaign-item]').forEach(button => {
+    button.addEventListener('click', () => {
+        const itemId = button.dataset.campaignItem;
+        if (campaignItemTargeting?.itemId === itemId) cancelCampaignItemTargeting();
+        else beginCampaignItemTargeting(itemId);
+    });
+});
+document.getElementById('campaign-item-cancel')?.addEventListener('click', cancelCampaignItemTargeting);
+document.getElementById('campaign-item-confirm')?.addEventListener('click', confirmCampaignItemUse);
+document.getElementById('campaign-world-events')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-campaign-world-action]');
+    if (!button || activeModeConfig?.modeId !== 'campaign' || !game || game.isGameOver) return;
+    const eventId = Number(button.dataset.eventId);
+    if (!Number.isSafeInteger(eventId)) return;
+    const options = { eventId, side: game.currentTurn, gameState: game };
+    const result = button.dataset.campaignWorldAction === 'invest'
+        ? ruleset.investEnergyCore(options)
+        : ruleset.recoverProbe(options);
+    if (!result.ok) {
+        showFeedback(result.reason || '世界事件操作失败。', 'warning');
+        return;
+    }
+    if (button.dataset.campaignWorldAction === 'invest') {
+        showFeedback('投资成功：消耗 2 点源质，激活进度增加 1。', 'success', 2200);
+    } else {
+        showFeedback('探测器回收成功：净获得 4 点源质，并获得下一次事件情报。', 'success', 2600);
+    }
+    updateUI();
+    renderGame();
+});
+
 // ==========================================
 // 画布点击事件
 // ==========================================
@@ -2749,6 +3337,9 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         gamePhase = 'playing';
         generateRootNodesInArea(redBaseId, 'red');
         generateRootNodesInArea(blueBaseId, 'blue');
+        if (activeModeConfig?.modeId === 'campaign') {
+            ruleset.initializeCampaign(game, redBaseId, blueBaseId);
+        }
         matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
         decisionClock?.startTurn(game.currentTurn);
         matchTracker = MatchTracker.start(game, activeMatchConfig || readSetupConfig());
@@ -2756,7 +3347,9 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
             rulesetId: matchLifecycle.current?.rulesetId || 'classic',
             rulesetVersion: rulesetRegistry.get(matchLifecycle.current?.rulesetId || 'classic').rulesVersion
         });
-        undoManager = new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
+        undoManager = activeModeConfig?.modeId === 'campaign'
+            ? null
+            : new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
         selectedNodeId = null;
         renderGame();
         updateUI();
@@ -2775,6 +3368,11 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         const dx = node.x - x;
         const dy = node.y - y;
         if ((dx * dx + dy * dy) <= 256) { clickedNode = node; break; }
+    }
+
+    if (campaignItemTargeting) {
+        handleCampaignItemMapTarget(clickedAreaId, clickedNode);
+        return;
     }
 
     // A highlighted enemy-occupied area is a valid attack destination.
@@ -2856,6 +3454,8 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
 pauseBtn.addEventListener('click', () => {
     if (gamePhase !== 'playing' || game.isGameOver || isAnimating || isAIThinking) return;
     isPaused = !isPaused;
+    campaignItemTargeting = null;
+    setCampaignItemStatus('道具部署已取消。', 'info');
     if (isPaused) {
         matchClock?.pause();
         decisionClock?.pause();
@@ -2895,7 +3495,12 @@ menuBtn.addEventListener('click', () => {
     showAppScreen('menu');
 });
 document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !gameScreen.hidden && pauseBtn && !pauseBtn.disabled) pauseBtn.click();
+    if (event.key !== 'Escape') return;
+    if (campaignItemTargeting) {
+        cancelCampaignItemTargeting();
+        return;
+    }
+    if (!gameScreen.hidden && pauseBtn && !pauseBtn.disabled) pauseBtn.click();
 });
 
 function toggleAudioMute() {
@@ -2957,19 +3562,48 @@ function refreshLegalAreaHighlights() {
 
 function renderGame() {
     refreshLegalAreaHighlights();
-    // 将地图拓扑与合法目标区域交给绘制层；规则仍由 RuleEngine 独占。
+    const isCampaign = activeModeConfig?.modeId === 'campaign';
+    const tacticalSnapshot = isCampaign ? ruleset.getTacticalSnapshot(game) : null;
+    let mapOverlay = isCampaign ? ruleset.getMapOverlay(game)
+        : activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
+    if (isCampaign && mapOverlay?.worldEvolution) {
+        const preview = mapOverlay.worldEvolution.preview;
+        const currentSide = ruleset.getPresentationSnapshot(game).currentTurn;
+        const privateAreas = preview?.intelBySide?.[currentSide] || [];
+        const forecastAreas = mapOverlay.worldEvolution.privateForecastBySide?.[currentSide]?.candidateAreaIds || [];
+        const visibleAreas = preview
+            ? (privateAreas.length ? privateAreas : preview.candidateAreaIds || [])
+            : forecastAreas;
+        mapOverlay = {
+            ...mapOverlay,
+            worldEvolution: {
+                ...mapOverlay.worldEvolution,
+                visiblePreviewAreaIds: visibleAreas
+            }
+        };
+    }
+    if (isCampaign && campaignItemTargeting && mapOverlay) {
+        mapOverlay = {
+            ...mapOverlay,
+            tactical: {
+                ...mapOverlay.tactical,
+                targeting: {
+                    itemId: campaignItemTargeting.itemId,
+                    selectedAreaIds: [...campaignItemTargeting.selectedAreaIds]
+                }
+            }
+        };
+    }
     drawer.renderMap(
-        mapAreas,
-        redBaseId,
-        blueBaseId,
-        mapManager.shortEdges || [],
-        legalAreaIds,
-        hoverAreaId,
-        aiTargetAreaId,
-        activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null,
-        mapManager.portals
+        mapAreas, redBaseId, blueBaseId, mapManager.shortEdges || [],
+        legalAreaIds, hoverAreaId, aiTargetAreaId, mapOverlay, mapManager.portals
     );
-    drawer.renderNodes(ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes, mapManager.portals, presentation?.animationState || null, presentation?.combatState || null);
+    drawer.renderNodes(
+        ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
+        mapManager.portals, presentation?.animationState || null, presentation?.combatState || null,
+        tacticalSnapshot, campaignItemTargeting
+    );
+    renderCampaignHUD();
     persistLastMatch();
 }
 // Expose a lightweight startup diagnostic after the game module and UI event
