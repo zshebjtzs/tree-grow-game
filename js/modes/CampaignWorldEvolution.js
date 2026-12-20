@@ -43,6 +43,7 @@ export class CampaignWorldEvolution {
     #eventLog = [];
     #nextEventId = 1;
     #privateIntel = { red: false, blue: false };
+    #lastStableOwners = new Map();
 
     constructor({ mapManager, territoryOwnerByArea, baseAreaIds = [], random = Math.random, config = {} } = {}) {
         if (!mapManager || !Array.isArray(mapManager.areas) || !mapManager.adjacency) {
@@ -314,6 +315,15 @@ export class CampaignWorldEvolution {
         const income = { red: 0, blue: 0 };
         const activeAtStart = [...this.#events.values()].filter(event => event.status !== 'ended');
         for (const event of activeAtStart) {
+            for (const areaId of event.areaIds || []) {
+                const key = event.id + ':' + areaId;
+                const currentOwner = stableOwner(stableOwners, areaId);
+                const previousOwner = this.#lastStableOwners.get(key) || null;
+                if (previousOwner !== currentOwner) {
+                    this.#log('control-changed', event, { areaId, from: previousOwner, to: currentOwner });
+                    this.#lastStableOwners.set(key, currentOwner);
+                }
+            }
             if (event.type === 'geode' && event.status === 'active') {
                 for (const areaId of event.areaIds) {
                     const owner = stableOwner(stableOwners, areaId);
