@@ -1685,12 +1685,16 @@ function renderCampaignWorldPanel() {
     const previewElement = document.getElementById('campaign-world-preview');
     if (previewElement) {
         const preview = world?.preview;
+        const phaseNotice = world?.phasePreview
+            ? '阶段预告：下一完整轮次进入' + world.phasePreview.label + '。'
+            : '';
         if (!preview) {
-            previewElement.textContent = '当前没有待发生的世界事件。世界阶段：' + (world?.phaseLabel || '苏醒期') + '。';
+            previewElement.textContent = phaseNotice || ('当前没有待发生的世界事件。世界阶段：' + (world?.phaseLabel || '苏醒期') + '。');
         } else {
             const privateAreas = preview.intelBySide?.[side] || [];
             const visibleAreas = privateAreas.length ? privateAreas : preview.candidateAreaIds || [];
-            previewElement.textContent = '事件预告：' + preview.label + ' · 预计第 ' + preview.dueRound +
+            previewElement.textContent = phaseNotice + (phaseNotice ? '\\n' : '') +
+                '事件预告：' + preview.label + ' · 预计第 ' + preview.dueRound +
                 ' 完整轮次发生' + (visibleAreas.length ? '\\n候选区域：' + visibleAreas.map(id => '#' + id).join('、') :
                     '\\n候选区域范围暂不公开');
         }
