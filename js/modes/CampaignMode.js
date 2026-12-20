@@ -1,8 +1,9 @@
 /**
- * Campaign sandbox mode identity.
+ * Campaign mode identity and Stage 1 capability boundary.
  *
- * The first prototype is local hot-seat only and intentionally has no
- * AI, persistence, replay, or clock integration.
+ * Campaign currently supports local human-vs-human play only. AI,
+ * persistence, replay and campaign-specific victory objectives are added
+ * in later implementation stages.
  */
 export const CAMPAIGN_MODE = Object.freeze({
     id: 'campaign',
