@@ -506,7 +506,8 @@ export class CampaignRuleset extends ClassicRuleset {
             const territoryIncome = { red: 0, blue: 0 };
             const worldResult = this.#world?.settleFullRound({
                 stableOwners: this.#stableOwners,
-                sourceEssence: this.#sourceEssence
+                sourceEssence: this.#sourceEssence,
+                occupiedNodeAreaIds: gameState.getAliveNodes().map(node => node.areaId)
             });
             for (const areaId of this.#territories.neutralAreaIds) {
                 const owner = this.#stableOwners.get(areaId);
