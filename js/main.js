@@ -1523,7 +1523,7 @@ function renderCampaignHUD() {
 
 const CAMPAIGN_ITEM_UI = Object.freeze([
     { id: 'thorn', name: '荆棘', target: 'node', instruction: '点击一个尚未附着长期道具的己方存活节点。' },
-    { id: 'forbidden-zone', name: '禁区', target: 'areas', instruction: '点击地图上一个或多个相邻区域，形成连续禁区；再次点击可取消选择。' },
+    { id: 'forbidden-zone', name: '禁区', target: 'areas', instruction: '点击一个地图区域指定禁区范围；再次点击可取消选择。' },
     { id: 'ambush', name: '伏击', target: 'area', instruction: '点击一个当前没有存活节点、也没有陷阱的空区域。' },
     { id: 'seal', name: '封印', target: 'node', instruction: '点击一个尚未被封印的敌方存活节点。' },
     { id: 'fragment', name: '断章', target: 'node', instruction: '连锁传播边界与结算顺序尚未明确，暂不开放。' },
@@ -2988,46 +2988,19 @@ function handleCampaignItemMapTarget(areaId, clickedNode) {
         campaignItemTargeting.selectedAreaIds = [areaId];
         setCampaignItemStatus('已选择空区域 #' + areaId + '。陷阱触发一次后自动消耗。', 'info');
     } else if (itemId === 'forbidden-zone') {
-        const selected = campaignItemTargeting.selectedAreaIds;
         const existingBlock = snapshot.areaEffects.some(effect =>
             effect.areaIds.includes(areaId) && effect.effects?.growthBlockedFor?.length
         );
-        if (!selected.includes(areaId) && existingBlock) {
+        if (existingBlock) {
             setCampaignItemStatus('该区域已经受到禁止生长效果影响，不能重复覆盖。', 'warning');
             updateUI();
             return;
         }
-        if (selected.includes(areaId)) {
-            const remaining = selected.filter(id => id !== areaId);
-            if (remaining.length > 1) {
-                const visited = new Set([remaining[0]]);
-                const queue = [remaining[0]];
-                while (queue.length) {
-                    const current = queue.shift();
-                    for (const neighbor of (mapManager.adjacency[current] || [])) {
-                        if (remaining.includes(neighbor) && !visited.has(neighbor)) {
-                            visited.add(neighbor);
-                            queue.push(neighbor);
-                        }
-                    }
-                }
-                if (visited.size !== remaining.length) {
-                    setCampaignItemStatus('移除该区域会使禁区断开。请从边缘区域开始缩小范围。', 'warning');
-                    updateUI();
-                    return;
-                }
-            }
-            campaignItemTargeting.selectedAreaIds = remaining;
-        } else {
-            const adjacent = mapManager.adjacency[areaId] || [];
-            if (selected.length && !selected.some(id => adjacent.includes(id))) {
-                setCampaignItemStatus('禁区需要由相邻区域组成，请选择与当前范围接壤的区域。', 'warning');
-                updateUI();
-                return;
-            }
-            campaignItemTargeting.selectedAreaIds = [...selected, areaId];
-        }
-        setCampaignItemStatus('禁区范围已更新。可以继续添加相邻区域，或再次点击已选区域移除。', 'info');
+        campaignItemTargeting.selectedAreaIds =
+            campaignItemTargeting.selectedAreaIds[0] === areaId ? [] : [areaId];
+        setCampaignItemStatus(campaignItemTargeting.selectedAreaIds.length
+            ? '已选择区域 #' + areaId + '。确认后双方都无法在该区域新生长。'
+            : '已取消区域选择，请重新指定禁区范围。', 'info');
     }
     renderGame();
     updateUI();
