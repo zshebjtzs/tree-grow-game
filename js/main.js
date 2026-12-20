@@ -1772,12 +1772,23 @@ function renderCampaignWorldPanel() {
             preview: '出现预告', spawned: '正式发生', expanded: '区域扩张', decayed: '区域消退',
             'resource-extracted': '提取源质', 'core-invested': '投入源质', 'core-activated': '设施激活',
             'core-income': '设施收益', 'probe-recovered': '探测器回收', ended: '事件结束',
-            'phase-changed': '世界阶段变化', skipped: '事件跳过', dissolving: '资源耗尽'
+            'phase-changed': '世界阶段变化', skipped: '事件跳过', dissolving: '资源耗尽',
+            'control-changed': '区域稳定控制方变化', 'decay-started': '进入消退阶段',
+            available: '设施开放投资', dormant: '设施进入休眠'
         };
         for (const entry of (world?.eventLog || []).slice(-5).reverse()) {
             const item = document.createElement('li');
+            let detail = '';
+            if (Number.isSafeInteger(entry.detail?.areaId)) detail += ' · 区域 #' + entry.detail.areaId;
+            if (Number.isSafeInteger(entry.detail?.amount)) detail += ' · ' + (entry.detail.owner === 'blue' ? '蓝方' : '红方') + ' +' + entry.detail.amount + ' 源质';
+            if (entry.type === 'control-changed') {
+                const ownerLabel = value => value === 'red' ? '红方' : value === 'blue' ? '蓝方' : '中立';
+                detail += ' · ' + ownerLabel(entry.detail.from) + ' → ' + ownerLabel(entry.detail.to);
+            }
+            if (entry.detail?.reason) detail += ' · ' + entry.detail.reason;
+            if (entry.type === 'phase-changed' && entry.detail?.label) detail = ' · 进入' + entry.detail.label;
             item.textContent = '第 ' + entry.round + ' 轮 · ' +
-                (eventNames[entry.eventType] || '世界') + ' · ' + (logLabels[entry.type] || entry.type);
+                (eventNames[entry.eventType] || '世界') + ' · ' + (logLabels[entry.type] || entry.type) + detail;
             log.append(item);
         }
         if (!log.children.length) {
