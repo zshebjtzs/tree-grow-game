@@ -126,7 +126,7 @@ export class CampaignRuleset extends ClassicRuleset {
             throw new TypeError('Campaign requires an initialized map manager');
         }
         this.id = 'campaign';
-        this.rulesVersion = 1;
+        this.rulesVersion = 2;
         this.initialRootCount = 3;
         this.mapManager = options.mapManager;
         this.#minimumBoundaryCoverage = options.minimumBoundaryCoverage ?? 0.5;
@@ -484,6 +484,6 @@ export class CampaignRuleset extends ClassicRuleset {
 
 export const CAMPAIGN_RULESET = Object.freeze({
     id: 'campaign',
-    rulesVersion: 1,
+    rulesVersion: 2,
     createRuntime: options => new CampaignRuleset(options)
 });
