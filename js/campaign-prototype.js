@@ -33,6 +33,7 @@ let game = null;
 let redBaseId = null;
 let blueBaseId = null;
 let generationSeed = null;
+let openingRandom = Math.random;
 let phase = 'select-red';
 let selectedNodeId = null;
 let legalAreaIds = new Set();
@@ -45,9 +46,12 @@ function renderMap() {
     if (!ruleset || !game) return;
     const campaignActive = phase === 'playing' && Boolean(ruleset.territories);
     if (campaignActive) lastSnapshot = ruleset.getCampaignSnapshot(game);
-    const overlay = campaignActive && lastSnapshot
-        ? { ownerByArea: lastSnapshot.stableOwnerByArea }
+    const visibleOwners = campaignActive
+        ? Object.fromEntries(Object.entries(lastSnapshot.controlByArea).map(([id, area]) => [
+            id, area.owner || 'neutral'
+        ]))
         : null;
+    const overlay = visibleOwners ? { ownerByArea: visibleOwners } : null;
     drawer.renderMap(
         mapAreas, redBaseId, blueBaseId, mapManager.shortEdges || [],
         legalAreaIds, hoveredAreaId, null, overlay, mapManager.portals
@@ -77,6 +81,11 @@ function renderHUD() {
     ui.stage.textContent = phase === 'playing' ? '战役沙盒进行中' : '基地部署';
     ui.mapMeta.textContent = AREA_COUNT + ' 个区域 · Seed ' + generationSeed;
     ui.endTurn.disabled = phase !== 'playing';
+    if (lastSnapshot.round > 0) {
+        ui.settlement.textContent = '第 ' + lastSnapshot.round + ' 轮结算：红方 +' +
+            lastSnapshot.lastIncome.red + ' 源质 · 蓝方 +' +
+            lastSnapshot.lastIncome.blue + ' 源质';
+    }
 }
 
 function updateAreaInfo(areaId) {
@@ -105,8 +114,8 @@ function generateRoots(areaId, owner) {
     let attempts = 0;
     while (placed.length < count && attempts < 1200) {
         attempts++;
-        const x = area.center[0] + (Math.random() - 0.5) * 90;
-        const y = area.center[1] + (Math.random() - 0.5) * 90;
+        const x = area.center[0] + (openingRandom() - 0.5) * 90;
+        const y = area.center[1] + (openingRandom() - 0.5) * 90;
         if (mapManager.getAreaAtPoint(x, y) !== areaId) continue;
         if (placed.some(node => Math.hypot(node.x - x, node.y - y) < 20)) continue;
         const node = ruleset.placeRootNode(game, x, y, areaId, owner);
@@ -246,6 +255,7 @@ function handlePointerMove(event) {
 
 function startNewMap() {
     generationSeed = createRandomSeed();
+    openingRandom = createRandom((generationSeed ^ 0x9e3779b9) >>> 0);
     const dimensions = getMapDimensions(AREA_COUNT);
     mapManager = new MapManager(dimensions.width, dimensions.height);
     drawer.setWorldSize(dimensions.width, dimensions.height, AREA_COUNT);
