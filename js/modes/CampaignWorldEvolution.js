@@ -131,10 +131,9 @@ export class CampaignWorldEvolution {
             const max = Math.max(red, blue, 1);
             return Math.abs(red - blue) <= Math.max(2, Math.ceil(max * 0.4));
         });
-        // Prefer fair candidates. If every candidate is already stably held by
-        // the same side, skip rather than spawning an event the other side
-        // cannot reasonably contest.
-        const selected = fair.length ? fair : neutral;
+        // Do not fall back to an obviously one-sided map area. If the map
+        // has no reasonably balanced candidate, this event roll is skipped.
+        const selected = fair;
         const owners = selected.map(id => stableOwner(stableOwners, id));
         if (owners.length && owners.every(owner => owner && owner === owners[0])) return [];
         return selected;
