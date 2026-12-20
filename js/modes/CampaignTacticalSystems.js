@@ -30,7 +30,7 @@ export class CampaignTacticalSystems {
     #nextEffectId = 1;
 
     constructor({ mapManager, territoryOwnerByArea, minimumBoundaryCoverage = 0.5 } = {}) {
-        if (!mapManager || !Array.isArray(mapManager.areas) || !mapManager.portals) {
+        if (!mapManager || !Array.isArray(mapManager.areas)) {
             throw new TypeError('Campaign tactical systems require a generated Voronoi map');
         }
         if (!territoryOwnerByArea || typeof territoryOwnerByArea !== 'object') {
@@ -47,7 +47,7 @@ export class CampaignTacticalSystems {
     }
 
     #buildBoundarySegments() {
-        for (const portal of Object.values(this.#mapManager.portals)) {
+        for (const portal of Object.values(this.#mapManager.portals || {})) {
             const ownerA = this.#territoryOwnerByArea[portal.a1];
             const ownerB = this.#territoryOwnerByArea[portal.a2];
             if (!ownerA || !ownerB || ownerA === ownerB) continue;
