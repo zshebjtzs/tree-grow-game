@@ -64,6 +64,22 @@ test('preview precedes event creation by one full round', () => {
     assert.equal(world.getSnapshot().events.length, 1);
 });
 
+test('energy cores discovered during awakening remain silent until the active phase', () => {
+    const world = createWorld({
+        random: () => 0.99,
+        phaseDurations: { awakening: 2, active: 2, turmoil: 4 }
+    });
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    assert.equal(world.getSnapshot().preview.type, 'energyCore');
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    const core = world.getSnapshot().events.find(event => event.type === 'energyCore');
+    assert.ok(core);
+    assert.equal(core.status, 'silent');
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    assert.equal(world.getSnapshot().phase, 'active');
+    assert.equal(world.getSnapshot().events.find(event => event.id === core.id).status, 'preparing');
+});
+
 test('energy core requires stable control and two-source investment per progress', () => {
     const world = createWorld({ random: () => 0.6 });
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
