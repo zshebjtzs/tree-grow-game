@@ -181,7 +181,10 @@ export class CampaignWorldEvolution {
     }
 
     #schedulePreview(stableOwners) {
-        if (this.#preview || this.#random() >= this.#config.eventChance[this.#phase]) return;
+        const eventWindowEnd = this.#config.phaseDurations.awakening +
+            this.#config.phaseDurations.active + this.#config.phaseDurations.turmoil;
+        if (this.#preview || this.#round >= eventWindowEnd ||
+            this.#random() >= this.#config.eventChance[this.#phase]) return;
         const type = this.#weightedEventType();
         const largeCount = [...this.#events.values()].filter(event =>
             event.type === 'crystallization' && event.status !== 'ended'
@@ -194,7 +197,12 @@ export class CampaignWorldEvolution {
             const start = this.#pick(candidates);
             areaIds = this.#cluster(start, candidates);
         } else if (type === 'probe') {
-            areaIds = unique(Array.from({ length: Math.min(4, candidates.length) }, () => this.#pick(candidates)));
+            const pool = [...candidates];
+            areaIds = [];
+            while (pool.length && areaIds.length < 4) {
+                const index = Math.min(pool.length - 1, Math.floor(this.#random() * pool.length));
+                areaIds.push(pool.splice(index, 1)[0]);
+            }
         } else {
             areaIds = [this.#pick(candidates)];
         }
@@ -418,7 +426,8 @@ export class CampaignWorldEvolution {
                 ? this.#config.phaseDurations.awakening
                 : this.#phase === 'active'
                     ? this.#config.phaseDurations.awakening + this.#config.phaseDurations.active
-                    : null,
+                    : this.#config.phaseDurations.awakening + this.#config.phaseDurations.active +
+                        this.#config.phaseDurations.turmoil,
             events,
             preview,
             eventLog: this.#eventLog.map(entry => clone(entry)),
