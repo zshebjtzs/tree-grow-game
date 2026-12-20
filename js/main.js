@@ -1450,6 +1450,7 @@ function renderCampaignHUD() {
         ' / 蓝 +' + snapshot.incomeBreakdown.blue.territory +
         ' · 特殊区域 红 +' + snapshot.incomeBreakdown.red.specialArea +
         ' / 蓝 +' + snapshot.incomeBreakdown.blue.specialArea);
+    const tacticalSnapshot = ruleset.getTacticalSnapshot(game);
     const areaDetail = document.getElementById('campaign-area-detail');
     if (areaDetail) {
         const area = Number.isSafeInteger(hoverAreaId) ? snapshot.controlByArea[hoverAreaId] : null;
@@ -1462,8 +1463,24 @@ function renderCampaignHUD() {
                 : area.status === 'preliminary' ? '初步控制' : '中立';
             const baseLabel = snapshot.bases.red.areaId === hoverAreaId ? ' · 红方基地'
                 : snapshot.bases.blue.areaId === hoverAreaId ? ' · 蓝方基地' : '';
+            const currentSide = game.currentTurn;
+            const boundary = tacticalSnapshot.boundaryAccess[currentSide]?.byTerritory?.[hoverAreaId];
+            const boundaryLabel = boundary
+                ? '\n本方准入边界：' + (boundary.open ? '开放' : '封锁') +
+                    ' · 覆盖 ' + Math.round(boundary.coverage * 100) + '%'
+                : '';
+            const activeEffects = tacticalSnapshot.areaEffects
+                .filter(effect => effect.areaIds.includes(hoverAreaId))
+                .map(effect => effect.id + '（' +
+                    (effect.effects.growthBlockedFor?.length ? '禁止生长' : '') +
+                    (effect.effects.influenceBonusBySide ? '影响力修正' : '') +
+                    (effect.effects.sourceEssencePerStableArea !== undefined ? '源质收益' : '') +
+                    '）')
+                .join('、');
+            const effectLabel = activeEffects ? '\n特殊区域效果：' + activeEffects : '';
             areaDetail.textContent = '区域 #' + hoverAreaId + ' · ' + territory + ' · ' + control + baseLabel +
-                '\n红方影响力 ' + area.redInfluence + ' · 蓝方影响力 ' + area.blueInfluence;
+                '\n红方影响力 ' + area.redInfluence + ' · 蓝方影响力 ' + area.blueInfluence +
+                boundaryLabel + effectLabel;
         }
     }
 }
