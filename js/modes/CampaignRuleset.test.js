@@ -184,6 +184,16 @@ test('Campaign exposes the world evolution snapshot and keeps its own scenario c
     assert.equal(ruleset.getMapOverlay(game).worldEvolution.phase, 'awakening');
 });
 
+test('Campaign world actions are restricted to the active player turn', () => {
+    const { ruleset, game } = createCampaign();
+    const investment = ruleset.investEnergyCore({ eventId: 1, side: 'blue', gameState: game });
+    const recovery = ruleset.recoverProbe({ eventId: 1, side: 'blue', gameState: game });
+    assert.equal(investment.ok, false);
+    assert.match(investment.reason, /当前回合/);
+    assert.equal(recovery.ok, false);
+    assert.match(recovery.reason, /当前回合/);
+});
+
 test('Campaign Stage 1 has no premature victory condition', () => {
     const { ruleset, game } = createCampaign();
     assert.equal(ruleset.getVictoryResult(game, { owner: 'red', targetAreaId: 6, enemyBaseId: 6 }), null);
