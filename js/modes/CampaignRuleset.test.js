@@ -33,6 +33,12 @@ function createCampaign() {
     return { mapManager, ruleset, game };
 }
 
+function finishTurn(ruleset, game, side) {
+    assert.equal(game.currentTurn, side);
+    ruleset.completePlayerTurn(game, side);
+    game.switchTurn();
+}
+
 test('Campaign mode and ruleset register independently from Classic and Quick', () => {
     const modes = new ModeRegistry();
     const rulesets = new RulesetRegistry();
@@ -43,12 +49,15 @@ test('Campaign mode and ruleset register independently from Classic and Quick', 
     assert.equal(mode.name, '战役模式');
     assert.equal(mode.aiProviderId, undefined);
     assert.equal(mode.capabilities.persistence, false);
+    assert.equal(mode.capabilities.maxAISides, 0);
     assert.ok(runtime instanceof CampaignRuleset);
 });
 
-test('Campaign partitions home territory by polygon area and leaves a neutral region', () => {
-    const { ruleset } = createCampaign();
-    const snapshot = ruleset.getCampaignSnapshot(new GameState());
+test('Campaign partitions fixed home territories by polygon area and records separate bases', () => {
+    const { ruleset, game } = createCampaign();
+    const snapshot = ruleset.getCampaignSnapshot(game);
+    assert.equal(ruleset.bases.red.areaId, 1);
+    assert.equal(ruleset.bases.blue.areaId, 6);
     assert.equal(ruleset.territories.ownerByArea[1], 'red');
     assert.equal(ruleset.territories.ownerByArea[6], 'blue');
     assert.ok(ruleset.territories.neutralAreaIds.length > 0);
@@ -57,24 +66,39 @@ test('Campaign partitions home territory by polygon area and leaves a neutral re
     assert.equal(snapshot.round, 0);
 });
 
-test('Campaign confirms stable control only after both sides complete a later turn', () => {
+test('Campaign confirms initial stable control after both sides complete a later turn', () => {
     const { ruleset, game } = createCampaign();
-    const areaId = 2;
     const before = ruleset.getCampaignSnapshot(game);
-    assert.notEqual(before.controlByArea[areaId].status, 'stable');
+    assert.notEqual(before.controlByArea[2].status, 'stable');
 
-    // The initial red root gives red a qualifying influence over area 2.
-    ruleset.completePlayerTurn(game, 'red');
-    game.switchTurn();
-    ruleset.completePlayerTurn(game, 'blue');
-    let snapshot = ruleset.getCampaignSnapshot(game);
-    assert.equal(snapshot.controlByArea[areaId].status, 'stable');
+    finishTurn(ruleset, game, 'red');
+    const afterRed = ruleset.getCampaignSnapshot(game);
+    assert.notEqual(afterRed.controlByArea[2].status, 'stable');
+    finishTurn(ruleset, game, 'blue');
+
+    const snapshot = ruleset.getCampaignSnapshot(game);
+    assert.equal(snapshot.controlByArea[2].status, 'stable');
     assert.equal(snapshot.round, 1);
     assert.equal(snapshot.sourceEssence.red, 3);
     assert.equal(snapshot.sourceEssence.blue, 3);
+    assert.deepEqual(snapshot.incomeBreakdown.red, { base: 2, territory: 1, total: 3 });
+    assert.deepEqual(snapshot.incomeBreakdown.blue, { base: 2, territory: 1, total: 3 });
 });
 
-test('Campaign does not stack same-side influence and only stable neutral areas generate income', () => {
+test('The action that first creates stable-control conditions does not count toward confirmation', () => {
+    const { ruleset, game } = createCampaign();
+    const child = game.addNode(1, 250, 50, 3, 'red');
+    assert.ok(child);
+
+    finishTurn(ruleset, game, 'red');
+    finishTurn(ruleset, game, 'blue');
+    assert.notEqual(ruleset.getCampaignSnapshot(game).controlByArea[3].status, 'stable');
+
+    finishTurn(ruleset, game, 'red');
+    assert.equal(ruleset.getCampaignSnapshot(game).controlByArea[3].status, 'stable');
+});
+
+test('Campaign influence uses the strongest same-side node rather than stacking', () => {
     const mapManager = createMap();
     const ruleset = new CampaignRuleset({ mapManager });
     const game = new GameState();
@@ -88,7 +112,18 @@ test('Campaign does not stack same-side influence and only stable neutral areas 
     assert.equal(snapshot.sourceEssence.red, 0);
 });
 
-test('Campaign never ends through Classic root destruction or base invasion', () => {
+test('Only stable-controlled neutral areas produce source essence income', () => {
+    const { ruleset, game } = createCampaign();
+    finishTurn(ruleset, game, 'red');
+    finishTurn(ruleset, game, 'blue');
+    const snapshot = ruleset.getCampaignSnapshot(game);
+    assert.equal(snapshot.incomeBreakdown.red.territory, 1);
+    assert.equal(snapshot.incomeBreakdown.blue.territory, 1);
+    assert.equal(snapshot.territories.ownerByArea[2], 'neutral');
+    assert.equal(snapshot.territories.ownerByArea[5], 'neutral');
+});
+
+test('Campaign Stage 1 has no premature victory condition', () => {
     const { ruleset, game } = createCampaign();
     assert.equal(ruleset.getVictoryResult(game, { owner: 'red', targetAreaId: 6, enemyBaseId: 6 }), null);
 });
