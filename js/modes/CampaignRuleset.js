@@ -427,6 +427,9 @@ export class CampaignRuleset extends ClassicRuleset {
 
     investEnergyCore({ eventId, side, gameState } = {}) {
         if (!this.#world || !gameState) return { ok: false, reason: '战役世界尚未初始化' };
+        if (!SIDES.includes(side) || gameState.currentTurn !== side || gameState.isGameOver) {
+            return { ok: false, reason: '只有当前回合的玩家可以投资能源核心' };
+        }
         const result = this.#world.investEnergyCore({
             eventId, side, stableOwners: this.#stableOwners, sourceEssence: this.#sourceEssence
         });
@@ -435,6 +438,9 @@ export class CampaignRuleset extends ClassicRuleset {
 
     recoverProbe({ eventId, side, gameState } = {}) {
         if (!this.#world || !gameState) return { ok: false, reason: '战役世界尚未初始化' };
+        if (!SIDES.includes(side) || gameState.currentTurn !== side || gameState.isGameOver) {
+            return { ok: false, reason: '只有当前回合的玩家可以回收探测器' };
+        }
         const result = this.#world.recoverProbe({
             eventId, side, stableOwners: this.#stableOwners, sourceEssence: this.#sourceEssence
         });
