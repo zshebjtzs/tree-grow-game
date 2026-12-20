@@ -1746,7 +1746,11 @@ function renderCampaignWorldPanel() {
                 if (event.status === 'silent') detail.textContent += ' · 活跃期到来后进入启动准备';
                 if (event.status === 'preparing') detail.textContent += ' · 预计第 ' + event.availableAtRound + ' 轮开放投资';
                 if (event.activationPending) detail.textContent += ' · 激活将在完整轮次结算时判定';
-                if (event.status === 'running') detail.textContent += ' · 剩余 ' + event.roundsRemaining + ' 轮';
+                if (event.status === 'running') {
+                    detail.textContent += ' · 归属' + (event.owner === 'red' ? '红方' : '蓝方') +
+                        ' · 每完整轮次 +2 源质 · 剩余 ' + event.roundsRemaining + ' 轮';
+                }
+                if (event.status === 'dormant') detail.textContent += ' · 本局不再启动';
             } else if (event.type === 'probe') {
                 detail.textContent += ' · 回收倒计时 ' + event.roundsRemaining + ' 轮';
             }
