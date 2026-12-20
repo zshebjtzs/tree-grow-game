@@ -27,11 +27,11 @@ The map is modeled as a graph of adjacent regions, while each player's territory
 
 - **Local PvP:** Two players take turns on the same device.
 - **PvE:** Play against an AI opponent with six difficulty levels: Beginner, Easy, Normal, Advanced, Hard, and Expert.
-- **Procedural maps:** Each match generates 50 Voronoi regions. Shared boundaries determine region connectivity.
+- **Procedural maps:** Maps use Voronoi regions. Standard matches default to 50 regions, while Campaign uses 100. Shared boundaries determine region connectivity.
 - **Tree-based expansion:** Each side starts with three root nodes and gradually builds branches, forks, and fortresses.
 - **Structural combat:** Attacks are resolved according to the target node and its ancestor branch structure. They may destroy entire branches or trigger freezing effects.
 - **AI decision analysis:** The AI combines tactical proofs, structural risk assessment, and multi-ply search, and provides decision explanations and search information.
-- **Multiple game modes:** Classic, Quick, Single Trunk, and Frontier offer distinct growth and competitive pacing. Single Trunk adds opposite-edge base placement and one extra protection for each root.
+- **Multiple game modes:** Classic, Quick, Single Trunk, Frontier, and Campaign offer distinct strategic experiences. Campaign Stage 1 is integrated into the main match flow with a 100-region map, fixed home territories, regional control, and source-essence income; it currently supports local PvP. Single Trunk adds opposite-edge base placement and one extra protection for each root.
 - **Match management:** Pause, save, load, match results, statistics, and rematches are supported.
 - **Multiple platforms:** Play through GitHub Pages, run the browser offline package, or use the Windows desktop application.
 
