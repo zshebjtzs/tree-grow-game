@@ -262,7 +262,8 @@ export class CampaignWorldEvolution {
             event = {
                 id, type: 'energyCore', status: silent ? 'silent' : 'preparing', areaIds,
                 availableAtRound: silent ? null : this.#round + 1,
-                progress: { red: 0, blue: 0 }, owner: null, roundsRemaining: 0, activatedOnce: false
+                progress: { red: 0, blue: 0 }, owner: null, roundsRemaining: 0,
+                activatedOnce: false, activationPending: false
             };
         } else {
             event = { id, type: 'probe', status: 'landed', areaIds, roundsRemaining: 6, intelForSide: null };
@@ -383,6 +384,25 @@ export class CampaignWorldEvolution {
         if (onIncome) onIncome(Object.freeze({ ...income }));
         else for (const side of SIDES) sourceEssence[side] += income[side];
 
+        // Activation is resolved at the full-round boundary, after the final
+        // stable-control snapshot is known. A newly activated core starts
+        // paying from the next full round, never retroactively.
+        for (const event of activeAtStart) {
+            if (event.type !== 'energyCore' || event.status !== 'available' || !event.activationPending) continue;
+            const controller = stableOwner(stableOwners, event.areaIds[0]);
+            const qualifiedSides = SIDES.filter(side => event.progress[side] >= 3);
+            if (controller && qualifiedSides.includes(controller)) {
+                event.status = 'running';
+                event.owner = controller;
+                event.roundsRemaining = 5;
+                event.activationPending = false;
+                this.#log('core-activated', event, {
+                    owner: controller, rounds: 5, incomePerRound: 2,
+                    qualifiedSides: [...qualifiedSides]
+                });
+            }
+        }
+
         // 3. Only after income is credited do finite stock and timers advance.
         for (const { event, areaId } of geodeExtractions) {
             event.stockByArea[areaId]--;
@@ -449,16 +469,18 @@ export class CampaignWorldEvolution {
         const owner = stableOwner(stableOwners, event.areaIds[0]);
         if (owner !== side) return { ok: false, reason: '只有稳定控制能源核心所在区域的一方可以投资' };
         if (!sourceEssence || sourceEssence[side] < 2) return { ok: false, reason: '至少需要 2 点源质才能投资' };
+        if (event.progress[side] >= 3) return { ok: false, reason: '本方激活进度已达到上限' };
         sourceEssence[side] -= 2;
         event.progress[side]++;
         this.#log('core-invested', event, { side, cost: 2, progress: event.progress[side] });
         if (event.progress[side] >= 3) {
-            event.status = 'running';
-            event.owner = side;
-            event.roundsRemaining = 5;
-            this.#log('core-activated', event, { owner: side, rounds: 5, incomePerRound: 2 });
+            event.activationPending = true;
+            this.#log('core-activation-pending', event, { side, progress: 3 });
         }
-        return { ok: true, cost: 2, progress: event.progress[side], status: event.status };
+        return {
+            ok: true, cost: 2, progress: event.progress[side],
+            status: event.status, activationPending: event.activationPending
+        };
     }
 
     recoverProbe({ eventId, side, stableOwners, sourceEssence } = {}) {
