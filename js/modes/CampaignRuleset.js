@@ -504,30 +504,37 @@ export class CampaignRuleset extends ClassicRuleset {
         this.#roundSides.add(completedSide);
         if (this.#roundSides.size === SIDES.length) {
             const territoryIncome = { red: 0, blue: 0 };
-            const worldResult = this.#world?.settleFullRound({
-                stableOwners: this.#stableOwners,
-                sourceEssence: this.#sourceEssence,
-                occupiedNodeAreaIds: gameState.getAliveNodes().map(node => node.areaId)
-            });
+            const specialAreaIncome = { red: 0, blue: 0 };
             for (const areaId of this.#territories.neutralAreaIds) {
                 const owner = this.#stableOwners.get(areaId);
                 if (owner) territoryIncome[owner]++;
             }
             for (const side of SIDES) {
-                const baseIncome = 2;
-                const specialAreaIncome = this.#tactical?.getIncomeBonus(side, this.#stableOwners) || 0;
-                const worldEventIncome = worldResult?.income?.[side] || 0;
-                const total = baseIncome + territoryIncome[side] + specialAreaIncome + worldEventIncome;
-                this.#sourceEssence[side] += baseIncome + territoryIncome[side] + specialAreaIncome;
-                this.#lastIncome[side] = total;
-                this.#incomeBreakdown[side] = {
-                    base: baseIncome,
-                    territory: territoryIncome[side],
-                    specialArea: specialAreaIncome,
-                    worldEvent: worldEventIncome,
-                    total
-                };
+                specialAreaIncome[side] = this.#tactical?.getIncomeBonus(side, this.#stableOwners) || 0;
             }
+            const applyRoundIncome = worldEventIncome => {
+                for (const side of SIDES) {
+                    const baseIncome = 2;
+                    const eventIncome = worldEventIncome?.[side] || 0;
+                    const total = baseIncome + territoryIncome[side] + specialAreaIncome[side] + eventIncome;
+                    this.#sourceEssence[side] += total;
+                    this.#lastIncome[side] = total;
+                    this.#incomeBreakdown[side] = {
+                        base: baseIncome,
+                        territory: territoryIncome[side],
+                        specialArea: specialAreaIncome[side],
+                        worldEvent: eventIncome,
+                        total
+                    };
+                }
+            };
+            const worldResult = this.#world?.settleFullRound({
+                stableOwners: this.#stableOwners,
+                sourceEssence: this.#sourceEssence,
+                occupiedNodeAreaIds: gameState.getAliveNodes().map(node => node.areaId),
+                onIncome: applyRoundIncome
+            });
+            if (!worldResult) applyRoundIncome({ red: 0, blue: 0 });
             this.#round++;
             this.#tactical?.completeFullRound();
             this.#roundSides.clear();
