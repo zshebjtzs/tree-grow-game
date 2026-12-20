@@ -148,6 +148,25 @@ test('probe recovery requires stable control and grants a one-time net reward', 
     assert.equal(world.getSnapshot().events.find(event => event.id === probe.id).status, 'ended');
 });
 
+test('probe recovery grants candidate-area intel for the next unannounced event preview', () => {
+    const world = createWorld({ random: () => 0.4 });
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    const probe = world.getSnapshot().events.find(event => event.type === 'probe');
+    assert.ok(probe);
+    const essence = { red: 2, blue: 0 };
+    const recovered = world.recoverProbe({
+        eventId: probe.id, side: 'red', stableOwners: { [probe.areaIds[0]]: 'red' }, sourceEssence: essence
+    });
+    assert.equal(recovered.ok, true);
+    world.settleFullRound({ stableOwners: {}, sourceEssence: essence });
+    const preview = world.getSnapshot().preview;
+    assert.ok(preview);
+    assert.deepEqual(preview.candidateAreaIds, []);
+    assert.ok(preview.intelBySide.red.length > 0);
+    assert.equal(preview.intelBySide.blue.length, 0);
+});
+
 test('energy-core income runs for five full rounds and then stops', () => {
     const world = createWorld({ random: () => 0.6 });
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
