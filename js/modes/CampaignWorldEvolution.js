@@ -410,8 +410,11 @@ export class CampaignWorldEvolution {
         event.status = 'ended';
         event.endedReason = '已回收';
         event.areaIds = [];
-        this.#privateIntel[side] = true;
+        const previewUpdated = Boolean(this.#preview);
+        if (this.#preview) this.#preview.privateIntelFor = side;
+        else this.#privateIntel[side] = true;
         this.#log('probe-recovered', event, { side, cost: 1, reward: 5, netGain: 4, privateIntel: true });
+        this.#log('intel-granted', null, { side, previewUpdated });
         return { ok: true, cost: 1, reward: 5, netGain: 4 };
     }
 
