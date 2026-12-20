@@ -323,13 +323,24 @@ export class CampaignWorldEvolution {
         this.#log('ended', event, { reason });
     }
 
-    settleFullRound({ stableOwners, sourceEssence, occupiedNodeAreaIds = [] } = {}) {
-        if (!sourceEssence || !Number.isSafeInteger(sourceEssence.red) || !Number.isSafeInteger(sourceEssence.blue)) {
-            throw new TypeError('Campaign world settlement requires source-essence balances');
+    settleFullRound({ stableOwners, sourceEssence, occupiedNodeAreaIds = [], onIncome } = {}) {
+        const hasBalances = sourceEssence &&
+            Number.isSafeInteger(sourceEssence.red) && Number.isSafeInteger(sourceEssence.blue);
+        if (!hasBalances && typeof onIncome !== 'function') {
+            throw new TypeError('Campaign world settlement requires source-essence balances or an income callback');
+        }
+        if (onIncome !== undefined && typeof onIncome !== 'function') {
+            throw new TypeError('Campaign world income callback must be a function');
         }
         this.#round++;
         const income = { red: 0, blue: 0 };
+        const geodeExtractions = [];
+        const runningCores = [];
+        const activeProbes = [];
         const activeAtStart = [...this.#events.values()].filter(event => event.status !== 'ended');
+
+        // 1. Capture control transitions and calculate all event income from
+        // the stable-control snapshot before changing stock or lifecycles.
         for (const event of activeAtStart) {
             for (const areaId of event.areaIds || []) {
                 const key = event.id + ':' + areaId;
@@ -346,14 +357,11 @@ export class CampaignWorldEvolution {
                     const stock = event.stockByArea[areaId] || 0;
                     if (owner && stock > 0) {
                         income[owner]++;
-                        event.stockByArea[areaId]--;
-                        this.#log('resource-extracted', event, { areaId, owner, amount: 1, remainingStock: event.stockByArea[areaId] });
+                        geodeExtractions.push({ event, areaId });
+                        this.#log('resource-extracted', event, {
+                            areaId, owner, amount: 1, remainingStock: stock - 1
+                        });
                     }
-                }
-                if (Object.values(event.stockByArea).every(value => value <= 0)) {
-                    event.status = 'dissolving';
-                    event.dissolveAtRound = this.#round + 1;
-                    this.#log('dissolving', event, { reason: '地脉储量耗尽' });
                 }
             } else if (event.type === 'energyCore') {
                 if (event.status === 'preparing' && this.#round >= event.availableAtRound) {
@@ -361,26 +369,57 @@ export class CampaignWorldEvolution {
                     this.#log('available', event);
                 } else if (event.status === 'running' && event.roundsRemaining > 0) {
                     income[event.owner] += 2;
-                    event.roundsRemaining--;
-                    this.#log('core-income', event, { owner: event.owner, amount: 2, roundsRemaining: event.roundsRemaining });
-                    if (event.roundsRemaining === 0) {
-                        event.status = 'dormant';
-                        event.activatedOnce = true;
-                        this.#log('dormant', event, { reason: '运行周期结束' });
-                    }
+                    runningCores.push(event);
+                    this.#log('core-income', event, {
+                        owner: event.owner, amount: 2, roundsRemaining: event.roundsRemaining - 1
+                    });
                 }
             } else if (event.type === 'probe' && event.status === 'landed') {
-                event.roundsRemaining--;
-                if (event.roundsRemaining <= 0) this.#end(event, '生成后六个完整轮次无人回收');
+                activeProbes.push(event);
             }
         }
 
-        for (const event of [...this.#events.values()]) {
-            if (event.status === 'dissolving' && this.#round >= event.dissolveAtRound) this.#end(event, '地脉消退完成');
-            if (event.type === 'crystallization' && event.status !== 'ended') this.#advanceCrystallization(event);
-        }
-        for (const side of SIDES) sourceEssence[side] += income[side];
+        // 2. Settle base, territory, special-area, and world-event income now.
+        if (onIncome) onIncome(Object.freeze({ ...income }));
+        else for (const side of SIDES) sourceEssence[side] += income[side];
 
+        // 3. Only after income is credited do finite stock and timers advance.
+        for (const { event, areaId } of geodeExtractions) {
+            event.stockByArea[areaId]--;
+        }
+        for (const event of activeAtStart) {
+            if (event.type === 'geode' && event.status === 'active' &&
+                Object.values(event.stockByArea).every(value => value <= 0)) {
+                event.status = 'dissolving';
+                event.dissolveAtRound = this.#round + 1;
+                this.#log('dissolving', event, { reason: '地脉储量耗尽' });
+            }
+        }
+        for (const event of runningCores) {
+            event.roundsRemaining--;
+            if (event.roundsRemaining === 0) {
+                event.status = 'dormant';
+                event.activatedOnce = true;
+                this.#log('dormant', event, { reason: '运行周期结束' });
+            }
+        }
+        for (const event of activeProbes) {
+            event.roundsRemaining--;
+            if (event.roundsRemaining <= 0) this.#end(event, '生成后六个完整轮次无人回收');
+        }
+
+        // 4. Advance regional evolution and clean up expired effects.
+        for (const event of [...this.#events.values()]) {
+            if (event.status === 'dissolving' && this.#round >= event.dissolveAtRound) {
+                this.#end(event, '地脉消退完成');
+            }
+            if (event.type === 'crystallization' && event.status !== 'ended') {
+                this.#advanceCrystallization(event);
+            }
+        }
+
+        // 5. Advance the global phase, then spawn and schedule events. Any new
+        // event starts affecting ordinary actions in the following round.
         const previousPhase = this.#phase;
         this.#phase = this.#phaseForRound(this.#round);
         if (previousPhase !== this.#phase) {
