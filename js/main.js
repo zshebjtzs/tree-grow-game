@@ -1709,7 +1709,7 @@ function renderCampaignWorldPanel() {
         const labels = { geode: '地脉喷涌', crystallization: '晶化蔓延', energyCore: '远古能源核心', probe: '坠落探测器' };
         const statusLabels = {
             active: '正在涌现', expanding: '扩张中', decaying: '消退中', dissolving: '储量耗尽 · 待消退',
-            preparing: '启动准备', available: '可以投资', running: '运行中', dormant: '休眠',
+            silent: '沉寂', preparing: '启动准备', available: '可以投资', running: '运行中', dormant: '休眠',
             landed: '等待回收'
         };
         for (const event of events) {
@@ -1779,7 +1779,7 @@ function renderCampaignWorldPanel() {
         const logLabels = {
             preview: '出现预告', spawned: '正式发生', expanded: '区域扩张', decayed: '区域消退',
             'resource-extracted': '提取源质', 'core-invested': '投入源质', 'core-activated': '设施激活',
-            'core-income': '设施收益', 'probe-recovered': '探测器回收', 'intel-granted': '获得专属情报', ended: '事件结束',
+            'core-income': '设施收益', 'core-preparing': '进入启动准备', 'probe-recovered': '探测器回收', 'intel-granted': '获得专属情报', ended: '事件结束',
             'phase-changed': '世界阶段变化', skipped: '事件跳过', dissolving: '资源耗尽',
             'control-changed': '区域稳定控制方变化', 'decay-started': '进入消退阶段',
             available: '设施开放投资', dormant: '设施进入休眠'
