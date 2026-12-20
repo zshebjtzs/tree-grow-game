@@ -3523,6 +3523,17 @@ function renderGame() {
     const tacticalSnapshot = isCampaign ? ruleset.getTacticalSnapshot(game) : null;
     let mapOverlay = isCampaign ? ruleset.getMapOverlay(game)
         : activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
+    if (isCampaign && mapOverlay?.worldEvolution?.preview) {
+        const preview = mapOverlay.worldEvolution.preview;
+        const privateAreas = preview.intelBySide?.[game.currentTurn] || [];
+        mapOverlay = {
+            ...mapOverlay,
+            worldEvolution: {
+                ...mapOverlay.worldEvolution,
+                visiblePreviewAreaIds: privateAreas.length ? privateAreas : preview.candidateAreaIds || []
+            }
+        };
+    }
     if (isCampaign && campaignItemTargeting && mapOverlay) {
         mapOverlay = {
             ...mapOverlay,
