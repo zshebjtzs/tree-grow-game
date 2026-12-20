@@ -4,7 +4,7 @@ import { resolveCombat } from '../game/CombatResolver.js';
 
 class FrontierRuleEngine extends QuickRuleEngine {
     constructor(adjacency, maxFortresses, territoryOwnerByArea) {
-        super({ adjacency }, maxFortresses);
+        super({ adjacency }, maxFortresses, { allowRootRegrowth: true });
         if (!territoryOwnerByArea || typeof territoryOwnerByArea !== 'object' ||
             Array.isArray(territoryOwnerByArea)) {
             throw new TypeError('Frontier AI requires fixed territory ownership');
