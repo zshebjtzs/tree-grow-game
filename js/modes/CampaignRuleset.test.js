@@ -71,7 +71,7 @@ test('Campaign confirms stable control only after both sides complete a later tu
     assert.equal(snapshot.controlByArea[areaId].status, 'stable');
     assert.equal(snapshot.round, 1);
     assert.equal(snapshot.sourceEssence.red, 3);
-    assert.equal(snapshot.sourceEssence.blue, 2);
+    assert.equal(snapshot.sourceEssence.blue, 3);
 });
 
 test('Campaign does not stack same-side influence and only stable neutral areas generate income', () => {
@@ -83,7 +83,7 @@ test('Campaign does not stack same-side influence and only stable neutral areas 
     game.addNode(null, 600, 300, 6, 'blue');
     ruleset.initializeCampaign(game, 1, 6);
     const snapshot = ruleset.getCampaignSnapshot(game);
-    assert.ok(snapshot.controlByArea[1].redInfluence <= 100);
+    assert.ok(snapshot.controlByArea[1].redInfluence > 48 && snapshot.controlByArea[1].redInfluence < 50);
     assert.equal(snapshot.counts.red.stable, 0);
     assert.equal(snapshot.sourceEssence.red, 0);
 });
