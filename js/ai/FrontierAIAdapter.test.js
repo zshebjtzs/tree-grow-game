@@ -30,6 +30,23 @@ test('Frontier AI rejects enemy exclusive territory during candidate validation'
     assert.equal(adapter.ruleEngine.canGrow(game, root, 2).allowed, true);
 });
 
+test('Frontier AI generates ordinary regrowth moves for a root whose first branch was destroyed', () => {
+    const adapter = createAdapter();
+    const game = new GameState();
+    game.currentTurn = 'red';
+    const root = game.addNode(null, 0, 0, 1, 'red');
+    const destroyedBranch = game.addNode(root.id, 10, 0, 2, 'red');
+    game.deleteNodes([destroyedBranch.id]);
+
+    const moves = adapter.generateMoves(game, 'red', { red: 1, blue: 20 });
+    assert.ok(moves.some(move =>
+        move.parentNodeId === root.id && move.targetAreaId === 2
+    ), 'AI should consider the adjacent area as a valid root regrowth target');
+    assert.equal(moves.some(move =>
+        move.parentNodeId === root.id && move.targetAreaId === 3
+    ), false, 'AI must not restore the extended first-root-branch allowance');
+  });
+  
 test('Frontier AI simulation preserves roots and does not use base-destruction victory', () => {
     const adapter = createAdapter();
     const game = new GameState();
