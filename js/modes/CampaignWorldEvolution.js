@@ -208,7 +208,8 @@ export class CampaignWorldEvolution {
         this.#privateIntel = { red: false, blue: false };
         this.#log('preview', { id: null, type }, {
             category: EVENT_LABELS[type],
-            candidateAreaIds: areaIds,
+            candidateAreaIds: preview.privateIntelFor ? [] : areaIds,
+            privateIntelFor: preview.privateIntelFor,
             dueRound: this.#preview.dueRound
         });
     }
@@ -402,7 +403,11 @@ export class CampaignWorldEvolution {
             type: this.#preview.type,
             label: EVENT_LABELS[this.#preview.type],
             dueRound: this.#preview.dueRound,
-            candidateAreaIds: [...this.#preview.candidateAreaIds],
+            candidateAreaIds: this.#preview.privateIntelFor ? [] : [...this.#preview.candidateAreaIds],
+            intelBySide: {
+                red: this.#preview.privateIntelFor === 'red' ? [...this.#preview.candidateAreaIds] : [],
+                blue: this.#preview.privateIntelFor === 'blue' ? [...this.#preview.candidateAreaIds] : []
+            },
             privateIntelFor: this.#preview.privateIntelFor
         } : null;
         return Object.freeze({
