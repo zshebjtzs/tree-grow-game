@@ -1447,7 +1447,9 @@ function renderCampaignHUD() {
         '% · 中立 ' + snapshot.territories.neutralAreaIds.length + ' 区域');
     setText('campaign-income-breakdown',
         '本轮收入：基础 +2；区域控制 红 +' + snapshot.incomeBreakdown.red.territory +
-        ' / 蓝 +' + snapshot.incomeBreakdown.blue.territory);
+        ' / 蓝 +' + snapshot.incomeBreakdown.blue.territory +
+        ' · 特殊区域 红 +' + snapshot.incomeBreakdown.red.specialArea +
+        ' / 蓝 +' + snapshot.incomeBreakdown.blue.specialArea);
     const areaDetail = document.getElementById('campaign-area-detail');
     if (areaDetail) {
         const area = Number.isSafeInteger(hoverAreaId) ? snapshot.controlByArea[hoverAreaId] : null;

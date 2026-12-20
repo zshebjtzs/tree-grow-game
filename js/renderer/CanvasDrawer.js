@@ -325,22 +325,41 @@ export class CanvasDrawer {
             ctx.restore();
         }
         if (frontierTerritories?.tactical?.areaEffects?.length) {
-            const affected = new Set(frontierTerritories.tactical.areaEffects
-                .filter(effect => effect.effects?.growthBlockedFor?.length)
-                .flatMap(effect => effect.areaIds));
+            const effectsByArea = new Map();
+            for (const effect of frontierTerritories.tactical.areaEffects) {
+                for (const areaId of effect.areaIds || []) {
+                    if (!effectsByArea.has(areaId)) effectsByArea.set(areaId, []);
+                    effectsByArea.get(areaId).push(effect);
+                }
+            }
             for (const area of areas) {
-                if (!affected.has(area.id)) continue;
+                const effects = effectsByArea.get(area.id);
+                if (!effects?.length) continue;
+                const blocksGrowth = effects.some(effect => effect.effects?.growthBlockedFor?.length);
+                const changesInfluence = effects.some(effect => effect.effects?.influenceBonusBySide);
+                const changesIncome = effects.some(effect => effect.effects?.sourceEssencePerStableArea !== undefined);
                 ctx.beginPath();
                 ctx.moveTo(area.vertices[0][0], area.vertices[0][1]);
                 for (let i = 1; i < area.vertices.length; i++) ctx.lineTo(area.vertices[i][0], area.vertices[i][1]);
                 ctx.closePath();
-                ctx.fillStyle = 'rgba(168,139,221,.24)';
-                ctx.fill();
-                ctx.strokeStyle = 'rgba(192,166,245,.88)';
+                if (blocksGrowth) {
+                    ctx.fillStyle = 'rgba(168,139,221,.24)';
+                    ctx.fill();
+                }
+                ctx.strokeStyle = blocksGrowth ? 'rgba(192,166,245,.9)'
+                    : changesIncome ? 'rgba(235,190,108,.92)'
+                    : changesInfluence ? 'rgba(105,211,190,.9)' : 'rgba(185,196,205,.75)';
                 ctx.lineWidth = 3;
-                ctx.setLineDash([7, 5]);
+                ctx.setLineDash(blocksGrowth ? [7, 5] : []);
                 ctx.stroke();
                 ctx.setLineDash([]);
+                if (changesIncome || changesInfluence) {
+                    ctx.fillStyle = changesIncome ? '#f0ce91' : '#8ee2d1';
+                    ctx.font = '700 14px system-ui,sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(changesIncome ? '+' : '◇', area.center[0], area.center[1] - 16);
+                }
             }
         }
         if (frontierTerritories?.tactical?.traps) {
