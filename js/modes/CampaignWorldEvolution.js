@@ -43,6 +43,7 @@ export class CampaignWorldEvolution {
     #eventLog = [];
     #nextEventId = 1;
     #privateIntel = { red: false, blue: false };
+    #privateForecastBySide = { red: null, blue: null };
     #lastStableOwners = new Map();
 
     constructor({ mapManager, territoryOwnerByArea, baseAreaIds = [], random = Math.random, config = {} } = {}) {
@@ -268,6 +269,7 @@ export class CampaignWorldEvolution {
         }
         this.#events.set(id, event);
         if (preview.privateIntelFor) event.privateIntelFor = preview.privateIntelFor;
+        this.#privateForecastBySide = { red: null, blue: null };
         this.#log('spawned', event, { areaIds: [...areaIds], privateIntelFor: preview.privateIntelFor });
     }
 
@@ -435,11 +437,28 @@ export class CampaignWorldEvolution {
         event.status = 'ended';
         event.endedReason = '已回收';
         event.areaIds = [];
-        const previewUpdated = Boolean(this.#preview);
-        if (this.#preview) this.#preview.privateIntelFor = side;
-        else this.#privateIntel[side] = true;
+        const previewAlreadyAnnounced = Boolean(this.#preview);
+        if (previewAlreadyAnnounced) {
+            // The current public preview has already been announced. The
+            // reward therefore applies privately to the next not-yet-announced preview.
+            this.#privateIntel[side] = true;
+        } else {
+            const candidates = this.#neutralCandidates(stableOwners);
+            const pool = [...candidates];
+            const candidateAreaIds = [];
+            while (pool.length && candidateAreaIds.length < 3) {
+                const index = Math.min(pool.length - 1, Math.floor(this.#random() * pool.length));
+                candidateAreaIds.push(pool.splice(index, 1)[0]);
+            }
+            const nextPhase = this.#phase === 'awakening' ? '活跃期'
+                : this.#phase === 'active' ? '动荡期' : '后续世界演化';
+            this.#privateForecastBySide[side] = { nextPhase, candidateAreaIds };
+        }
         this.#log('probe-recovered', event, { side, cost: 1, reward: 5, netGain: 4, privateIntel: true });
-        this.#log('intel-granted', null, { side, previewUpdated });
+        this.#log('intel-granted', null, {
+            side, previewAlreadyAnnounced,
+            forecastAreaCount: this.#privateForecastBySide[side]?.candidateAreaIds.length || 0
+        });
         return { ok: true, cost: 1, reward: 5, netGain: 4 };
     }
 
@@ -476,6 +495,7 @@ export class CampaignWorldEvolution {
             events,
             preview,
             pendingIntelBySide: { ...this.#privateIntel },
+            privateForecastBySide: clone(this.#privateForecastBySide),
             eventLog: this.#eventLog.map(entry => clone(entry)),
             config: clone(this.#config)
         });
