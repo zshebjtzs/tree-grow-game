@@ -1500,7 +1500,9 @@ function renderCampaignHUD() {
     if (hud) hud.hidden = !visible;
     if (!visible) {
         const tacticsPanel = document.getElementById('campaign-tactics');
+        const worldPanel = document.getElementById('campaign-world-panel');
         if (tacticsPanel) tacticsPanel.hidden = true;
+        if (worldPanel) worldPanel.hidden = true;
         return;
     }
 
