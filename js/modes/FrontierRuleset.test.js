@@ -111,6 +111,7 @@ test('Frontier root can regrow after its first branch is destroyed, using ordina
     game.currentTurn = 'red';
     const redRoot = game.addNode(null, 10, 0, 1, 'red');
     const firstBranch = game.addNode(redRoot.id, 20, 0, 2, 'red');
+    game.currentTurn = 'blue';
     const blueRoot = game.addNode(null, 190, 0, 20, 'blue');
     const blueAttacker = game.addNode(blueRoot.id, 180, 0, 19, 'blue');
 
