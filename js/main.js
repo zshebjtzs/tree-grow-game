@@ -1729,7 +1729,9 @@ function renderCampaignWorldPanel() {
             const title = document.createElement('strong');
             title.textContent = labels[event.type] || event.type;
             const status = document.createElement('span');
-            status.textContent = statusLabels[event.status] || event.status;
+            status.textContent = event.type === 'energyCore' && event.status === 'available' && event.activationPending
+                ? '等待完整轮次结算激活'
+                : statusLabels[event.status] || event.status;
             head.append(title, status);
             card.append(head);
             const detail = document.createElement('p');
@@ -1743,6 +1745,7 @@ function renderCampaignWorldPanel() {
                 detail.textContent += ' · 红方进度 ' + event.progress.red + '/3 · 蓝方进度 ' + event.progress.blue + '/3';
                 if (event.status === 'silent') detail.textContent += ' · 活跃期到来后进入启动准备';
                 if (event.status === 'preparing') detail.textContent += ' · 预计第 ' + event.availableAtRound + ' 轮开放投资';
+                if (event.activationPending) detail.textContent += ' · 激活将在完整轮次结算时判定';
                 if (event.status === 'running') detail.textContent += ' · 剩余 ' + event.roundsRemaining + ' 轮';
             } else if (event.type === 'probe') {
                 detail.textContent += ' · 回收倒计时 ' + event.roundsRemaining + ' 轮';
@@ -1759,9 +1762,13 @@ function renderCampaignWorldPanel() {
                 action.className = 'button button-secondary';
                 action.dataset.campaignWorldAction = 'invest';
                 action.dataset.eventId = String(event.id);
-                action.textContent = '投入 2 源质 · 增加 1 点进度';
-                action.disabled = !humanTurn || stableOwner !== side || essence < 2;
-                action.title = stableOwner !== side ? '需要稳定控制能源核心所在区域' : essence < 2 ? '至少需要 2 点源质' : '';
+                action.textContent = event.progress[side] >= 3
+                    ? '本方进度已满 · 等待结算'
+                    : '投入 2 源质 · 增加 1 点进度';
+                action.disabled = !humanTurn || stableOwner !== side || essence < 2 || event.progress[side] >= 3;
+                action.title = stableOwner !== side ? '需要稳定控制能源核心所在区域'
+                    : event.progress[side] >= 3 ? '本方激活进度已达到上限'
+                        : essence < 2 ? '至少需要 2 点源质' : '';
             } else if (event.type === 'probe' && event.status === 'landed') {
                 action = document.createElement('button');
                 action.type = 'button';
@@ -1790,7 +1797,9 @@ function renderCampaignWorldPanel() {
         const logLabels = {
             preview: '出现预告', spawned: '正式发生', expanded: '区域扩张', decayed: '区域消退',
             'resource-extracted': '提取源质', 'core-invested': '投入源质', 'core-activated': '设施激活',
-            'core-income': '设施收益', 'core-preparing': '进入启动准备', 'probe-recovered': '探测器回收', 'intel-granted': '获得专属情报', ended: '事件结束',
+            'core-income': '设施收益', 'core-preparing': '进入启动准备',
+            'core-activation-pending': '达到激活门槛，等待结算', 'core-activated': '设施激活',
+            'probe-recovered': '探测器回收', 'intel-granted': '获得专属情报', ended: '事件结束',
             'phase-changed': '世界阶段变化', skipped: '事件跳过', dissolving: '资源耗尽',
             'control-changed': '区域稳定控制方变化', 'decay-started': '进入消退阶段',
             available: '设施开放投资', dormant: '设施进入休眠'
