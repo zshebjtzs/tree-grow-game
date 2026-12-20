@@ -3553,8 +3553,9 @@ function renderGame() {
         : activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
     if (isCampaign && mapOverlay?.worldEvolution) {
         const preview = mapOverlay.worldEvolution.preview;
-        const privateAreas = preview?.intelBySide?.[game.currentTurn] || [];
-        const forecastAreas = mapOverlay.worldEvolution.privateForecastBySide?.[game.currentTurn]?.candidateAreaIds || [];
+        const currentSide = ruleset.getPresentationSnapshot(game).currentTurn;
+        const privateAreas = preview?.intelBySide?.[currentSide] || [];
+        const forecastAreas = mapOverlay.worldEvolution.privateForecastBySide?.[currentSide]?.candidateAreaIds || [];
         const visibleAreas = preview
             ? (privateAreas.length ? privateAreas : preview.candidateAreaIds || [])
             : forecastAreas;
