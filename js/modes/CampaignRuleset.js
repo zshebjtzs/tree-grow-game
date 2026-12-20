@@ -118,6 +118,7 @@ export class CampaignRuleset extends ClassicRuleset {
     #distanceUnit = 1;
     #campaignRuleEngine;
     #tactical = null;
+    #minimumBoundaryCoverage = 0.5;
 
     constructor(options = {}) {
         super({ mapManager: options.mapManager });
@@ -128,6 +129,7 @@ export class CampaignRuleset extends ClassicRuleset {
         this.rulesVersion = 1;
         this.initialRootCount = 3;
         this.mapManager = options.mapManager;
+        this.#minimumBoundaryCoverage = options.minimumBoundaryCoverage ?? 0.5;
         this.#campaignRuleEngine = new RuleEngine(this.mapManager);
         this.#distanceUnit = Math.sqrt(
             (this.mapManager.width * this.mapManager.height) /
@@ -153,7 +155,7 @@ export class CampaignRuleset extends ClassicRuleset {
         this.#tactical = new CampaignTacticalSystems({
             mapManager: this.mapManager,
             territoryOwnerByArea: this.#territories.ownerByArea,
-            minimumBoundaryCoverage: options.minimumBoundaryCoverage ?? 0.5
+            minimumBoundaryCoverage: this.#minimumBoundaryCoverage
         });
         this.#bases = Object.freeze({
             red: Object.freeze({ owner: 'red', areaId: redBaseId, x: redArea.center[0], y: redArea.center[1] }),
