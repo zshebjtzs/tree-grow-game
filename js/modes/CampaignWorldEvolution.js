@@ -215,11 +215,12 @@ export class CampaignWorldEvolution {
             areaIds = [this.#pick(candidates)];
         }
         if (!areaIds.length) return;
+        const privateIntelFor = SIDES.filter(side => this.#privateIntel[side]);
         this.#preview = {
             type,
             dueRound: this.#round + 1,
             candidateAreaIds: areaIds,
-            privateIntelFor: this.#privateIntel.red ? 'red' : this.#privateIntel.blue ? 'blue' : null
+            privateIntelFor
         };
         this.#privateIntel = { red: false, blue: false };
         this.#log('preview', { id: null, type }, {
@@ -470,8 +471,8 @@ export class CampaignWorldEvolution {
             dueRound: this.#preview.dueRound,
             candidateAreaIds: this.#preview.privateIntelFor ? [] : [...this.#preview.candidateAreaIds],
             intelBySide: {
-                red: this.#preview.privateIntelFor === 'red' ? [...this.#preview.candidateAreaIds] : [],
-                blue: this.#preview.privateIntelFor === 'blue' ? [...this.#preview.candidateAreaIds] : []
+                red: this.#preview.privateIntelFor?.includes('red') ? [...this.#preview.candidateAreaIds] : [],
+                blue: this.#preview.privateIntelFor?.includes('blue') ? [...this.#preview.candidateAreaIds] : []
             },
             privateIntelFor: this.#preview.privateIntelFor
         } : null;
