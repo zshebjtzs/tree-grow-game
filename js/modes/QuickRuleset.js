@@ -27,9 +27,10 @@ function validateQuickConfig({ mapManager, areaCount, maxFortresses }) {
  * is not affected by this mode.
  */
 export class QuickRuleEngine extends RuleEngine {
-    constructor(mapManager, maxFortresses) {
+    constructor(mapManager, maxFortresses, { allowRootRegrowth = false } = {}) {
         super(mapManager);
         this.maxFortresses = maxFortresses;
+        this.allowRootRegrowth = allowRootRegrowth === true;
     }
 
     getFortressCount(gameState, owner) {
@@ -83,7 +84,10 @@ export class QuickRuleset extends ClassicRuleset {
         this.areaCount = config.areaCount;
         this.maxFortresses = config.maxFortresses;
         this.initialRootCount = 2;
-        this.#quickRuleEngine = new QuickRuleEngine(options.mapManager, config.maxFortresses);
+        this.allowRootRegrowth = options.allowRootRegrowth === true;
+        this.#quickRuleEngine = new QuickRuleEngine(options.mapManager, config.maxFortresses, {
+            allowRootRegrowth: this.allowRootRegrowth
+        });
     }
 
     get adjacency() {
