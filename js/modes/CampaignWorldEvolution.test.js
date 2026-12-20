@@ -67,7 +67,7 @@ test('preview precedes event creation by one full round', () => {
 test('energy cores discovered during awakening remain silent until the active phase', () => {
     const world = createWorld({
         random: () => 0.99,
-        phaseDurations: { awakening: 2, active: 2, turmoil: 4 }
+        phaseDurations: { awakening: 3, active: 2, turmoil: 4 }
     });
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
     assert.equal(world.getSnapshot().preview.type, 'energyCore');
