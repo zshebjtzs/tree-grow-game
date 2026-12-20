@@ -9,6 +9,7 @@ import { QUICK_MODE } from './modes/QuickMode.js';
 import { SINGLE_TRUNK_MODE } from './modes/SingleTrunkMode.js';
 import { getSingleTrunkBoundarySides, getOppositeSingleTrunkBoundarySide, getSingleTrunkBoundarySideLabel, validateSingleTrunkBaseEdges } from './modes/SingleTrunkBaseSelection.js';
 import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, createFrontierDecisionClockSaveData } from './modes/FrontierMode.js';
+import { CAMPAIGN_MODE } from './modes/CampaignMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
 import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
@@ -19,6 +20,7 @@ import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
 import { SINGLE_TRUNK_RULESET } from './modes/SingleTrunkRuleset.js';
 import { FRONTIER_RULESET } from './modes/FrontierRuleset.js';
+import { CAMPAIGN_RULESET } from './modes/CampaignRuleset.js';
 import { FrontierScoreTracker } from './modes/FrontierScoreTracker.js';
 import { PresentationController } from './presentation/PresentationController.js';
 import { createCombatEvent } from './presentation/CombatEvent.js';
@@ -228,11 +230,13 @@ modeRegistry.register(CLASSIC_MODE);
 modeRegistry.register(QUICK_MODE);
 modeRegistry.register(SINGLE_TRUNK_MODE);
 modeRegistry.register(FRONTIER_MODE);
+modeRegistry.register(CAMPAIGN_MODE);
 const rulesetRegistry = new RulesetRegistry();
 rulesetRegistry.register(CLASSIC_RULESET);
 rulesetRegistry.register(QUICK_RULESET);
 rulesetRegistry.register(SINGLE_TRUNK_RULESET);
 rulesetRegistry.register(FRONTIER_RULESET);
+rulesetRegistry.register(CAMPAIGN_RULESET);
 const themeToggle = document.getElementById('theme-toggle');
 const THEME_STORAGE_KEY = 'treeGrow:theme';
 const colorSchemePreference = globalThis.matchMedia?.('(prefers-color-scheme: light)');
@@ -443,6 +447,11 @@ function syncModeSetupFields() {
     const mode = modeRegistry.get(modeSelect.value);
     const quickMode = mode.id === 'quick' || mode.id === 'frontier';
     const frontierMode = mode.id === 'frontier';
+    const campaignMode = mode.id === 'campaign';
+    areaCountInput.min = campaignMode ? '100' : '20';
+    areaCountInput.max = '100';
+    if (campaignMode) areaCountInput.value = '100';
+    else if (Number(areaCountInput.value) > 100) areaCountInput.value = '100';
     quickModeOptions.hidden = !quickMode;
     const modeHint = quickModeOptions.querySelector('.map-setup-hint');
     if (modeHint) modeHint.textContent = frontierMode
@@ -478,7 +487,7 @@ function syncModeSetupFields() {
 }
 function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
     const modeId = modeSelect.value;
-    if (modeId === 'classic' || modeId === 'single-trunk') return { modeId, rulesetConfig: {} };
+    if (modeId === 'classic' || modeId === 'single-trunk' || modeId === 'campaign') return { modeId, rulesetConfig: {} };
     if (!['quick', 'frontier'].includes(modeId)) throw new RangeError(`未知游戏模式：${modeId}`);
     const maximum = getQuickFortressLimit(areaCount);
     const maxFortresses = Number(maxFortressesSelect.value);
@@ -522,8 +531,9 @@ function applySetupConfig(config) {
 }
 function readMapSetupConfig() {
     const areaCount = Number(areaCountInput.value);
-    if (!Number.isInteger(areaCount) || areaCount < 20 || areaCount > 100) {
-        throw new TypeError('区域数量必须是 20–100 之间的整数。');
+    const minimum = modeSelect.value === 'campaign' ? 100 : 20;
+    if (!Number.isInteger(areaCount) || areaCount < minimum || areaCount > 100) {
+        throw new TypeError('当前模式的区域数量必须是 ' + minimum + '–100 之间的整数。');
     }
     const rawSeed = generationSeedInput.value.trim();
     const seed = rawSeed === '' ? null : normalizeSeed(Number(rawSeed));
@@ -1256,6 +1266,9 @@ function performTurnSwitch() {
 
     // 以 GameState.currentTurn 为唯一权威来源，避免调用方传错属主。
     // 这里清理的是刚结束行动的玩家；防守方被冻结节点仍保留到其行动结束。
+    if (activeModeConfig?.modeId === 'campaign') {
+        ruleset.completePlayerTurn(game, game.currentTurn);
+    }
     const turnResult = ruleset.advanceTurn(game);
     matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
     decisionClock?.startTurn(game.currentTurn);
@@ -1395,6 +1408,34 @@ function updateUndoControls() {
     }
 }
 
+function renderCampaignHUD() {
+    const hud = document.getElementById('campaign-hud');
+    const visible = activeModeConfig?.modeId === 'campaign' &&
+        gamePhase === 'playing' && Boolean(ruleset?.territories);
+    if (hud) hud.hidden = !visible;
+    if (!visible) return;
+
+    const snapshot = ruleset.getCampaignSnapshot(game);
+    const setText = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = String(value);
+    };
+    setText('campaign-round-value', snapshot.round);
+    setText('campaign-red-source', snapshot.sourceEssence.red);
+    setText('campaign-blue-source', snapshot.sourceEssence.blue);
+    setText('campaign-red-income', '+' + snapshot.lastIncome.red + ' / 完整轮次');
+    setText('campaign-blue-income', '+' + snapshot.lastIncome.blue + ' / 完整轮次');
+    setText('campaign-red-control', snapshot.counts.red.stable + ' 稳定 · ' + snapshot.counts.red.preliminary + ' 初步');
+    setText('campaign-blue-control', snapshot.counts.blue.stable + ' 稳定 · ' + snapshot.counts.blue.preliminary + ' 初步');
+    setText('campaign-territory-summary',
+        '固定领土：红 ' + Math.round(snapshot.territories.actualAreaRatio.red * 100) +
+        '% · 蓝 ' + Math.round(snapshot.territories.actualAreaRatio.blue * 100) +
+        '% · 中立 ' + snapshot.territories.neutralAreaIds.length + ' 区域');
+    setText('campaign-income-breakdown',
+        '本轮收入：基础 +2；区域控制 红 +' + snapshot.incomeBreakdown.red.territory +
+        ' / 蓝 +' + snapshot.incomeBreakdown.blue.territory);
+}
+
 function renderFrontierScoreHUD() {
     const territories = activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
     const visible = Boolean(territories && gamePhase === 'playing');
@@ -1426,6 +1467,7 @@ function updateUI() {
     renderClockHUD();
     renderDecisionClockHUD();
     renderFrontierScoreHUD();
+    renderCampaignHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
     const currentMode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
@@ -1438,8 +1480,10 @@ function updateUI() {
     if (modeIndicator) {
         const mode = getMatchMode(activeMatchConfig || { players: { red: { control: 'human' }, blue: { control: 'human' } } });
         const matchTypeLabel = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
-        modeIndicator.textContent = activeModeConfig?.modeId === 'quick'
-            ? `快攻模式 · ${matchTypeLabel}`
+        modeIndicator.textContent = activeModeConfig?.modeId === 'campaign'
+            ? '战役模式 · 双人对战'
+            : activeModeConfig?.modeId === 'quick'
+                ? `快攻模式 · ${matchTypeLabel}`
             : activeModeConfig?.modeId === 'frontier'
                 ? `边境争夺 · ${matchTypeLabel}`
                 : activeModeConfig?.modeId === 'single-trunk'
@@ -2749,6 +2793,9 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         gamePhase = 'playing';
         generateRootNodesInArea(redBaseId, 'red');
         generateRootNodesInArea(blueBaseId, 'blue');
+        if (activeModeConfig?.modeId === 'campaign') {
+            ruleset.initializeCampaign(game, redBaseId, blueBaseId);
+        }
         matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
         decisionClock?.startTurn(game.currentTurn);
         matchTracker = MatchTracker.start(game, activeMatchConfig || readSetupConfig());
@@ -2966,7 +3013,9 @@ function renderGame() {
         legalAreaIds,
         hoverAreaId,
         aiTargetAreaId,
-        activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null,
+        activeModeConfig?.modeId === 'campaign'
+            ? ruleset.getMapOverlay(game)
+            : activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null,
         mapManager.portals
     );
     drawer.renderNodes(ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes, mapManager.portals, presentation?.animationState || null, presentation?.combatState || null);
