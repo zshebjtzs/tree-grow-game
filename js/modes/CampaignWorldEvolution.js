@@ -450,6 +450,7 @@ export class CampaignWorldEvolution {
             phasePreview,
             events,
             preview,
+            pendingIntelBySide: { ...this.#privateIntel },
             eventLog: this.#eventLog.map(entry => clone(entry)),
             config: clone(this.#config)
         });
