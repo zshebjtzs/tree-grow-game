@@ -67,6 +67,7 @@ test('Ambush destroys only the newly grown enemy node and consumes itself', () =
         itemId: 'ambush', owner: 'red', gameState: game,
         sourceEssence: essence, cost: 1, targetAreaIds: [2]
     }).ok, true);
+    game.currentTurn = 'blue';
     const entrant = game.addNode(enemy.id, 150, 50, 2, 'blue');
     const result = systems.onSuccessfulGrowth(game, entrant);
     assert.deepEqual(result.deletedNodeIds, [entrant.id]);

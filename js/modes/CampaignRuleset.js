@@ -172,7 +172,6 @@ export class CampaignRuleset extends ClassicRuleset {
         // Initial qualifying regions begin their confirmation window now.
         // The action that first creates a qualifying state is never counted
         // as one of the two subsequent player turns.
-        this.#tactical?.completePlayerTurn(completedSide);
         const influence = this.#calculateInfluence(gameState);
         for (const area of this.mapManager.areas) {
             const candidate = this.#getStableCandidate(influence[area.id]);
@@ -381,6 +380,7 @@ export class CampaignRuleset extends ClassicRuleset {
             throw new Error('Campaign player turn was already counted in the current full round');
         }
 
+        this.#tactical?.completePlayerTurn(completedSide);
         const influence = this.#calculateInfluence(gameState);
         for (const area of this.mapManager.areas) {
             const areaId = area.id;
