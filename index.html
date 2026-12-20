@@ -59,7 +59,18 @@
 <section class="mode-setup-panel" aria-labelledby="mode-setup-title">
 <div class="map-setup-heading"><span class="map-setup-kicker">GAME MODE</span><h2 id="mode-setup-title">游戏模式</h2></div>
 <div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option><option value="single-trunk">单干线模式</option><option value="frontier">边境争夺</option><option value="campaign">战役模式</option></select></div>
-<div id="campaign-mode-options" class="quick-mode-options" hidden><p class="map-setup-hint">战役模式使用 100 个区域的大地图，采用固定专属领土、区域影响力与源质经济。当前阶段支持本地双人对战；AI、存档、回放、道具与世界事件将在后续阶段接入。</p></div>
+<div id="campaign-mode-options" class="quick-mode-options campaign-setup-options" hidden>
+<p class="map-setup-hint">战役模式使用 100 个区域的大地图。下方战术参数对红蓝双方完全相同；成本和持续时间尚未定稿，因此由本局场景配置，不预设平衡数值。</p>
+<div class="campaign-setup-heading">战术参数 <span>SCENARIO RULES</span></div>
+<div class="campaign-setup-grid">
+<label class="setup-field"><span>《荆棘》成本</span><input id="campaign-cost-thorn" type="number" min="0" max="999" step="1" placeholder="未配置"></label>
+<label class="setup-field"><span>《禁区》成本</span><input id="campaign-cost-forbidden-zone" type="number" min="0" max="999" step="1" placeholder="未配置"></label>
+<label class="setup-field"><span>《伏击》成本</span><input id="campaign-cost-ambush" type="number" min="0" max="999" step="1" placeholder="未配置"></label>
+<label class="setup-field"><span>《封印》成本</span><input id="campaign-cost-seal" type="number" min="0" max="999" step="1" placeholder="未配置"></label>
+<label class="setup-field campaign-duration-field"><span>《禁区》持续完整轮次</span><input id="campaign-zone-duration" type="number" min="1" max="30" step="1" placeholder="未配置"></label>
+</div>
+<p class="campaign-setup-footnote">留空的道具不会出现在可用状态。成本为双方共用的每次使用费用；不设置道具库存上限。0 表示免费使用。特殊节点不属于本阶段。</p>
+</div>
 <div id="quick-mode-options" class="quick-mode-options" hidden>
 <div class="setup-field"><label for="max-fortresses-select">每方堡垒数量上限</label><select id="max-fortresses-select"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></div>
 <p class="map-setup-hint">可选范围根据地图区域数量动态计算。快攻模式支持双人及人机对战、存档、读档、对局回放与可选棋钟。</p>
@@ -153,6 +164,28 @@
                     <p id="campaign-territory-summary" class="campaign-hud-note">固定领土与中立区</p>
                     <p id="campaign-income-breakdown" class="campaign-hud-note">收入按完整轮次统一结算</p>
                     <p id="campaign-area-detail" class="campaign-hud-note">将指针移至地图区域查看影响力。</p>
+                </div>
+            </section>
+            <section id="campaign-tactics" class="info-slot campaign-tactics" aria-label="战役战术道具" hidden>
+                <div class="info-slot-heading">战术部署 <span id="campaign-tactics-side" class="campaign-tactics-side">等待对局</span></div>
+                <div class="info-slot-content campaign-tactics-content">
+                    <p class="campaign-tactics-intro">道具不消耗回合。选择道具后，在地图上指定目标，再确认部署。</p>
+                    <div id="campaign-item-grid" class="campaign-item-grid">
+                        <button class="campaign-item-card" type="button" data-campaign-item="thorn"><span class="campaign-item-symbol thorn-symbol" aria-hidden="true">✧</span><span class="campaign-item-copy"><strong>荆棘</strong><small>长期反击 · 己方节点</small></span><span class="campaign-item-cost">未配置</span></button>
+                        <button class="campaign-item-card" type="button" data-campaign-item="forbidden-zone"><span class="campaign-item-symbol zone-symbol" aria-hidden="true">▧</span><span class="campaign-item-copy"><strong>禁区</strong><small>区域封锁 · 双方生长受限</small></span><span class="campaign-item-cost">未配置</span></button>
+                        <button class="campaign-item-card" type="button" data-campaign-item="ambush"><span class="campaign-item-symbol ambush-symbol" aria-hidden="true">⌖</span><span class="campaign-item-copy"><strong>伏击</strong><small>一次陷阱 · 空区域</small></span><span class="campaign-item-cost">未配置</span></button>
+                        <button class="campaign-item-card" type="button" data-campaign-item="seal"><span class="campaign-item-symbol seal-symbol" aria-hidden="true">◇</span><span class="campaign-item-copy"><strong>封印</strong><small>限制行动 · 敌方节点</small></span><span class="campaign-item-cost">未配置</span></button>
+                        <button class="campaign-item-card is-unavailable" type="button" data-campaign-item="fragment" disabled><span class="campaign-item-symbol fragment-symbol" aria-hidden="true">⌁</span><span class="campaign-item-copy"><strong>断章</strong><small>连锁结算规则待定</small></span><span class="campaign-item-cost">未开放</span></button>
+                        <button class="campaign-item-card is-unavailable" type="button" data-campaign-item="accelerate" disabled><span class="campaign-item-symbol accelerate-symbol" aria-hidden="true">＋</span><span class="campaign-item-copy"><strong>催生</strong><small>与每回合行动上限冲突</small></span><span class="campaign-item-cost">未开放</span></button>
+                    </div>
+                    <div id="campaign-item-targeting" class="campaign-item-targeting" hidden>
+                        <div class="campaign-targeting-heading"><strong id="campaign-targeting-title">选择目标</strong><span id="campaign-targeting-step">STEP 1</span></div>
+                        <p id="campaign-targeting-instruction">请在地图上选择目标。</p>
+                        <p id="campaign-targeting-selection" class="campaign-targeting-selection">尚未选择目标</p>
+                        <div id="campaign-zone-duration-summary" class="campaign-zone-duration-summary" hidden></div>
+                        <div class="campaign-targeting-actions"><button id="campaign-item-cancel" class="button button-secondary" type="button">取消</button><button id="campaign-item-confirm" class="button button-primary" type="button" disabled>确认部署</button></div>
+                    </div>
+                    <p id="campaign-item-status" class="campaign-item-status" role="status" aria-live="polite">当前回合可使用已配置成本的道具。</p>
                 </div>
             </section>
         </div>

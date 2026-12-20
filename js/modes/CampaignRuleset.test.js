@@ -123,6 +123,44 @@ test('Only stable-controlled neutral areas produce source essence income', () =>
     assert.equal(snapshot.territories.ownerByArea[5], 'neutral');
 });
 
+test('Campaign tactical scenario configuration is validated and supplies item cost and zone duration', () => {
+    const mapManager = createMap();
+    const ruleset = new CampaignRuleset({
+        mapManager,
+        itemCosts: { thorn: 1, 'forbidden-zone': 2 },
+        forbiddenZoneDurationRounds: 2
+    });
+    const game = new GameState();
+    game.addNode(null, 50, 50, 1, 'red');
+    game.addNode(null, 550, 50, 6, 'blue');
+    ruleset.initializeCampaign(game, 1, 6);
+    finishTurn(ruleset, game, 'red');
+    finishTurn(ruleset, game, 'blue');
+    const thornNode = game.addNode(1, 150, 50, 2, 'red');
+    const thornResult = ruleset.useItem({
+        itemId: 'thorn', owner: 'red', gameState: game, targetNodeId: thornNode.id
+    });
+    assert.equal(thornResult.ok, true);
+    assert.equal(thornResult.cost, 1);
+    assert.equal(ruleset.getCampaignSnapshot(game).sourceEssence.red, 2);
+
+    const zoneResult = ruleset.useItem({
+        itemId: 'forbidden-zone', owner: 'red', gameState: game, targetAreaIds: [3]
+    });
+    assert.equal(zoneResult.ok, true);
+    assert.equal(zoneResult.cost, 2);
+    assert.equal(ruleset.getTacticalSnapshot(game).areaEffects[0].expiresAtRound, 2);
+    assert.deepEqual(ruleset.getTacticalConfig(), {
+        itemCosts: { thorn: 1, 'forbidden-zone': 2 },
+        forbiddenZoneDurationRounds: 2
+    });
+});
+
+test('Campaign rejects invalid tactical scenario cost and duration values', () => {
+    assert.throws(() => new CampaignRuleset({ mapManager: createMap(), itemCosts: { thorn: -1 } }), /Invalid Campaign item cost/);
+    assert.throws(() => new CampaignRuleset({ mapManager: createMap(), forbiddenZoneDurationRounds: 0 }), /positive integer/);
+});
+
 test('Campaign Stage 1 has no premature victory condition', () => {
     const { ruleset, game } = createCampaign();
     assert.equal(ruleset.getVictoryResult(game, { owner: 'red', targetAreaId: 6, enemyBaseId: 6 }), null);

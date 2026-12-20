@@ -362,6 +362,29 @@ export class CanvasDrawer {
                 }
             }
         }
+        const targetingAreas = frontierTerritories?.tactical?.targeting?.selectedAreaIds || [];
+        if (targetingAreas.length) {
+            const selected = new Set(targetingAreas);
+            for (const area of areas) {
+                if (!selected.has(area.id)) continue;
+                ctx.beginPath();
+                ctx.moveTo(area.vertices[0][0], area.vertices[0][1]);
+                for (let i = 1; i < area.vertices.length; i++) ctx.lineTo(area.vertices[i][0], area.vertices[i][1]);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(103,221,192,.18)';
+                ctx.fill();
+                ctx.strokeStyle = '#78e4c5';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([8, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = '#e9fff7';
+                ctx.font = '700 16px system-ui,sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('✓', area.center[0], area.center[1]);
+            }
+        }
         if (frontierTerritories?.tactical?.traps) {
             for (const [areaId, trap] of Object.entries(frontierTerritories.tactical.traps)) {
                 const area = areas.find(item => item.id === Number(areaId));
@@ -510,7 +533,7 @@ export class CanvasDrawer {
     }
 
     // 第三个参数：dyingNodes（即将被摧毁的节点列表）
-    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null) {
+    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null) {
         const ctx = this.ctx;
         // Every node render is a complete frame: restore the cached map before
         // drawing the current position, so destroyed nodes/edges cannot persist.
@@ -604,6 +627,41 @@ export class CanvasDrawer {
             drawNodeGlyph(ctx,node,growing,eased);
             if(growing && !node.isRoot && (node.childrenIds?.length||0)>=3) drawFortressAssembly(ctx,node,eased);
             ctx.restore();
+
+            const attachedItem = tacticalSnapshot?.nodeItems?.[node.id];
+            const sealed = tacticalSnapshot?.sealedNodes?.[node.id];
+            if (attachedItem || sealed || targeting?.targetNodeId === node.id) {
+                ctx.save();
+                if (attachedItem?.id === 'thorn') {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 24, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#e8bd68';
+                    ctx.lineWidth = 2.4;
+                    ctx.stroke();
+                    ctx.fillStyle = '#f6d994';
+                    ctx.font = '700 12px system-ui,sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('✧', node.x + 18, node.y - 18);
+                }
+                if (sealed) {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 28, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#b9a0f4';
+                    ctx.lineWidth = 2.2;
+                    ctx.setLineDash([4, 3]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                if (targeting?.targetNodeId === node.id) {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 34, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#78e4c5';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
 
             if (node.isFrozen) this._drawFrozenEffect(node,
                 animationState?.type === 'freeze' && animationState.nodeId === node.id ? animationState.progress : null,

@@ -4,6 +4,7 @@ import { executeGrowthAction as executeSharedGrowthAction } from '../game/Growth
 import { CampaignTacticalSystems } from './CampaignTacticalSystems.js';
 
 const SIDES = Object.freeze(['red', 'blue']);
+const CONFIGURABLE_CAMPAIGN_ITEMS = Object.freeze(['thorn', 'forbidden-zone', 'ambush', 'seal']);
 const CONTROL_MINIMUM = 40;
 const CONTROL_MARGIN = 30;
 const INFLUENCE_MAXIMUM = 100;
@@ -119,6 +120,8 @@ export class CampaignRuleset extends ClassicRuleset {
     #campaignRuleEngine;
     #tactical = null;
     #minimumBoundaryCoverage = 0.5;
+    #itemCosts = {};
+    #forbiddenZoneDurationRounds = null;
 
     constructor(options = {}) {
         super({ mapManager: options.mapManager });
@@ -130,6 +133,21 @@ export class CampaignRuleset extends ClassicRuleset {
         this.initialRootCount = 3;
         this.mapManager = options.mapManager;
         this.#minimumBoundaryCoverage = options.minimumBoundaryCoverage ?? 0.5;
+        const configuredCosts = options.itemCosts ?? {};
+        if (!configuredCosts || typeof configuredCosts !== 'object' || Array.isArray(configuredCosts)) {
+            throw new TypeError('Campaign itemCosts must be an object');
+        }
+        for (const [itemId, cost] of Object.entries(configuredCosts)) {
+            if (!CONFIGURABLE_CAMPAIGN_ITEMS.includes(itemId) || !Number.isSafeInteger(cost) || cost < 0) {
+                throw new RangeError('Invalid Campaign item cost: ' + itemId);
+            }
+            this.#itemCosts[itemId] = cost;
+        }
+        this.#forbiddenZoneDurationRounds = options.forbiddenZoneDurationRounds ?? null;
+        if (this.#forbiddenZoneDurationRounds !== null &&
+            (!Number.isSafeInteger(this.#forbiddenZoneDurationRounds) || this.#forbiddenZoneDurationRounds < 1)) {
+            throw new RangeError('Campaign forbidden-zone duration must be a positive integer or null');
+        }
         this.#campaignRuleEngine = new RuleEngine(this.mapManager);
         this.#distanceUnit = Math.sqrt(
             (this.mapManager.width * this.mapManager.height) /
@@ -351,10 +369,19 @@ export class CampaignRuleset extends ClassicRuleset {
         });
     }
 
+    getTacticalConfig() {
+        return Object.freeze({
+            itemCosts: Object.freeze({ ...this.#itemCosts }),
+            forbiddenZoneDurationRounds: this.#forbiddenZoneDurationRounds
+        });
+    }
+
     useItem(options) {
         if (!this.#tactical) return { ok: false, reason: '战役模式尚未完成初始化' };
         const result = this.#tactical.applyItem({
             ...options,
+            cost: options.cost ?? this.#itemCosts[options.itemId],
+            expiresAfterRounds: options.expiresAfterRounds ?? this.#forbiddenZoneDurationRounds,
             sourceEssence: this.#sourceEssence
         });
         return result.ok ? { ...result, snapshot: this.getTacticalSnapshot(options.gameState) } : result;
