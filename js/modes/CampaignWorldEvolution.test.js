@@ -38,6 +38,21 @@ test('world phases advance only at full-round boundaries', () => {
     assert.equal(world.getSnapshot().phase, 'turmoil');
 });
 
+test('world phase transitions are previewed one full round before they occur', () => {
+    const world = createWorld({
+        eventChance: { awakening: 0, active: 0, turmoil: 0 },
+        phaseDurations: { awakening: 2, active: 3, turmoil: 4 }
+    });
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    assert.equal(world.getSnapshot().phase, 'awakening');
+    assert.deepEqual(world.getSnapshot().phasePreview, {
+        phase: 'active', label: '活跃期', dueRound: 2
+    });
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    assert.equal(world.getSnapshot().phase, 'active');
+    assert.equal(world.getSnapshot().phasePreview, null);
+});
+
 test('preview precedes event creation by one full round', () => {
     const world = createWorld({ random: () => 0.99 });
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
