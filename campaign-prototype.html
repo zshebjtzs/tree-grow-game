@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101722">
+<title>战役模式原型 · 生长树</title>
+<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg">
+<link rel="stylesheet" href="./css/campaign-prototype.css">
+</head>
+<body>
+<main class="campaign-shell">
+<header class="campaign-header">
+  <div>
+    <p class="eyebrow">TREEGROW · CAMPAIGN SANDBOX</p>
+    <h1>战役模式 <span>原型测试</span></h1>
+    <p class="subtitle">这是用于探索区域控制与源质经济的实验版本，不代表完整规则。</p>
+  </div>
+  <nav class="header-actions">
+    <a href="./index.html">返回主游戏</a>
+    <button id="new-map-btn" type="button">重新生成地图</button>
+  </nav>
+</header>
+
+<section class="campaign-hud" aria-label="对局状态">
+  <div class="hud-card turn-card"><small>当前行动方</small><strong id="turn-value">等待开局</strong><span id="round-value">完整轮次 0</span></div>
+  <div class="hud-card red-card"><small>红方源质</small><strong id="red-source">0</strong><span id="red-income">本轮收入 +0</span></div>
+  <div class="hud-card blue-card"><small>蓝方源质</small><strong id="blue-source">0</strong><span id="blue-income">本轮收入 +0</span></div>
+  <div class="hud-card control-card"><small>区域控制</small><strong id="control-summary">等待开局</strong><span id="territory-summary">红方领土 / 蓝方领土 / 中立区</span></div>
+</section>
+
+<section class="campaign-workspace">
+  <div class="map-panel">
+    <div class="map-toolbar">
+      <strong id="stage-title">地图初始化</strong>
+      <span id="map-meta">100 个区域</span>
+    </div>
+    <div id="map-stage" class="map-stage">
+      <canvas id="campaignCanvas" width="1800" height="1200" aria-label="战役模式地图"></canvas>
+    </div>
+  </div>
+  <aside class="campaign-sidebar">
+    <section class="side-section">
+      <h2>行动说明</h2>
+      <p id="game-hint" aria-live="polite">正在生成地图……</p>
+      <button id="end-turn-btn" class="primary-action" type="button" disabled>跳过回合</button>
+    </section>
+    <section class="side-section">
+      <h2>区域信息</h2>
+      <div id="area-info" class="area-info">点击地图区域查看影响力。</div>
+    </section>
+    <section class="side-section">
+      <h2>本轮结算</h2>
+      <p class="small-note">每完整轮次双方基础收入 +2；每块稳定控制的中立区域额外 +1。初步控制不产生收入。</p>
+      <div id="last-settlement" class="settlement-log">尚未完成完整轮次。</div>
+    </section>
+    <section class="side-section prototype-notes">
+      <h2>原型边界</h2>
+      <ul>
+        <li>本地双人轮流操作。</li>
+        <li>区域影响力按距离衰减，同方节点不叠加。</li>
+        <li>稳定控制需要红蓝双方在条件持续满足期间各完成一次行动。</li>
+        <li>暂不启用专属领土准入限制。</li>
+        <li>暂无道具、特殊节点、世界事件和正式胜利条件。</li>
+      </ul>
+    </section>
+  </aside>
+</section>
+<footer class="campaign-footer">探索性原型 · 参数尚未平衡 · 请记录有趣局面与规则问题</footer>
+</main>
+<script type="module" src="./js/campaign-prototype.js"></script>
+</body>
+</html>
