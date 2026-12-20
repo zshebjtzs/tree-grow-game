@@ -1436,6 +1436,20 @@ function renderCampaignHUD() {
     setText('campaign-income-breakdown',
         '本轮收入：基础 +2；区域控制 红 +' + snapshot.incomeBreakdown.red.territory +
         ' / 蓝 +' + snapshot.incomeBreakdown.blue.territory);
+    const areaDetail = document.getElementById('campaign-area-detail');
+    if (areaDetail) {
+        const area = Number.isSafeInteger(hoverAreaId) ? snapshot.controlByArea[hoverAreaId] : null;
+        if (!area) {
+            areaDetail.textContent = '将指针移至地图区域，可查看该区域的归属、控制状态与双方影响力。';
+        } else {
+            const territory = area.territoryOwner === 'red' ? '红方专属领土'
+                : area.territoryOwner === 'blue' ? '蓝方专属领土' : '中立区';
+            const control = area.status === 'stable' ? '稳定控制'
+                : area.status === 'preliminary' ? '初步控制' : '中立';
+            areaDetail.textContent = '区域 #' + hoverAreaId + ' · ' + territory + ' · ' + control +
+                '\\n红方影响力 ' + area.redInfluence + ' · 蓝方影响力 ' + area.blueInfluence;
+        }
+    }
 }
 
 function renderFrontierScoreHUD() {
@@ -2805,7 +2819,9 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
             rulesetId: matchLifecycle.current?.rulesetId || 'classic',
             rulesetVersion: rulesetRegistry.get(matchLifecycle.current?.rulesetId || 'classic').rulesVersion
         });
-        undoManager = new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
+        undoManager = activeModeConfig?.modeId === 'campaign'
+            ? null
+            : new UndoManager({ players: activeMatchConfig?.players || readSetupConfig().players });
         selectedNodeId = null;
         renderGame();
         updateUI();
@@ -3021,6 +3037,7 @@ function renderGame() {
         mapManager.portals
     );
     drawer.renderNodes(ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes, mapManager.portals, presentation?.animationState || null, presentation?.combatState || null);
+    renderCampaignHUD();
     persistLastMatch();
 }
 // Expose a lightweight startup diagnostic after the game module and UI event
