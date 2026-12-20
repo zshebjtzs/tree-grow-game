@@ -34,3 +34,9 @@
     font-size: 11px;
     line-height: 1.55;
 }
+
+.campaign-hud-note#campaign-area-detail {
+    min-height: 34px;
+    padding-top: 2px;
+    white-space: pre-line;
+}
