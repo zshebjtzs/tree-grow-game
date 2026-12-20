@@ -113,8 +113,8 @@ export class CampaignRuleset extends ClassicRuleset {
     #sourceEssence = { red: 0, blue: 0 };
     #lastIncome = { red: 0, blue: 0 };
     #incomeBreakdown = {
-        red: { base: 0, territory: 0, specialArea: 0, total: 0 },
-        blue: { base: 0, territory: 0, specialArea: 0, total: 0 }
+        red: { base: 0, territory: 0, specialArea: 0, worldEvent: 0, total: 0 },
+        blue: { base: 0, territory: 0, specialArea: 0, worldEvent: 0, total: 0 }
     };
     #round = 0;
     #distanceUnit = 1;
@@ -198,8 +198,8 @@ export class CampaignRuleset extends ClassicRuleset {
         this.#sourceEssence = { red: 0, blue: 0 };
         this.#lastIncome = { red: 0, blue: 0 };
         this.#incomeBreakdown = {
-            red: { base: 0, territory: 0, specialArea: 0, total: 0 },
-            blue: { base: 0, territory: 0, specialArea: 0, total: 0 }
+            red: { base: 0, territory: 0, specialArea: 0, worldEvent: 0, total: 0 },
+            blue: { base: 0, territory: 0, specialArea: 0, worldEvent: 0, total: 0 }
         };
         this.#round = 0;
 
