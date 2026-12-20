@@ -1598,7 +1598,13 @@ function renderCampaignTacticsPanel() {
             selectedText = '已选择区域：' + campaignItemTargeting.selectedAreaIds.map(id => '#' + id).join('、');
             hasTarget = true;
         }
-        if (selection) selection.textContent = selectedText;
+        const costSummary = Number.isSafeInteger(cost)
+            ? (cost === 0 ? '免费使用' : '成本 ' + cost + ' 源质 · 部署后余额 ' + (essence - cost))
+            : '成本尚未配置';
+        if (selection) selection.textContent = selectedText + '\n' + costSummary;
+        if (confirm) confirm.textContent = Number.isSafeInteger(cost)
+            ? (cost === 0 ? '确认部署 · 免费' : '确认部署 · -' + cost)
+            : '确认部署';
         const durationSummary = document.getElementById('campaign-zone-duration-summary');
         if (durationSummary) {
             durationSummary.hidden = definition.id !== 'forbidden-zone';
@@ -1608,7 +1614,7 @@ function renderCampaignTacticsPanel() {
         if (confirm) confirm.disabled = !humanTurn || !hasTarget || !Number.isSafeInteger(cost) || essence < cost;
         if (cancel) cancel.disabled = false;
     } else {
-        if (confirm) confirm.disabled = true;
+        if (confirm) { confirm.disabled = true; confirm.textContent = '确认部署'; }
         if (cancel) cancel.disabled = true;
     }
     const status = document.getElementById('campaign-item-status');
