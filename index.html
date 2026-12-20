@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta id="browser-theme-color" name="theme-color" content="#101722"><title>生长树：图论</title>
 <script>try{const saved=JSON.parse(localStorage.getItem("treeGrow:settings")||"null");const preference=saved?.version===1&&["system","dark","light"].includes(saved?.settings?.theme)?saved.settings.theme:(["dark","light"].includes(localStorage.getItem("treeGrow:theme"))?localStorage.getItem("treeGrow:theme"):"dark");const resolved=preference==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):preference;document.documentElement.dataset.theme=resolved;document.documentElement.dataset.themePreference=preference;document.getElementById("browser-theme-color").content=resolved==="light"?"#f2f5f3":"#101722"}catch{}</script>
-<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css">
+<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css"><link rel="stylesheet" href="./css/campaign-mode.css">
 </head>
 <body>
 <main id="app">
@@ -18,7 +18,7 @@
 <p class="menu-subtitle">生长你的树，连接你的领地，寻找对手结构中的弱点。</p>
 <nav class="menu-actions" aria-label="主菜单">
 <button id="new-game-btn" class="button button-primary">开始新游戏 <span>→</span></button>
-<a class="button button-secondary" href="./campaign-prototype.html">战役模式原型测试 <span>↗</span></a>
+
 <button id="tutorial-menu-btn" class="button button-secondary">新手教程 <span>↗</span></button>
 <button id="continue-game-btn" class="button button-secondary" disabled>继续游戏</button>
 <button id="replay-menu-btn" class="button button-secondary">对局回放</button>
@@ -58,7 +58,8 @@
 <p class="eyebrow">NEW MATCH</p><h1 id="setup-title">对局配置</h1><p class="setup-description">选择游戏模式、配置双方控制方式与地图，开始一场新的对局。</p>
 <section class="mode-setup-panel" aria-labelledby="mode-setup-title">
 <div class="map-setup-heading"><span class="map-setup-kicker">GAME MODE</span><h2 id="mode-setup-title">游戏模式</h2></div>
-<div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option><option value="single-trunk">单干线模式</option><option value="frontier">边境争夺</option></select></div>
+<div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option><option value="single-trunk">单干线模式</option><option value="frontier">边境争夺</option><option value="campaign">战役模式</option></select></div>
+<div id="campaign-mode-options" class="quick-mode-options" hidden><p class="map-setup-hint">战役模式使用 100 个区域的大地图，采用固定专属领土、区域影响力与源质经济。当前阶段支持本地双人对战；AI、存档、回放、道具与世界事件将在后续阶段接入。</p></div>
 <div id="quick-mode-options" class="quick-mode-options" hidden>
 <div class="setup-field"><label for="max-fortresses-select">每方堡垒数量上限</label><select id="max-fortresses-select"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></div>
 <p class="map-setup-hint">可选范围根据地图区域数量动态计算。快攻模式支持双人及人机对战、存档、读档、对局回放与可选棋钟。</p>
@@ -143,6 +144,15 @@
             <section class="info-slot info-slot-status" aria-label="即时反馈">
                 <div class="info-slot-heading">即时反馈</div>
                 <div class="info-slot-content status-slot-content"><p id="game-hint" class="game-hint" role="status" aria-live="polite">点击地图区域，为红方选择基地。</p><div id="action-feedback" class="action-feedback" role="status" aria-live="polite" hidden></div><div class="node-legend" aria-label="节点图例"><span><i class="legend-dot red"></i>红方</span><span><i class="legend-dot blue"></i>蓝方</span><span><i class="legend-ring branch"></i>分叉</span><span><i class="legend-ring fortress"></i>堡垒</span><span><i class="legend-ring frozen"></i>冻结</span></div></div>
+            </section>
+            <section id="campaign-hud" class="info-slot campaign-hud" aria-label="战役模式状态" hidden>
+                <div class="info-slot-heading">战役状态 · 完整轮次 <strong id="campaign-round-value">0</strong></div>
+                <div class="info-slot-content campaign-hud-content">
+                    <div class="campaign-hud-side campaign-hud-red"><small>红方源质</small><strong id="campaign-red-source">0</strong><span id="campaign-red-income">+0 / 完整轮次</span><p id="campaign-red-control">0 稳定 · 0 初步</p></div>
+                    <div class="campaign-hud-side campaign-hud-blue"><small>蓝方源质</small><strong id="campaign-blue-source">0</strong><span id="campaign-blue-income">+0 / 完整轮次</span><p id="campaign-blue-control">0 稳定 · 0 初步</p></div>
+                    <p id="campaign-territory-summary" class="campaign-hud-note">固定领土与中立区</p>
+                    <p id="campaign-income-breakdown" class="campaign-hud-note">收入按完整轮次统一结算</p>
+                </div>
             </section>
         </div>
     </details>
