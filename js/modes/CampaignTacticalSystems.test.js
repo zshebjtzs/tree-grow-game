@@ -121,3 +121,20 @@ test('Thorn retaliates against the invading node without adding a chain or freez
     assert.ok(game.getNode(root.id));
     assert.ok(game.getNode(thorn.id));
 });
+
+test('Special-area effects can modify influence and stable-control income and can be removed', () => {
+    const { systems } = createSystems();
+    const effectId = systems.registerAreaEffect({
+        owner: 'red',
+        areaIds: [2],
+        effects: {
+            influenceBonusBySide: { red: 12, blue: 0 },
+            sourceEssencePerStableArea: { red: 2, blue: 1 }
+        }
+    });
+    assert.deepEqual(systems.getInfluenceBonus(2), { red: 12, blue: 0 });
+    assert.equal(systems.getIncomeBonus('red', new Map([[2, 'red']])), 2);
+    assert.equal(systems.getIncomeBonus('blue', new Map([[2, 'red']])), 0);
+    assert.equal(systems.removeAreaEffect(effectId), true);
+    assert.deepEqual(systems.getInfluenceBonus(2), { red: 0, blue: 0 });
+});

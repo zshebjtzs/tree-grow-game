@@ -111,8 +111,8 @@ export class CampaignRuleset extends ClassicRuleset {
     #sourceEssence = { red: 0, blue: 0 };
     #lastIncome = { red: 0, blue: 0 };
     #incomeBreakdown = {
-        red: { base: 0, territory: 0, total: 0 },
-        blue: { base: 0, territory: 0, total: 0 }
+        red: { base: 0, territory: 0, specialArea: 0, total: 0 },
+        blue: { base: 0, territory: 0, specialArea: 0, total: 0 }
     };
     #round = 0;
     #distanceUnit = 1;
@@ -152,7 +152,8 @@ export class CampaignRuleset extends ClassicRuleset {
         this.#territories = createTerritoryPartition(this.mapManager, redBaseId, blueBaseId);
         this.#tactical = new CampaignTacticalSystems({
             mapManager: this.mapManager,
-            territoryOwnerByArea: this.#territories.ownerByArea
+            territoryOwnerByArea: this.#territories.ownerByArea,
+            minimumBoundaryCoverage: options.minimumBoundaryCoverage ?? 0.5
         });
         this.#bases = Object.freeze({
             red: Object.freeze({ owner: 'red', areaId: redBaseId, x: redArea.center[0], y: redArea.center[1] }),
@@ -164,8 +165,8 @@ export class CampaignRuleset extends ClassicRuleset {
         this.#sourceEssence = { red: 0, blue: 0 };
         this.#lastIncome = { red: 0, blue: 0 };
         this.#incomeBreakdown = {
-            red: { base: 0, territory: 0, total: 0 },
-            blue: { base: 0, territory: 0, total: 0 }
+            red: { base: 0, territory: 0, specialArea: 0, total: 0 },
+            blue: { base: 0, territory: 0, specialArea: 0, total: 0 }
         };
         this.#round = 0;
 
@@ -216,6 +217,11 @@ export class CampaignRuleset extends ClassicRuleset {
                 ) / this.#distanceUnit;
                 const value = Math.max(0, INFLUENCE_MAXIMUM - INFLUENCE_DECAY * distance);
                 influence[node.owner] = Math.max(influence[node.owner], value);
+            }
+            const areaBonus = this.#tactical?.getInfluenceBonus(area.id);
+            if (areaBonus) {
+                influence.red += areaBonus.red;
+                influence.blue += areaBonus.blue;
             }
             result[area.id] = influence;
         }
@@ -364,6 +370,15 @@ export class CampaignRuleset extends ClassicRuleset {
         });
     }
 
+    registerSpecialAreaEffect(options) {
+        if (!this.#tactical) throw new TypeError('Campaign has not been initialized');
+        return this.#tactical.registerAreaEffect(options);
+    }
+
+    removeSpecialAreaEffect(effectId) {
+        return this.#tactical?.removeAreaEffect(effectId) || false;
+    }
+
     onSuccessfulGrowth(gameState, node) {
         if (!this.#tactical) return null;
         const result = this.#tactical.onSuccessfulGrowth(gameState, node);
@@ -424,12 +439,14 @@ export class CampaignRuleset extends ClassicRuleset {
             }
             for (const side of SIDES) {
                 const baseIncome = 2;
-                const total = baseIncome + territoryIncome[side];
+                const specialAreaIncome = this.#tactical?.getIncomeBonus(side, this.#stableOwners) || 0;
+                const total = baseIncome + territoryIncome[side] + specialAreaIncome;
                 this.#sourceEssence[side] += total;
                 this.#lastIncome[side] = total;
                 this.#incomeBreakdown[side] = {
                     base: baseIncome,
                     territory: territoryIncome[side],
+                    specialArea: specialAreaIncome,
                     total
                 };
             }

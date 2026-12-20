@@ -81,7 +81,7 @@ test('Campaign confirms initial stable control after both sides complete a later
     assert.equal(snapshot.round, 1);
     assert.equal(snapshot.sourceEssence.red, 3);
     assert.equal(snapshot.sourceEssence.blue, 3);
-    assert.deepEqual(snapshot.incomeBreakdown.red, { base: 2, territory: 1, total: 3 });
+    assert.deepEqual(snapshot.incomeBreakdown.red, { base: 2, territory: 1, specialArea: 0, total: 3 });
     assert.deepEqual(snapshot.incomeBreakdown.blue, { base: 2, territory: 1, total: 3 });
 });
 

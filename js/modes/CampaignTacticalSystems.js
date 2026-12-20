@@ -135,6 +135,41 @@ export class CampaignTacticalSystems {
         return { allowed: true };
     }
 
+
+    getAreaEffectsForArea(areaId) {
+        return [...this.#areaEffects.values()]
+            .filter(effect => effect.areaIds.includes(areaId))
+            .map(copy);
+    }
+
+    getInfluenceBonus(areaId) {
+        const result = { red: 0, blue: 0 };
+        for (const effect of this.#areaEffects.values()) {
+            if (!effect.areaIds.includes(areaId)) continue;
+            for (const side of SIDES) {
+                const value = effect.effects.influenceBonusBySide?.[side] ?? 0;
+                if (Number.isFinite(value)) result[side] += value;
+            }
+        }
+        return result;
+    }
+
+    getIncomeBonus(side, stableOwners) {
+        assertSide(side);
+        let total = 0;
+        for (const effect of this.#areaEffects.values()) {
+            const configured = effect.effects.sourceEssencePerStableArea;
+            const value = typeof configured === 'number'
+                ? configured
+                : configured?.[side] ?? 0;
+            if (!Number.isFinite(value) || value < 0) continue;
+            for (const areaId of effect.areaIds) {
+                if (stableOwners.get(areaId) === side) total += value;
+            }
+        }
+        return total;
+    }
+
     isAreaGrowthBlocked(areaId) {
         for (const effect of this.#areaEffects.values()) {
             if (effect.areaIds.includes(areaId) && effect.effects.growthBlockedFor?.length) {
@@ -153,6 +188,18 @@ export class CampaignTacticalSystems {
         }
         if (!effects || typeof effects !== 'object' || Array.isArray(effects)) {
             throw new TypeError('Special area effects must be an object');
+        }
+        for (const side of SIDES) {
+            const bonus = effects.influenceBonusBySide?.[side];
+            if (bonus !== undefined && !Number.isFinite(bonus)) {
+                throw new TypeError('Influence bonuses must be finite numbers');
+            }
+            const income = typeof effects.sourceEssencePerStableArea === 'number'
+                ? effects.sourceEssencePerStableArea
+                : effects.sourceEssencePerStableArea?.[side];
+            if (income !== undefined && (!Number.isFinite(income) || income < 0)) {
+                throw new RangeError('Special-area source-essence income must be non-negative');
+            }
         }
         if (expiresAfterRounds !== null &&
             (!Number.isSafeInteger(expiresAfterRounds) || expiresAfterRounds < 1)) {
