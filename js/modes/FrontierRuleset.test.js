@@ -104,6 +104,39 @@ test('Frontier attacking a root preserves the root while removing its existing t
     assert.deepEqual(blueRoot.childrenIds, []);
 });
 
+test('Frontier root can regrow after its first branch is destroyed, using ordinary adjacent growth', () => {
+    const map = createPathMap();
+    const ruleset = createRuleset(map);
+    const game = new GameState();
+    game.currentTurn = 'red';
+    const redRoot = game.addNode(null, 10, 0, 1, 'red');
+    const firstBranch = game.addNode(redRoot.id, 20, 0, 2, 'red');
+    const blueRoot = game.addNode(null, 190, 0, 20, 'blue');
+    const blueAttacker = game.addNode(blueRoot.id, 180, 0, 19, 'blue');
+
+    game.currentTurn = 'blue';
+    const combat = ruleset.resolveCombat(game, blueAttacker, firstBranch);
+    ruleset.applyCombatResult(game, combat);
+
+    assert.deepEqual(redRoot.childrenIds, []);
+    assert.equal(redRoot.hasUsedRootGrowth, true);
+    game.currentTurn = 'red';
+
+    assert.equal(ruleset.canGrow(game, redRoot, 2).allowed, true,
+        'a surviving Frontier root with no living successor can regrow');
+    assert.equal(ruleset.canGrow(game, redRoot, 3).allowed, false,
+        'regrowth must use ordinary adjacent growth, not the first-branch distance allowance');
+
+    const regrowth = ruleset.executeGrowthAction({
+        gameState: game, mapAreas: map.areas, parentNodeId: redRoot.id,
+        targetAreaId: 2, owner: 'red'
+    });
+    assert.equal(regrowth.ok, true);
+    assert.deepEqual(redRoot.childrenIds, [regrowth.node.id]);
+    assert.equal(ruleset.canGrow(game, redRoot, 3).allowed, false,
+        'a root with a living successor must not branch');
+  });
+  
 test('Frontier does not expose Classic or Quick root-destruction victory conditions', () => {
     const ruleset = createRuleset();
     assert.equal(ruleset.getVictoryResult(new GameState()), null);
