@@ -1523,7 +1523,7 @@ function renderCampaignHUD() {
 
 const CAMPAIGN_ITEM_UI = Object.freeze([
     { id: 'thorn', name: '荆棘', target: 'node', instruction: '点击一个尚未附着长期道具的己方存活节点。' },
-    { id: 'forbidden-zone', name: '禁区', target: 'areas', instruction: '点击一个地图区域指定禁区范围；再次点击可取消选择。' },
+    { id: 'forbidden-zone', name: '禁区', target: 'area', instruction: '点击一个地图区域指定禁区范围；再次点击可取消选择。' },
     { id: 'ambush', name: '伏击', target: 'area', instruction: '点击一个当前没有存活节点、也没有陷阱的空区域。' },
     { id: 'seal', name: '封印', target: 'node', instruction: '点击一个尚未被封印的敌方存活节点。' },
     { id: 'fragment', name: '断章', target: 'node', instruction: '连锁传播边界与结算顺序尚未明确，暂不开放。' },
@@ -1588,7 +1588,7 @@ function renderCampaignTacticsPanel() {
         const step = document.getElementById('campaign-targeting-step');
         if (title) title.textContent = '部署《' + definition.name + '》';
         if (instruction) instruction.textContent = definition.instruction;
-        if (step) step.textContent = definition.target === 'areas' ? 'AREA SELECT' : 'TARGET SELECT';
+        if (step) step.textContent = definition.target === 'node' ? 'TARGET SELECT' : 'AREA SELECT';
         let selectedText = '尚未选择目标';
         let hasTarget = false;
         if (definition.target === 'node' && campaignItemTargeting.targetNodeId !== null) {

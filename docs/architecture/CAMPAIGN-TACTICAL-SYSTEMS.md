@@ -35,7 +35,7 @@ Scenario configuration supplies each implemented item's source-essence cost and 
 ## UI interaction contract
 
 1. Select an enabled item card in the right-side tactical console.
-2. Select its target on the map. Node-targeting items require clicking a node; area-targeting items require clicking a region. 《禁区》 supports a single-area shape and allows selected regions to be toggled off.
+2. Select its target on the map. Node-targeting items require clicking a node; area-targeting items require clicking a region. 《禁区》 targets one map region; clicking the selected region again clears the target.
 3. Review the selected target, configured cost and (for 《禁区》) duration, then confirm deployment.
 4. Successful use deducts source essence, updates the tactical snapshot and map markers, and leaves the current player turn unchanged. Escape or Cancel exits targeting without spending resources.
 5. The four implemented items remain disabled when their scenario cost is blank; 《禁区》 also requires a configured duration. 《断章》 and 《催生》 remain locked rather than presenting misleading active controls.
