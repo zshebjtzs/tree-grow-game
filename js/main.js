@@ -448,6 +448,8 @@ function syncModeSetupFields() {
     const quickMode = mode.id === 'quick' || mode.id === 'frontier';
     const frontierMode = mode.id === 'frontier';
     const campaignMode = mode.id === 'campaign';
+    const campaignModeOptions = document.getElementById('campaign-mode-options');
+    if (campaignModeOptions) campaignModeOptions.hidden = !campaignMode;
     areaCountInput.min = campaignMode ? '100' : '20';
     areaCountInput.max = '100';
     if (campaignMode) areaCountInput.value = '100';
@@ -497,7 +499,7 @@ function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
     return { modeId, rulesetConfig: { maxFortresses } };
 }
 function applyModeSetupConfig(modeConfig) {
-    modeSelect.value = ['quick', 'single-trunk', 'frontier'].includes(modeConfig?.modeId) ? modeConfig.modeId : 'classic';
+    modeSelect.value = ['quick', 'single-trunk', 'frontier', 'campaign'].includes(modeConfig?.modeId) ? modeConfig.modeId : 'classic';
     syncModeSetupFields();
     if (['quick', 'frontier'].includes(modeSelect.value) && Number.isSafeInteger(modeConfig?.rulesetConfig?.maxFortresses)) {
         maxFortressesSelect.value = String(modeConfig.rulesetConfig.maxFortresses);
