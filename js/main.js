@@ -1689,9 +1689,18 @@ function renderCampaignWorldPanel() {
             ? '阶段预告：下一完整轮次进入' + world.phasePreview.label + '。'
             : '';
         if (!preview) {
-            previewElement.textContent = world?.pendingIntelBySide?.[side]
-                ? '已获得下一次世界事件的专属预告，等待世界生成下一项预告。'
-                : (phaseNotice || ('当前没有待发生的世界事件。世界阶段：' + (world?.phaseLabel || '苏醒期') + '。'));
+            const forecast = world?.privateForecastBySide?.[side];
+            if (forecast) {
+                previewElement.textContent = '专属情报：' + forecast.nextPhase + '阶段的事件候选方向。' +
+                    (forecast.candidateAreaIds.length
+                        ? '\\n可能区域：' + forecast.candidateAreaIds.map(id => '#' + id).join('、')
+                        : '\\n当前尚无合适的候选区域') +
+                    '\\n这只是方向预览，不代表事件已经排定。';
+            } else {
+                previewElement.textContent = world?.pendingIntelBySide?.[side]
+                    ? '已获得下一次世界事件的专属预告，等待世界生成下一项预告。'
+                    : (phaseNotice || ('当前没有待发生的世界事件。世界阶段：' + (world?.phaseLabel || '苏醒期') + '。'));
+            }
         } else {
             const privateAreas = preview.intelBySide?.[side] || [];
             const visibleAreas = privateAreas.length ? privateAreas : preview.candidateAreaIds || [];
@@ -3542,14 +3551,18 @@ function renderGame() {
     const tacticalSnapshot = isCampaign ? ruleset.getTacticalSnapshot(game) : null;
     let mapOverlay = isCampaign ? ruleset.getMapOverlay(game)
         : activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
-    if (isCampaign && mapOverlay?.worldEvolution?.preview) {
+    if (isCampaign && mapOverlay?.worldEvolution) {
         const preview = mapOverlay.worldEvolution.preview;
-        const privateAreas = preview.intelBySide?.[game.currentTurn] || [];
+        const privateAreas = preview?.intelBySide?.[game.currentTurn] || [];
+        const forecastAreas = mapOverlay.worldEvolution.privateForecastBySide?.[game.currentTurn]?.candidateAreaIds || [];
+        const visibleAreas = preview
+            ? (privateAreas.length ? privateAreas : preview.candidateAreaIds || [])
+            : forecastAreas;
         mapOverlay = {
             ...mapOverlay,
             worldEvolution: {
                 ...mapOverlay.worldEvolution,
-                visiblePreviewAreaIds: privateAreas.length ? privateAreas : preview.candidateAreaIds || []
+                visiblePreviewAreaIds: visibleAreas
             }
         };
     }
