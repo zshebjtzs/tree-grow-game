@@ -1446,8 +1446,10 @@ function renderCampaignHUD() {
                 : area.territoryOwner === 'blue' ? '蓝方专属领土' : '中立区';
             const control = area.status === 'stable' ? '稳定控制'
                 : area.status === 'preliminary' ? '初步控制' : '中立';
-            areaDetail.textContent = '区域 #' + hoverAreaId + ' · ' + territory + ' · ' + control +
-                '\\n红方影响力 ' + area.redInfluence + ' · 蓝方影响力 ' + area.blueInfluence;
+            const baseLabel = snapshot.bases.red.areaId === hoverAreaId ? ' · 红方基地'
+                : snapshot.bases.blue.areaId === hoverAreaId ? ' · 蓝方基地' : '';
+            areaDetail.textContent = '区域 #' + hoverAreaId + ' · ' + territory + ' · ' + control + baseLabel +
+                '\n红方影响力 ' + area.redInfluence + ' · 蓝方影响力 ' + area.blueInfluence;
         }
     }
 }
