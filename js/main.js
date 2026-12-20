@@ -2998,7 +2998,26 @@ function handleCampaignItemMapTarget(areaId, clickedNode) {
             return;
         }
         if (selected.includes(areaId)) {
-            campaignItemTargeting.selectedAreaIds = selected.filter(id => id !== areaId);
+            const remaining = selected.filter(id => id !== areaId);
+            if (remaining.length > 1) {
+                const visited = new Set([remaining[0]]);
+                const queue = [remaining[0]];
+                while (queue.length) {
+                    const current = queue.shift();
+                    for (const neighbor of (mapManager.adjacency[current] || [])) {
+                        if (remaining.includes(neighbor) && !visited.has(neighbor)) {
+                            visited.add(neighbor);
+                            queue.push(neighbor);
+                        }
+                    }
+                }
+                if (visited.size !== remaining.length) {
+                    setCampaignItemStatus('移除该区域会使禁区断开。请从边缘区域开始缩小范围。', 'warning');
+                    updateUI();
+                    return;
+                }
+            }
+            campaignItemTargeting.selectedAreaIds = remaining;
         } else {
             const adjacent = mapManager.adjacency[areaId] || [];
             if (selected.length && !selected.some(id => adjacent.includes(id))) {

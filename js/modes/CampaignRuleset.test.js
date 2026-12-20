@@ -143,13 +143,15 @@ test('Campaign tactical scenario configuration is validated and supplies item co
     assert.equal(thornResult.ok, true);
     assert.equal(thornResult.cost, 1);
     assert.equal(ruleset.getCampaignSnapshot(game).sourceEssence.red, 2);
+    assert.equal(game.currentTurn, 'red');
+    assert.equal(ruleset.getCampaignSnapshot(game).round, 1);
 
     const zoneResult = ruleset.useItem({
         itemId: 'forbidden-zone', owner: 'red', gameState: game, targetAreaIds: [3]
     });
     assert.equal(zoneResult.ok, true);
     assert.equal(zoneResult.cost, 2);
-    assert.equal(ruleset.getTacticalSnapshot(game).areaEffects[0].expiresAtRound, 2);
+    assert.equal(ruleset.getTacticalSnapshot(game).areaEffects[0].expiresAtRound, 3);
     assert.deepEqual(ruleset.getTacticalConfig(), {
         itemCosts: { thorn: 1, 'forbidden-zone': 2 },
         forbiddenZoneDurationRounds: 2
