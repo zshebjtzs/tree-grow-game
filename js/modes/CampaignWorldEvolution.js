@@ -225,7 +225,7 @@ export class CampaignWorldEvolution {
         this.#log('preview', { id: null, type }, {
             category: EVENT_LABELS[type],
             candidateAreaIds: this.#preview.privateIntelFor?.length ? [] : areaIds,
-            privateIntelFor: preview.privateIntelFor,
+            privateIntelFor: this.#preview.privateIntelFor,
             dueRound: this.#preview.dueRound
         });
     }
