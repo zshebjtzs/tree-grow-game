@@ -61,13 +61,13 @@ test('Forbidden zones block growth for both sides and expire at their configured
 
 test('Ambush destroys only the newly grown enemy node and consumes itself', () => {
     const { systems } = createSystems();
-    const { game, root } = createGame();
+    const { game, root, enemy } = createGame();
     const essence = { red: 5, blue: 5 };
     assert.equal(systems.applyItem({
         itemId: 'ambush', owner: 'red', gameState: game,
         sourceEssence: essence, cost: 1, targetAreaIds: [2]
     }).ok, true);
-    const entrant = game.addNode(root.id, 150, 50, 2, 'blue');
+    const entrant = game.addNode(enemy.id, 150, 50, 2, 'blue');
     const result = systems.onSuccessfulGrowth(game, entrant);
     assert.deepEqual(result.deletedNodeIds, [entrant.id]);
     assert.ok(game.getNode(root.id));
