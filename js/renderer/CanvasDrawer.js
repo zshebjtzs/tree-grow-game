@@ -284,6 +284,23 @@ export class CanvasDrawer {
             if(area.id===highlightAreaId){ctx.fillStyle='rgba(236, 174, 65, 0.28)';ctx.fill();}
             ctx.strokeStyle=area.id===highlightAreaId?palette.focus:area.id===hoverAreaId?palette.hover:palette.edge;
             ctx.lineWidth=area.id===highlightAreaId?5:area.id===hoverAreaId?3.5:1.5;ctx.stroke();
+            const campaignControl = frontierTerritories?.controlByArea?.[area.id];
+            if (campaignControl?.status === 'stable') {
+                ctx.save();
+                ctx.strokeStyle = campaignControl.owner === 'red' ? 'rgba(255, 105, 120, .96)' : 'rgba(104, 169, 255, .96)';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([]);
+                ctx.stroke();
+                ctx.restore();
+            } else if (campaignControl?.status === 'preliminary') {
+                ctx.save();
+                ctx.strokeStyle = campaignControl.owner === 'red' ? 'rgba(255, 130, 140, .65)' : 'rgba(130, 180, 255, .65)';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([5, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+            }
         });
         if (frontierTerritories?.ownerByArea) {
             ctx.save(); ctx.lineCap='round';
