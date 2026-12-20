@@ -47,6 +47,8 @@ test('Campaign mode and ruleset register independently from Classic and Quick', 
     const mode = modes.get('campaign');
     const runtime = rulesets.create(mode.rulesetId, { mapManager: createMap() });
     assert.equal(mode.name, '战役模式');
+    assert.equal(mode.rulesVersion, 3);
+    assert.equal(runtime.rulesVersion, 3);
     assert.equal(mode.aiProviderId, undefined);
     assert.equal(mode.capabilities.persistence, false);
     assert.equal(mode.capabilities.maxAISides, 0);

@@ -8,7 +8,7 @@ export const CAMPAIGN_MODE = Object.freeze({
     id: 'campaign',
     name: '战役模式',
     rulesetId: 'campaign',
-    rulesVersion: 2,
+    rulesVersion: 3,
     capabilities: Object.freeze({
         clock: false,
         maxAISides: 0,
