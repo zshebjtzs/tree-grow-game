@@ -36,6 +36,7 @@ export class SingleTrunkRuleset extends ClassicRuleset {
         this.id = 'single-trunk';
         this.rulesVersion = 1;
         this.initialRootCount = 3;
+        this.allowRootRegrowth = true;
         this.#singleTrunkRuleEngine = new SingleTrunkRuleEngine(options.mapManager);
     }
 
