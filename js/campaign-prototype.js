@@ -43,11 +43,14 @@ function setHint(message) { ui.hint.textContent = message; }
 
 function renderMap() {
     if (!ruleset || !game) return;
-    lastSnapshot = ruleset.getCampaignSnapshot(game);
+    const campaignActive = phase === 'playing' && Boolean(ruleset.territories);
+    if (campaignActive) lastSnapshot = ruleset.getCampaignSnapshot(game);
+    const overlay = campaignActive && lastSnapshot
+        ? { ownerByArea: lastSnapshot.stableOwnerByArea }
+        : null;
     drawer.renderMap(
         mapAreas, redBaseId, blueBaseId, mapManager.shortEdges || [],
-        legalAreaIds, hoveredAreaId, null,
-        { ownerByArea: lastSnapshot.stableOwnerByArea }, mapManager.portals
+        legalAreaIds, hoveredAreaId, null, overlay, mapManager.portals
     );
     drawer.renderNodes(game.getAliveNodes(), selectedNodeId, [], mapManager.portals);
     renderHUD();
