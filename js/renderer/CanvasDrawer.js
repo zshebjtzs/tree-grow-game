@@ -302,6 +302,66 @@ export class CanvasDrawer {
                 ctx.restore();
             }
         });
+        if (frontierTerritories?.tactical?.boundaryAccess) {
+            ctx.save();
+            ctx.lineCap = 'round';
+            for (const side of ['red', 'blue']) {
+                const access = frontierTerritories.tactical.boundaryAccess[side];
+                for (const territory of Object.values(access?.byTerritory || {})) {
+                    for (const segment of territory.segments || []) {
+                        ctx.beginPath();
+                        ctx.moveTo(segment.p1[0], segment.p1[1]);
+                        ctx.lineTo(segment.p2[0], segment.p2[1]);
+                        ctx.strokeStyle = segment.open
+                            ? (side === 'red' ? 'rgba(255,116,128,.96)' : 'rgba(112,169,255,.96)')
+                            : 'rgba(180,190,198,.32)';
+                        ctx.lineWidth = segment.open ? 6 : 2;
+                        ctx.setLineDash(segment.open ? [] : [4, 7]);
+                        ctx.stroke();
+                    }
+                }
+            }
+            ctx.setLineDash([]);
+            ctx.restore();
+        }
+        if (frontierTerritories?.tactical?.areaEffects?.length) {
+            const affected = new Set(frontierTerritories.tactical.areaEffects
+                .filter(effect => effect.effects?.growthBlockedFor?.length)
+                .flatMap(effect => effect.areaIds));
+            for (const area of areas) {
+                if (!affected.has(area.id)) continue;
+                ctx.beginPath();
+                ctx.moveTo(area.vertices[0][0], area.vertices[0][1]);
+                for (let i = 1; i < area.vertices.length; i++) ctx.lineTo(area.vertices[i][0], area.vertices[i][1]);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(168,139,221,.24)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(192,166,245,.88)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([7, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+        if (frontierTerritories?.tactical?.traps) {
+            for (const [areaId, trap] of Object.entries(frontierTerritories.tactical.traps)) {
+                const area = areas.find(item => item.id === Number(areaId));
+                if (!area) continue;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(area.center[0], area.center[1], 12, 0, Math.PI * 2);
+                ctx.strokeStyle = trap.owner === 'red' ? '#ff8992' : '#8ab8ff';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(area.center[0] - 6, area.center[1] - 6);
+                ctx.lineTo(area.center[0] + 6, area.center[1] + 6);
+                ctx.moveTo(area.center[0] + 6, area.center[1] - 6);
+                ctx.lineTo(area.center[0] - 6, area.center[1] + 6);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
         if (frontierTerritories?.ownerByArea) {
             ctx.save(); ctx.lineCap='round';
             for (const portal of Object.values(portals || {})) {

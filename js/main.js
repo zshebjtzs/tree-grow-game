@@ -1166,6 +1166,18 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
             aiTargetAreaId = null;
             renderGame();
         }
+        const ambushResult = activeModeConfig?.modeId === 'campaign'
+            ? ruleset.onSuccessfulGrowth(game, newNode)
+            : null;
+        if (ambushResult) {
+            matchTracker?.syncAfterMutation(game);
+            showFeedback('《伏击》触发：新生长的节点被陷阱摧毁。', 'warning', 2600);
+            performTurnSwitch();
+            recordCompletedGrowth(owner, action, beforeActionSnapshot);
+            updateUI();
+            renderGame();
+            return;
+        }
         const enemyBaseId = owner === 'red' ? blueBaseId : redBaseId;
         const victory = ruleset.getVictoryResult(game, {
             owner,

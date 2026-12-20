@@ -141,6 +141,12 @@ export class RuleEngine {
         if (targetOwn && childAreaId !== enemyBaseId) {
             return { allowed: false, reason: '己方普通区域只能有一个节点' };
         }
+        if (typeof options.validateTargetArea === 'function') {
+            const tactical = options.validateTargetArea({
+                gameState, parentNode, targetAreaId: childAreaId, path, owner: parentNode.owner
+            });
+            if (tactical && tactical.allowed === false) return tactical;
+        }
         return { allowed: true, path };
     }
 }

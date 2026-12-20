@@ -12,7 +12,8 @@ export function executeGrowthAction({
     targetAreaId,
     owner,
     ownBaseId = null,
-    enemyBaseId = null
+    enemyBaseId = null,
+    validateTargetArea = null
 }) {
     if (!gameState || !ruleEngine || !Array.isArray(mapAreas)) {
         throw new TypeError('生长行动需要有效的游戏状态、规则引擎和地图区域');
@@ -37,7 +38,8 @@ export function executeGrowthAction({
 
     const validation = ruleEngine.canGrow(gameState, parentNode, targetAreaId, {
         ownBaseId,
-        enemyBaseId
+        enemyBaseId,
+        validateTargetArea
     });
     if (!validation.allowed) {
         return { ok: false, reason: validation.reason };

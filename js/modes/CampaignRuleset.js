@@ -1,4 +1,7 @@
 import { ClassicRuleset } from './ClassicRuleset.js';
+import { RuleEngine } from '../game/RuleEngine.js';
+import { executeGrowthAction as executeSharedGrowthAction } from '../game/GrowthActionService.js';
+import { CampaignTacticalSystems } from './CampaignTacticalSystems.js';
 
 const SIDES = Object.freeze(['red', 'blue']);
 const CONTROL_MINIMUM = 40;
@@ -113,6 +116,8 @@ export class CampaignRuleset extends ClassicRuleset {
     };
     #round = 0;
     #distanceUnit = 1;
+    #campaignRuleEngine;
+    #tactical = null;
 
     constructor(options = {}) {
         super({ mapManager: options.mapManager });
@@ -123,6 +128,7 @@ export class CampaignRuleset extends ClassicRuleset {
         this.rulesVersion = 1;
         this.initialRootCount = 3;
         this.mapManager = options.mapManager;
+        this.#campaignRuleEngine = new RuleEngine(this.mapManager);
         this.#distanceUnit = Math.sqrt(
             (this.mapManager.width * this.mapManager.height) /
             Math.max(1, this.mapManager.areas.length)
@@ -144,6 +150,10 @@ export class CampaignRuleset extends ClassicRuleset {
         }
 
         this.#territories = createTerritoryPartition(this.mapManager, redBaseId, blueBaseId);
+        this.#tactical = new CampaignTacticalSystems({
+            mapManager: this.mapManager,
+            territoryOwnerByArea: this.#territories.ownerByArea
+        });
         this.#bases = Object.freeze({
             red: Object.freeze({ owner: 'red', areaId: redBaseId, x: redArea.center[0], y: redArea.center[1] }),
             blue: Object.freeze({ owner: 'blue', areaId: blueBaseId, x: blueArea.center[0], y: blueArea.center[1] })
@@ -162,6 +172,7 @@ export class CampaignRuleset extends ClassicRuleset {
         // Initial qualifying regions begin their confirmation window now.
         // The action that first creates a qualifying state is never counted
         // as one of the two subsequent player turns.
+        this.#tactical?.completePlayerTurn(completedSide);
         const influence = this.#calculateInfluence(gameState);
         for (const area of this.mapManager.areas) {
             const candidate = this.#getStableCandidate(influence[area.id]);
@@ -289,8 +300,76 @@ export class CampaignRuleset extends ClassicRuleset {
         const snapshot = this.getCampaignSnapshot(gameState);
         return {
             ownerByArea: this.#territories.ownerByArea,
-            controlByArea: snapshot.controlByArea
+            controlByArea: snapshot.controlByArea,
+            tactical: this.getTacticalSnapshot(gameState)
         };
+    }
+
+
+    getLegalGrowthAreas(gameState, parentNode, areaIds, options = {}) {
+        if (!Array.isArray(areaIds)) throw new TypeError('areaIds 必须是区域 ID 数组');
+        return areaIds.filter(areaId => this.canGrow(gameState, parentNode, areaId, options).allowed);
+    }
+
+    canGrow(gameState, parentNode, targetAreaId, options = {}) {
+        if (!gameState || !parentNode || !this.#tactical) {
+            return { allowed: false, reason: '战役模式尚未完成初始化' };
+        }
+        const validation = this.#campaignRuleEngine.canGrow(gameState, parentNode, targetAreaId, options);
+        if (!validation.allowed) return validation;
+        const tactical = this.#tactical.validateGrowth({
+            gameState,
+            parentNode,
+            targetAreaId,
+            path: validation.path,
+            side: parentNode.owner,
+            campaignSnapshot: this.getCampaignSnapshot(gameState)
+        });
+        return tactical.allowed ? validation : tactical;
+    }
+
+    executeGrowthAction(options) {
+        return executeSharedGrowthAction({
+            ...options,
+            ruleEngine: this.#campaignRuleEngine,
+            validateTargetArea: ({ gameState, parentNode, targetAreaId, path }) =>
+                this.#tactical.validateGrowth({
+                    gameState,
+                    parentNode,
+                    targetAreaId,
+                    path,
+                    side: parentNode.owner,
+                    campaignSnapshot: this.getCampaignSnapshot(gameState)
+                })
+        });
+    }
+
+    useItem(options) {
+        if (!this.#tactical) return { ok: false, reason: '战役模式尚未完成初始化' };
+        const result = this.#tactical.applyItem({
+            ...options,
+            sourceEssence: this.#sourceEssence
+        });
+        return result.ok ? { ...result, snapshot: this.getTacticalSnapshot(options.gameState) } : result;
+    }
+
+    getTacticalSnapshot(gameState) {
+        if (!this.#tactical || !gameState) return null;
+        const campaign = this.getCampaignSnapshot(gameState);
+        return Object.freeze({
+            ...this.#tactical.getSnapshot(),
+            boundaryAccess: {
+                red: this.#tactical.getBoundarySnapshot('red', gameState, campaign),
+                blue: this.#tactical.getBoundarySnapshot('blue', gameState, campaign)
+            }
+        });
+    }
+
+    onSuccessfulGrowth(gameState, node) {
+        if (!this.#tactical) return null;
+        const result = this.#tactical.onSuccessfulGrowth(gameState, node);
+        this.#tactical.cleanupDestroyedNodes(gameState);
+        return result;
     }
 
     completePlayerTurn(gameState, completedSide) {
@@ -355,10 +434,26 @@ export class CampaignRuleset extends ClassicRuleset {
                 };
             }
             this.#round++;
+            this.#tactical?.completeFullRound();
             this.#roundSides.clear();
         }
 
         return this.getCampaignSnapshot(gameState);
+    }
+
+    resolveCombat(gameState, invadingNode, defenderNode) {
+        const combat = super.resolveCombat(gameState, invadingNode, defenderNode);
+        return this.#tactical?.resolveThornRetaliation(combat, invadingNode) || combat;
+    }
+
+    applyCombatResult(gameState, combatResult) {
+        const mutation = super.applyCombatResult(gameState, combatResult);
+        const retaliated = this.#tactical?.applyThornRetaliation(gameState, combatResult) || [];
+        this.#tactical?.cleanupDestroyedNodes(gameState);
+        return Object.freeze({
+            ...mutation,
+            deletedNodeIds: Object.freeze([...new Set([...mutation.deletedNodeIds, ...retaliated])])
+        });
     }
 
     getVictoryResult() {
