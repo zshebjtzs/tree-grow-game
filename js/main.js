@@ -1689,7 +1689,9 @@ function renderCampaignWorldPanel() {
             ? '阶段预告：下一完整轮次进入' + world.phasePreview.label + '。'
             : '';
         if (!preview) {
-            previewElement.textContent = phaseNotice || ('当前没有待发生的世界事件。世界阶段：' + (world?.phaseLabel || '苏醒期') + '。');
+            previewElement.textContent = world?.pendingIntelBySide?.[side]
+                ? '已获得下一次世界事件的专属预告，等待世界生成下一项预告。'
+                : (phaseNotice || ('当前没有待发生的世界事件。世界阶段：' + (world?.phaseLabel || '苏醒期') + '。'));
         } else {
             const privateAreas = preview.intelBySide?.[side] || [];
             const visibleAreas = privateAreas.length ? privateAreas : preview.candidateAreaIds || [];
@@ -1777,7 +1779,7 @@ function renderCampaignWorldPanel() {
         const logLabels = {
             preview: '出现预告', spawned: '正式发生', expanded: '区域扩张', decayed: '区域消退',
             'resource-extracted': '提取源质', 'core-invested': '投入源质', 'core-activated': '设施激活',
-            'core-income': '设施收益', 'probe-recovered': '探测器回收', ended: '事件结束',
+            'core-income': '设施收益', 'probe-recovered': '探测器回收', 'intel-granted': '获得专属情报', ended: '事件结束',
             'phase-changed': '世界阶段变化', skipped: '事件跳过', dissolving: '资源耗尽',
             'control-changed': '区域稳定控制方变化', 'decay-started': '进入消退阶段',
             available: '设施开放投资', dormant: '设施进入休眠'
