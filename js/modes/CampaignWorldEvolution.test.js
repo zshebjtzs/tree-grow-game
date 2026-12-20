@@ -122,11 +122,24 @@ test('event income is separate from base economy and never exceeds depleted geod
     const stable = Object.fromEntries(geode.areaIds.map((id, index) => [id, index % 2 ? 'blue' : 'red']));
     const sourceEssence = { red: 0, blue: 0 };
     const before = world.getSnapshot().events.find(event => event.id === geode.id);
-    const result = world.settleFullRound({ stableOwners: stable, sourceEssence });
+    let stockDuringIncome = null;
+    const result = world.settleFullRound({
+        stableOwners: stable,
+        sourceEssence,
+        onIncome: income => {
+            stockDuringIncome = world.getSnapshot().events.find(event => event.id === geode.id).stockByArea;
+            sourceEssence.red += income.red;
+            sourceEssence.blue += income.blue;
+        }
+    });
     assert.ok(result.income.red + result.income.blue <= geode.areaIds.length);
     assert.equal(sourceEssence.red, result.income.red);
     assert.equal(sourceEssence.blue, result.income.blue);
     assert.ok(before.stockByArea);
+    for (const areaId of geode.areaIds) {
+        assert.equal(stockDuringIncome[areaId], 4);
+        assert.equal(world.getSnapshot().events.find(event => event.id === geode.id).stockByArea[areaId], 3);
+    }
 });
 
 test('probe recovery requires stable control and grants a one-time net reward', () => {
