@@ -9,12 +9,12 @@ import { CAMPAIGN_RULESET, CampaignRuleset } from './CampaignRuleset.js';
 function createMap() {
     const areas = Array.from({ length: 6 }, (_, index) => ({
         id: index + 1,
-        center: [100 + index * 100, 300],
-        vertices: [[index * 100, 0], [(index + 1) * 100, 0], [(index + 1) * 100, 600], [index * 100, 600]]
+        center: [50 + index * 100, 50],
+        vertices: [[index * 100, 0], [(index + 1) * 100, 0], [(index + 1) * 100, 100], [index * 100, 100]]
     }));
     return {
         width: 600,
-        height: 600,
+        height: 100,
         areas,
         adjacency: Object.fromEntries(areas.map(area => [
             area.id,
@@ -27,8 +27,8 @@ function createCampaign() {
     const mapManager = createMap();
     const ruleset = new CampaignRuleset({ mapManager });
     const game = new GameState();
-    game.addNode(null, 100, 300, 1, 'red');
-    game.addNode(null, 600, 300, 6, 'blue');
+    game.addNode(null, 50, 50, 1, 'red');
+    game.addNode(null, 550, 50, 6, 'blue');
     ruleset.initializeCampaign(game, 1, 6);
     return { mapManager, ruleset, game };
 }
