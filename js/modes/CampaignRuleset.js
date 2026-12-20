@@ -93,30 +93,39 @@ function freezeSnapshot(value) {
 }
 
 /**
- * Exploratory Campaign ruleset.
+ * Campaign's first formal ruleset slice.
  *
- * It deliberately reuses Classic node growth and combat while keeping
- * territory control and the source-essence economy in a separate mode-owned
- * state. This first prototype has no Campaign victory condition.
+ * It reuses the established node-growth and combat implementation while
+ * owning Campaign-specific bases, fixed home territories, influence control,
+ * full-round progression and source-essence economy.
  */
 export class CampaignRuleset extends ClassicRuleset {
     #territories = null;
+    #bases = null;
     #stableOwners = new Map();
     #pendingControl = new Map();
     #roundSides = new Set();
     #sourceEssence = { red: 0, blue: 0 };
     #lastIncome = { red: 0, blue: 0 };
+    #incomeBreakdown = {
+        red: { base: 0, territory: 0, total: 0 },
+        blue: { base: 0, territory: 0, total: 0 }
+    };
     #round = 0;
     #distanceUnit = 1;
 
     constructor(options = {}) {
         super({ mapManager: options.mapManager });
+        if (!options.mapManager || !Array.isArray(options.mapManager.areas)) {
+            throw new TypeError('Campaign requires an initialized map manager');
+        }
         this.id = 'campaign';
         this.rulesVersion = 1;
         this.initialRootCount = 3;
         this.mapManager = options.mapManager;
         this.#distanceUnit = Math.sqrt(
-            (this.mapManager.width * this.mapManager.height) / Math.max(1, this.mapManager.areas.length)
+            (this.mapManager.width * this.mapManager.height) /
+            Math.max(1, this.mapManager.areas.length)
         );
     }
 
@@ -128,14 +137,31 @@ export class CampaignRuleset extends ClassicRuleset {
         if (!gameState || typeof gameState.getAliveNodes !== 'function') {
             throw new TypeError('Campaign initialization requires a GameState');
         }
+        const redArea = this.mapManager.areas.find(area => area.id === redBaseId);
+        const blueArea = this.mapManager.areas.find(area => area.id === blueBaseId);
+        if (!redArea || !blueArea || redBaseId === blueBaseId) {
+            throw new RangeError('Campaign bases must occupy two distinct map areas');
+        }
+
         this.#territories = createTerritoryPartition(this.mapManager, redBaseId, blueBaseId);
+        this.#bases = Object.freeze({
+            red: Object.freeze({ owner: 'red', areaId: redBaseId, x: redArea.center[0], y: redArea.center[1] }),
+            blue: Object.freeze({ owner: 'blue', areaId: blueBaseId, x: blueArea.center[0], y: blueArea.center[1] })
+        });
         this.#stableOwners.clear();
         this.#pendingControl.clear();
         this.#roundSides.clear();
         this.#sourceEssence = { red: 0, blue: 0 };
         this.#lastIncome = { red: 0, blue: 0 };
+        this.#incomeBreakdown = {
+            red: { base: 0, territory: 0, total: 0 },
+            blue: { base: 0, territory: 0, total: 0 }
+        };
         this.#round = 0;
 
+        // Initial qualifying regions begin their confirmation window now.
+        // The action that first creates a qualifying state is never counted
+        // as one of the two subsequent player turns.
         const influence = this.#calculateInfluence(gameState);
         for (const area of this.mapManager.areas) {
             const candidate = this.#getStableCandidate(influence[area.id]);
@@ -151,6 +177,20 @@ export class CampaignRuleset extends ClassicRuleset {
 
     get territories() {
         return this.#territories;
+    }
+
+    get bases() {
+        return this.#bases;
+    }
+
+    getTerritoryConfig() {
+        if (!this.#territories || !this.#bases) return null;
+        return {
+            redBaseId: this.#bases.red.areaId,
+            blueBaseId: this.#bases.blue.areaId,
+            redTerritory: [...this.#territories.red],
+            blueTerritory: [...this.#territories.blue]
+        };
     }
 
     #calculateInfluence(gameState) {
@@ -194,6 +234,7 @@ export class CampaignRuleset extends ClassicRuleset {
         const influence = this.#calculateInfluence(gameState);
         const controlByArea = {};
         const stableOwnerByArea = {};
+        const pendingControlByArea = {};
         const counts = {
             red: { preliminary: 0, stable: 0 },
             blue: { preliminary: 0, stable: 0 },
@@ -206,6 +247,7 @@ export class CampaignRuleset extends ClassicRuleset {
             const preliminaryOwner = this.#getPreliminaryOwner(influence[areaId]);
             const owner = stableOwner || preliminaryOwner;
             const status = stableOwner ? 'stable' : preliminaryOwner ? 'preliminary' : 'neutral';
+            const pending = this.#pendingControl.get(areaId);
             controlByArea[areaId] = {
                 owner,
                 status,
@@ -214,6 +256,12 @@ export class CampaignRuleset extends ClassicRuleset {
                 territoryOwner: this.#territories.ownerByArea[areaId]
             };
             stableOwnerByArea[areaId] = stableOwner || 'neutral';
+            if (pending) {
+                pendingControlByArea[areaId] = {
+                    side: pending.side,
+                    completedTurns: { ...pending.completedTurns }
+                };
+            }
             if (stableOwner) counts[stableOwner].stable++;
             else if (preliminaryOwner) counts[preliminaryOwner].preliminary++;
             else counts.neutral++;
@@ -223,11 +271,26 @@ export class CampaignRuleset extends ClassicRuleset {
             round: this.#round,
             sourceEssence: { ...this.#sourceEssence },
             lastIncome: { ...this.#lastIncome },
+            incomeBreakdown: {
+                red: { ...this.#incomeBreakdown.red },
+                blue: { ...this.#incomeBreakdown.blue }
+            },
             counts,
+            bases: this.#bases,
             territories: this.#territories,
             controlByArea,
-            stableOwnerByArea
+            stableOwnerByArea,
+            pendingControlByArea
         });
+    }
+
+    getMapOverlay(gameState) {
+        if (!this.#territories || !gameState) return null;
+        const snapshot = this.getCampaignSnapshot(gameState);
+        return {
+            ownerByArea: this.#territories.ownerByArea,
+            controlByArea: snapshot.controlByArea
+        };
     }
 
     completePlayerTurn(gameState, completedSide) {
@@ -235,6 +298,9 @@ export class CampaignRuleset extends ClassicRuleset {
             throw new TypeError('Campaign turn completion requires the current player side');
         }
         if (!this.#territories) throw new TypeError('Campaign territories are not initialized');
+        if (this.#roundSides.has(completedSide)) {
+            throw new Error('Campaign player turn was already counted in the current full round');
+        }
 
         const influence = this.#calculateInfluence(gameState);
         for (const area of this.mapManager.areas) {
@@ -242,7 +308,10 @@ export class CampaignRuleset extends ClassicRuleset {
             const candidate = this.#getStableCandidate(influence[areaId]);
             const stableOwner = this.#stableOwners.get(areaId) || null;
 
-            if (stableOwner && stableOwner === candidate) continue;
+            if (stableOwner && stableOwner === candidate) {
+                this.#pendingControl.delete(areaId);
+                continue;
+            }
             if (stableOwner) this.#stableOwners.delete(areaId);
 
             if (!candidate) {
@@ -259,6 +328,7 @@ export class CampaignRuleset extends ClassicRuleset {
                 continue;
             }
 
+            // Only turns completed after the confirmation window began count.
             pending.completedTurns[completedSide]++;
             if (pending.completedTurns.red >= 1 && pending.completedTurns.blue >= 1) {
                 this.#stableOwners.set(areaId, candidate);
@@ -267,16 +337,23 @@ export class CampaignRuleset extends ClassicRuleset {
         }
 
         this.#roundSides.add(completedSide);
-        const roundCompleted = this.#roundSides.size === 2;
-        if (roundCompleted) {
-            const snapshot = this.getCampaignSnapshot(gameState);
-            const income = { red: 2, blue: 2 };
+        if (this.#roundSides.size === SIDES.length) {
+            const territoryIncome = { red: 0, blue: 0 };
             for (const areaId of this.#territories.neutralAreaIds) {
                 const owner = this.#stableOwners.get(areaId);
-                if (owner) income[owner]++;
+                if (owner) territoryIncome[owner]++;
             }
-            for (const side of SIDES) this.#sourceEssence[side] += income[side];
-            this.#lastIncome = income;
+            for (const side of SIDES) {
+                const baseIncome = 2;
+                const total = baseIncome + territoryIncome[side];
+                this.#sourceEssence[side] += total;
+                this.#lastIncome[side] = total;
+                this.#incomeBreakdown[side] = {
+                    base: baseIncome,
+                    territory: territoryIncome[side],
+                    total
+                };
+            }
             this.#round++;
             this.#roundSides.clear();
         }
@@ -285,6 +362,8 @@ export class CampaignRuleset extends ClassicRuleset {
     }
 
     getVictoryResult() {
+        // Stage 1 is an open-ended strategic sandbox. Campaign victory
+        // objectives are intentionally introduced in the later strategy phase.
         return null;
     }
 }
