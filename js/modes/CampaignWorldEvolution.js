@@ -130,8 +130,13 @@ export class CampaignWorldEvolution {
             const max = Math.max(red, blue, 1);
             return Math.abs(red - blue) <= Math.max(2, Math.ceil(max * 0.4));
         });
-        // Prefer fair candidates, but do not make a valid map produce no events.
-        return fair.length ? fair : neutral;
+        // Prefer fair candidates. If every candidate is already stably held by
+        // the same side, skip rather than spawning an event the other side
+        // cannot reasonably contest.
+        const selected = fair.length ? fair : neutral;
+        const owners = selected.map(id => stableOwner(stableOwners, id));
+        if (owners.length && owners.every(owner => owner && owner === owners[0])) return [];
+        return selected;
     }
 
     #pick(values) {
@@ -181,7 +186,7 @@ export class CampaignWorldEvolution {
         return entries[entries.length - 1][0];
     }
 
-    #schedulePreview(stableOwners) {
+    #schedulePreview(stableOwners, occupiedNodeAreaIds = []) {
         const eventWindowEnd = this.#config.phaseDurations.awakening +
             this.#config.phaseDurations.active + this.#config.phaseDurations.turmoil;
         if (this.#preview || this.#round >= eventWindowEnd ||
@@ -191,7 +196,8 @@ export class CampaignWorldEvolution {
             event.type === 'crystallization' && event.status !== 'ended'
         ).length;
         if (type === 'crystallization' && largeCount >= this.#config.maxLargeAreaEvents) return;
-        const candidates = this.#neutralCandidates(stableOwners);
+        const candidates = this.#neutralCandidates(stableOwners,
+            type === 'energyCore' ? occupiedNodeAreaIds : []);
         if (!candidates.length) return;
         let areaIds;
         if (type === 'geode') {
@@ -223,13 +229,16 @@ export class CampaignWorldEvolution {
         });
     }
 
-    #spawnPreview() {
+    #spawnPreview(stableOwners, occupiedNodeAreaIds = []) {
         if (!this.#preview || this.#preview.dueRound > this.#round) return;
         const preview = this.#preview;
-        let areaIds = preview.candidateAreaIds.filter(id => this.#territoryOwners[id] === 'neutral');
+        const candidates = new Set(this.#neutralCandidates(stableOwners,
+            preview.type === 'energyCore' ? occupiedNodeAreaIds : []));
+        let areaIds = preview.candidateAreaIds.filter(id =>
+            this.#territoryOwners[id] === 'neutral' && candidates.has(id));
         if (preview.type === 'geode') {
-            const available = new Set(this.#neutralCandidates({}));
-            areaIds = this.#cluster(areaIds[0], available);
+            const available = new Set(this.#neutralCandidates(stableOwners));
+            areaIds = areaIds.length ? this.#cluster(areaIds[0], available) : [];
             if (areaIds.length < 2) areaIds = [];
         } else if (preview.type === 'probe') {
             areaIds = areaIds.length ? [this.#pick(areaIds)] : [];
@@ -248,7 +257,12 @@ export class CampaignWorldEvolution {
         } else if (preview.type === 'crystallization') {
             event = { id, type: 'crystallization', status: 'expanding', originAreaId: areaIds[0], areaIds, maxAreaCount: 4, decayStarted: false };
         } else if (preview.type === 'energyCore') {
-            event = { id, type: 'energyCore', status: 'preparing', areaIds, availableAtRound: this.#round + 1, progress: { red: 0, blue: 0 }, owner: null, roundsRemaining: 0 };
+            const silent = this.#phase === 'awakening';
+            event = {
+                id, type: 'energyCore', status: silent ? 'silent' : 'preparing', areaIds,
+                availableAtRound: silent ? null : this.#round + 1,
+                progress: { red: 0, blue: 0 }, owner: null, roundsRemaining: 0, activatedOnce: false
+            };
         } else {
             event = { id, type: 'probe', status: 'landed', areaIds, roundsRemaining: 6, intelForSide: null };
         }
@@ -307,7 +321,7 @@ export class CampaignWorldEvolution {
         this.#log('ended', event, { reason });
     }
 
-    settleFullRound({ stableOwners, sourceEssence } = {}) {
+    settleFullRound({ stableOwners, sourceEssence, occupiedNodeAreaIds = [] } = {}) {
         if (!sourceEssence || !Number.isSafeInteger(sourceEssence.red) || !Number.isSafeInteger(sourceEssence.blue)) {
             throw new TypeError('Campaign world settlement requires source-essence balances');
         }
@@ -349,6 +363,7 @@ export class CampaignWorldEvolution {
                     this.#log('core-income', event, { owner: event.owner, amount: 2, roundsRemaining: event.roundsRemaining });
                     if (event.roundsRemaining === 0) {
                         event.status = 'dormant';
+                        event.activatedOnce = true;
                         this.#log('dormant', event, { reason: '运行周期结束' });
                     }
                 }
@@ -368,9 +383,19 @@ export class CampaignWorldEvolution {
         this.#phase = this.#phaseForRound(this.#round);
         if (previousPhase !== this.#phase) {
             this.#log('phase-changed', null, { from: previousPhase, to: this.#phase, label: PHASE_LABELS[this.#phase] });
+            if (this.#phase === 'active') {
+                for (const event of this.#events.values()) {
+                    if (event.type === 'energyCore' && event.status === 'silent' && !event.activatedOnce) {
+                        event.status = 'preparing';
+                        event.availableAtRound = this.#round + 1;
+                        this.#log('core-preparing', event, { availableAtRound: event.availableAtRound });
+                    }
+                }
+            }
         }
-        this.#spawnPreview();
-        this.#schedulePreview(stableOwners);
+        const occupiedNodes = occupiedNodeAreaIds || [];
+        this.#spawnPreview(stableOwners, occupiedNodes);
+        this.#schedulePreview(stableOwners, occupiedNodes);
         return Object.freeze({ round: this.#round, income: Object.freeze({ ...income }), snapshot: this.getSnapshot() });
     }
 
