@@ -473,9 +473,7 @@ export class CampaignWorldEvolution {
         if (!sourceEssence || sourceEssence[side] < 1) return { ok: false, reason: '回收需要 1 点源质' };
         sourceEssence[side] -= 1;
         sourceEssence[side] += 5;
-        event.status = 'ended';
-        event.endedReason = '已回收';
-        event.areaIds = [];
+        this.#end(event, '已回收');
         const previewAlreadyAnnounced = Boolean(this.#preview);
         if (previewAlreadyAnnounced) {
             // The current public preview has already been announced. The
