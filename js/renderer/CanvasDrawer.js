@@ -404,6 +404,61 @@ export class CanvasDrawer {
                 ctx.restore();
             }
         }
+        const worldEvolution = frontierTerritories?.worldEvolution;
+        if (worldEvolution) {
+            const eventStyle = {
+                geode: { fill: 'rgba(84,210,197,.16)', stroke: 'rgba(94,231,216,.95)', label: '脉' },
+                crystallization: { fill: 'rgba(157,202,255,.25)', stroke: 'rgba(190,220,255,.98)', label: '晶' },
+                energyCore: { fill: 'rgba(232,190,112,.12)', stroke: 'rgba(245,205,126,.98)', label: '核' },
+                probe: { fill: 'rgba(236,151,104,.12)', stroke: 'rgba(255,177,125,.98)', label: '探' }
+            };
+            for (const event of worldEvolution.events || []) {
+                if (event.status === 'ended') continue;
+                const style = eventStyle[event.type];
+                if (!style) continue;
+                for (const areaId of event.areaIds || []) {
+                    const area = areas.find(item => item.id === areaId);
+                    if (!area?.vertices?.length) continue;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(area.vertices[0][0], area.vertices[0][1]);
+                    for (let index = 1; index < area.vertices.length; index++) {
+                        ctx.lineTo(area.vertices[index][0], area.vertices[index][1]);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = style.fill;
+                    ctx.fill();
+                    ctx.strokeStyle = style.stroke;
+                    ctx.lineWidth = event.type === 'crystallization' ? 4 : 3;
+                    ctx.setLineDash(event.type === 'crystallization' ? [7, 4] : []);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = style.stroke;
+                    ctx.font = '700 15px system-ui,sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(style.label, area.center[0], area.center[1]);
+                    ctx.restore();
+                }
+            }
+            for (const areaId of worldEvolution.visiblePreviewAreaIds || []) {
+                const area = areas.find(item => item.id === areaId);
+                if (!area?.vertices?.length) continue;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(area.vertices[0][0], area.vertices[0][1]);
+                for (let index = 1; index < area.vertices.length; index++) {
+                    ctx.lineTo(area.vertices[index][0], area.vertices[index][1]);
+                }
+                ctx.closePath();
+                ctx.strokeStyle = 'rgba(255,224,150,.95)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([5, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+            }
+        }
         if (frontierTerritories?.ownerByArea) {
             ctx.save(); ctx.lineCap='round';
             for (const portal of Object.values(portals || {})) {

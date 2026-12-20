@@ -43,3 +43,20 @@ Scenario configuration supplies each implemented item's source-essence cost and 
 ## Validation boundary
 
 Automated tests cover boundary opening, shared growth blocking and expiry, ambush cleanup, seal duration, thorn retaliation, special-area influence/income modifiers, and scenario-configured item costs/duration. Manual browser match validation is still required for the complete panel layout, keyboard cancellation, map target highlighting and live turn interaction.
+
+## World evolution (Stage 3)
+
+Campaign now owns a separate `CampaignWorldEvolution` runtime. It is initialized with the Campaign map, fixed territory partition, base areas, scenario parameters, and a deterministic random stream derived from the match map seed.
+
+- The runtime advances only from the Campaign full-round settlement boundary. It does not hook into or mutate Classic rules.
+- World phases are Awakening, Active, and Turmoil. Phase lengths and per-round event chances are scenario-configurable playtest parameters; current defaults are 4/6/8 rounds and 28%/38%/48%.
+- A weighted phase-specific event pool schedules one-round-ahead previews. Public previews expose category and candidate area range; probe-recovery intelligence exposes the next candidate range only to the rewarded side.
+- Geode fields maintain independent finite stock per region and pay only the stable controller. Crystallization blocks new growth in its active regions, expands by at most one neutral neighbor per round, and decays from the farthest endpoint with deterministic area-ID tie-breaking.
+- Ancient energy cores require stable control and repeated 2-source investments. Reaching three progress marks activation as pending; the full-round settlement resolves it using the final stable controller (including the simultaneous-threshold tie rule). Activation locks ownership and pays +2 source essence for five subsequent full rounds. Fallen probes are fixed, expire after six full rounds, and can be recovered for a 1-source cost and 5-source reward.
+- The event runtime enforces the two-crystallization concurrency limit, neutral-area candidate filtering, base-distance fairness screening, non-overlap constraints, and event lifecycle cleanup.
+- The full-round settlement uses the already-updated stable-control snapshot. Event income is tracked separately from base/territory/special-area income; stock and lifecycle changes follow payouts. Events spawned at a settlement boundary do not retroactively affect the completed round.
+- The map overlay and right sidebar render active event regions, private/public preview areas, phase, resource stock, core progress, probe countdown, actions, and recent event history.
+
+### Validation boundary
+
+The Stage 3 automated suite covers phase transitions, preview timing, stable-control-gated investment/recovery, geode stock payouts, crystallization growth blocking, five-round core income, and event lifecycle logging. Browser playtesting remains necessary for map readability, world panel density, action feedback, and real match pacing. The scenario values are initial playtest parameters, not final balance decisions.

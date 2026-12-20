@@ -2,6 +2,7 @@ import { ClassicRuleset } from './ClassicRuleset.js';
 import { RuleEngine } from '../game/RuleEngine.js';
 import { executeGrowthAction as executeSharedGrowthAction } from '../game/GrowthActionService.js';
 import { CampaignTacticalSystems } from './CampaignTacticalSystems.js';
+import { CampaignWorldEvolution } from './CampaignWorldEvolution.js';
 
 const SIDES = Object.freeze(['red', 'blue']);
 const CONFIGURABLE_CAMPAIGN_ITEMS = Object.freeze(['thorn', 'forbidden-zone', 'ambush', 'seal']);
@@ -112,8 +113,8 @@ export class CampaignRuleset extends ClassicRuleset {
     #sourceEssence = { red: 0, blue: 0 };
     #lastIncome = { red: 0, blue: 0 };
     #incomeBreakdown = {
-        red: { base: 0, territory: 0, specialArea: 0, total: 0 },
-        blue: { base: 0, territory: 0, specialArea: 0, total: 0 }
+        red: { base: 0, territory: 0, specialArea: 0, worldEvent: 0, total: 0 },
+        blue: { base: 0, territory: 0, specialArea: 0, worldEvent: 0, total: 0 }
     };
     #round = 0;
     #distanceUnit = 1;
@@ -122,6 +123,9 @@ export class CampaignRuleset extends ClassicRuleset {
     #minimumBoundaryCoverage = 0.5;
     #itemCosts = {};
     #forbiddenZoneDurationRounds = null;
+    #world = null;
+    #worldConfig = {};
+    #worldRandom = Math.random;
 
     constructor(options = {}) {
         super({ mapManager: options.mapManager });
@@ -129,10 +133,12 @@ export class CampaignRuleset extends ClassicRuleset {
             throw new TypeError('Campaign requires an initialized map manager');
         }
         this.id = 'campaign';
-        this.rulesVersion = 3;
+        this.rulesVersion = 4;
         this.initialRootCount = 3;
         this.mapManager = options.mapManager;
         this.#minimumBoundaryCoverage = options.minimumBoundaryCoverage ?? 0.5;
+        this.#worldConfig = options.worldConfig ?? {};
+        this.#worldRandom = options.random ?? Math.random;
         const configuredCosts = options.itemCosts ?? {};
         if (!configuredCosts || typeof configuredCosts !== 'object' || Array.isArray(configuredCosts)) {
             throw new TypeError('Campaign itemCosts must be an object');
@@ -175,6 +181,13 @@ export class CampaignRuleset extends ClassicRuleset {
             territoryOwnerByArea: this.#territories.ownerByArea,
             minimumBoundaryCoverage: this.#minimumBoundaryCoverage
         });
+        this.#world = new CampaignWorldEvolution({
+            mapManager: this.mapManager,
+            territoryOwnerByArea: this.#territories.ownerByArea,
+            baseAreaIds: [redBaseId, blueBaseId],
+            random: this.#worldRandom,
+            config: this.#worldConfig
+        });
         this.#bases = Object.freeze({
             red: Object.freeze({ owner: 'red', areaId: redBaseId, x: redArea.center[0], y: redArea.center[1] }),
             blue: Object.freeze({ owner: 'blue', areaId: blueBaseId, x: blueArea.center[0], y: blueArea.center[1] })
@@ -185,8 +198,8 @@ export class CampaignRuleset extends ClassicRuleset {
         this.#sourceEssence = { red: 0, blue: 0 };
         this.#lastIncome = { red: 0, blue: 0 };
         this.#incomeBreakdown = {
-            red: { base: 0, territory: 0, specialArea: 0, total: 0 },
-            blue: { base: 0, territory: 0, specialArea: 0, total: 0 }
+            red: { base: 0, territory: 0, specialArea: 0, worldEvent: 0, total: 0 },
+            blue: { base: 0, territory: 0, specialArea: 0, worldEvent: 0, total: 0 }
         };
         this.#round = 0;
 
@@ -316,7 +329,8 @@ export class CampaignRuleset extends ClassicRuleset {
             territories: this.#territories,
             controlByArea,
             stableOwnerByArea,
-            pendingControlByArea
+            pendingControlByArea,
+            worldEvolution: this.#world?.getSnapshot() || null
         });
     }
 
@@ -326,7 +340,8 @@ export class CampaignRuleset extends ClassicRuleset {
         return {
             ownerByArea: this.#territories.ownerByArea,
             controlByArea: snapshot.controlByArea,
-            tactical: this.getTacticalSnapshot(gameState)
+            tactical: this.getTacticalSnapshot(gameState),
+            worldEvolution: this.#world?.getSnapshot() || null
         };
     }
 
@@ -342,6 +357,9 @@ export class CampaignRuleset extends ClassicRuleset {
         }
         const validation = this.#campaignRuleEngine.canGrow(gameState, parentNode, targetAreaId, options);
         if (!validation.allowed) return validation;
+        if (this.#world?.isAreaGrowthBlocked(targetAreaId)) {
+            return { allowed: false, reason: '该区域正处于晶化状态，暂时禁止新生长' };
+        }
         const tactical = this.#tactical.validateGrowth({
             gameState,
             parentNode,
@@ -357,15 +375,19 @@ export class CampaignRuleset extends ClassicRuleset {
         return executeSharedGrowthAction({
             ...options,
             ruleEngine: this.#campaignRuleEngine,
-            validateTargetArea: ({ gameState, parentNode, targetAreaId, path }) =>
-                this.#tactical.validateGrowth({
+            validateTargetArea: ({ gameState, parentNode, targetAreaId, path }) => {
+                if (this.#world?.isAreaGrowthBlocked(targetAreaId)) {
+                    return { allowed: false, reason: '该区域正处于晶化状态，暂时禁止新生长' };
+                }
+                return this.#tactical.validateGrowth({
                     gameState,
                     parentNode,
                     targetAreaId,
                     path,
                     side: parentNode.owner,
                     campaignSnapshot: this.getCampaignSnapshot(gameState)
-                })
+                });
+            }
         });
     }
 
@@ -397,6 +419,32 @@ export class CampaignRuleset extends ClassicRuleset {
                 blue: this.#tactical.getBoundarySnapshot('blue', gameState, campaign)
             }
         });
+    }
+
+    getWorldEvolutionSnapshot() {
+        return this.#world?.getSnapshot() || null;
+    }
+
+    investEnergyCore({ eventId, side, gameState } = {}) {
+        if (!this.#world || !gameState) return { ok: false, reason: '战役世界尚未初始化' };
+        if (!SIDES.includes(side) || gameState.currentTurn !== side || gameState.isGameOver) {
+            return { ok: false, reason: '只有当前回合的玩家可以投资能源核心' };
+        }
+        const result = this.#world.investEnergyCore({
+            eventId, side, stableOwners: this.#stableOwners, sourceEssence: this.#sourceEssence
+        });
+        return result.ok ? { ...result, snapshot: this.getCampaignSnapshot(gameState) } : result;
+    }
+
+    recoverProbe({ eventId, side, gameState } = {}) {
+        if (!this.#world || !gameState) return { ok: false, reason: '战役世界尚未初始化' };
+        if (!SIDES.includes(side) || gameState.currentTurn !== side || gameState.isGameOver) {
+            return { ok: false, reason: '只有当前回合的玩家可以回收探测器' };
+        }
+        const result = this.#world.recoverProbe({
+            eventId, side, stableOwners: this.#stableOwners, sourceEssence: this.#sourceEssence
+        });
+        return result.ok ? { ...result, snapshot: this.getCampaignSnapshot(gameState) } : result;
     }
 
     registerSpecialAreaEffect(options) {
@@ -462,23 +510,37 @@ export class CampaignRuleset extends ClassicRuleset {
         this.#roundSides.add(completedSide);
         if (this.#roundSides.size === SIDES.length) {
             const territoryIncome = { red: 0, blue: 0 };
+            const specialAreaIncome = { red: 0, blue: 0 };
             for (const areaId of this.#territories.neutralAreaIds) {
                 const owner = this.#stableOwners.get(areaId);
                 if (owner) territoryIncome[owner]++;
             }
             for (const side of SIDES) {
-                const baseIncome = 2;
-                const specialAreaIncome = this.#tactical?.getIncomeBonus(side, this.#stableOwners) || 0;
-                const total = baseIncome + territoryIncome[side] + specialAreaIncome;
-                this.#sourceEssence[side] += total;
-                this.#lastIncome[side] = total;
-                this.#incomeBreakdown[side] = {
-                    base: baseIncome,
-                    territory: territoryIncome[side],
-                    specialArea: specialAreaIncome,
-                    total
-                };
+                specialAreaIncome[side] = this.#tactical?.getIncomeBonus(side, this.#stableOwners) || 0;
             }
+            const applyRoundIncome = worldEventIncome => {
+                for (const side of SIDES) {
+                    const baseIncome = 2;
+                    const eventIncome = worldEventIncome?.[side] || 0;
+                    const total = baseIncome + territoryIncome[side] + specialAreaIncome[side] + eventIncome;
+                    this.#sourceEssence[side] += total;
+                    this.#lastIncome[side] = total;
+                    this.#incomeBreakdown[side] = {
+                        base: baseIncome,
+                        territory: territoryIncome[side],
+                        specialArea: specialAreaIncome[side],
+                        worldEvent: eventIncome,
+                        total
+                    };
+                }
+            };
+            const worldResult = this.#world?.settleFullRound({
+                stableOwners: this.#stableOwners,
+                sourceEssence: this.#sourceEssence,
+                occupiedNodeAreaIds: gameState.getAliveNodes().map(node => node.areaId),
+                onIncome: applyRoundIncome
+            });
+            if (!worldResult) applyRoundIncome({ red: 0, blue: 0 });
             this.#round++;
             this.#tactical?.completeFullRound();
             this.#roundSides.clear();
@@ -511,6 +573,6 @@ export class CampaignRuleset extends ClassicRuleset {
 
 export const CAMPAIGN_RULESET = Object.freeze({
     id: 'campaign',
-    rulesVersion: 3,
+    rulesVersion: 4,
     createRuntime: options => new CampaignRuleset(options)
 });

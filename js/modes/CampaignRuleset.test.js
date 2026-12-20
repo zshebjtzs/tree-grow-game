@@ -47,8 +47,8 @@ test('Campaign mode and ruleset register independently from Classic and Quick', 
     const mode = modes.get('campaign');
     const runtime = rulesets.create(mode.rulesetId, { mapManager: createMap() });
     assert.equal(mode.name, '战役模式');
-    assert.equal(mode.rulesVersion, 3);
-    assert.equal(runtime.rulesVersion, 3);
+    assert.equal(mode.rulesVersion, 4);
+    assert.equal(runtime.rulesVersion, 4);
     assert.equal(mode.aiProviderId, undefined);
     assert.equal(mode.capabilities.persistence, false);
     assert.equal(mode.capabilities.maxAISides, 0);
@@ -83,8 +83,8 @@ test('Campaign confirms initial stable control after both sides complete a later
     assert.equal(snapshot.round, 1);
     assert.equal(snapshot.sourceEssence.red, 3);
     assert.equal(snapshot.sourceEssence.blue, 3);
-    assert.deepEqual(snapshot.incomeBreakdown.red, { base: 2, territory: 1, specialArea: 0, total: 3 });
-    assert.deepEqual(snapshot.incomeBreakdown.blue, { base: 2, territory: 1, specialArea: 0, total: 3 });
+    assert.deepEqual(snapshot.incomeBreakdown.red, { base: 2, territory: 1, specialArea: 0, worldEvent: 0, total: 3 });
+    assert.deepEqual(snapshot.incomeBreakdown.blue, { base: 2, territory: 1, specialArea: 0, worldEvent: 0, total: 3 });
 });
 
 test('The action that first creates stable-control conditions does not count toward confirmation', () => {
@@ -163,6 +163,35 @@ test('Campaign tactical scenario configuration is validated and supplies item co
 test('Campaign rejects invalid tactical scenario cost and duration values', () => {
     assert.throws(() => new CampaignRuleset({ mapManager: createMap(), itemCosts: { thorn: -1 } }), /Invalid Campaign item cost/);
     assert.throws(() => new CampaignRuleset({ mapManager: createMap(), forbiddenZoneDurationRounds: 0 }), /positive integer/);
+});
+
+test('Campaign exposes the world evolution snapshot and keeps its own scenario configuration', () => {
+    const mapManager = createMap();
+    const ruleset = new CampaignRuleset({
+        mapManager,
+        worldConfig: {
+            phaseDurations: { awakening: 2, active: 3, turmoil: 4 },
+            eventChance: { awakening: 0, active: 0, turmoil: 0 }
+        }
+    });
+    const game = new GameState();
+    game.addNode(null, 50, 50, 1, 'red');
+    game.addNode(null, 550, 50, 6, 'blue');
+    ruleset.initializeCampaign(game, 1, 6);
+    const snapshot = ruleset.getCampaignSnapshot(game);
+    assert.equal(snapshot.worldEvolution.phase, 'awakening');
+    assert.equal(snapshot.worldEvolution.config.phaseDurations.awakening, 2);
+    assert.equal(ruleset.getMapOverlay(game).worldEvolution.phase, 'awakening');
+});
+
+test('Campaign world actions are restricted to the active player turn', () => {
+    const { ruleset, game } = createCampaign();
+    const investment = ruleset.investEnergyCore({ eventId: 1, side: 'blue', gameState: game });
+    const recovery = ruleset.recoverProbe({ eventId: 1, side: 'blue', gameState: game });
+    assert.equal(investment.ok, false);
+    assert.match(investment.reason, /当前回合/);
+    assert.equal(recovery.ok, false);
+    assert.match(recovery.reason, /当前回合/);
 });
 
 test('Campaign Stage 1 has no premature victory condition', () => {
