@@ -99,6 +99,13 @@ test('energy core requires stable control and two-source investment per progress
         });
         if (index === 2) assert.equal(result.ok, true);
     }
+    const pending = world.getSnapshot().events.find(event => event.id === core.id);
+    assert.equal(pending.status, 'available');
+    assert.equal(pending.activationPending, true);
+    world.settleFullRound({
+        stableOwners: { [core.areaIds[0]]: 'red' },
+        sourceEssence: essence
+    });
     assert.equal(world.getSnapshot().events.find(event => event.id === core.id).status, 'running');
 });
 
@@ -180,6 +187,39 @@ test('probe recovery grants candidate-area intel for the next unannounced event 
     assert.equal(preview.intelBySide.blue.length, 0);
 });
 
+test('simultaneous energy-core thresholds are resolved by final stable control', () => {
+    const world = createWorld({ random: () => 0.6 });
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
+    const core = world.getSnapshot().events.find(event => event.type === 'energyCore');
+    assert.ok(core);
+    const essence = { red: 6, blue: 6 };
+    for (let index = 0; index < 3; index++) {
+        assert.equal(world.investEnergyCore({
+            eventId: core.id, side: 'red',
+            stableOwners: { [core.areaIds[0]]: 'red' }, sourceEssence: essence
+        }).ok, true);
+    }
+    for (let index = 0; index < 3; index++) {
+        assert.equal(world.investEnergyCore({
+            eventId: core.id, side: 'blue',
+            stableOwners: { [core.areaIds[0]]: 'blue' }, sourceEssence: essence
+        }).ok, true);
+    }
+    world.settleFullRound({ stableOwners: {}, sourceEssence: essence });
+    let snapshot = world.getSnapshot().events.find(event => event.id === core.id);
+    assert.equal(snapshot.status, 'available');
+    assert.equal(snapshot.activationPending, true);
+    world.settleFullRound({
+        stableOwners: { [core.areaIds[0]]: 'blue' },
+        sourceEssence: essence
+    });
+    snapshot = world.getSnapshot().events.find(event => event.id === core.id);
+    assert.equal(snapshot.status, 'running');
+    assert.equal(snapshot.owner, 'blue');
+});
+
 test('energy-core income runs for five full rounds and then stops', () => {
     const world = createWorld({ random: () => 0.6 });
     world.settleFullRound({ stableOwners: {}, sourceEssence: { red: 0, blue: 0 } });
@@ -191,9 +231,16 @@ test('energy-core income runs for five full rounds and then stops', () => {
     for (let i = 0; i < 3; i++) world.investEnergyCore({
         eventId: core.id, side: 'red', stableOwners: { [core.areaIds[0]]: 'red' }, sourceEssence: essence
     });
+    world.settleFullRound({
+        stableOwners: { [core.areaIds[0]]: 'red' },
+        sourceEssence: essence
+    });
     let total = 0;
     for (let i = 0; i < 5; i++) {
-        const result = world.settleFullRound({ stableOwners: {}, sourceEssence: essence });
+        const result = world.settleFullRound({
+            stableOwners: { [core.areaIds[0]]: 'red' },
+            sourceEssence: essence
+        });
         total += result.income.red;
     }
     assert.equal(total, 10);
