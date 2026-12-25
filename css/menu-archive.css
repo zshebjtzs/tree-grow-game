@@ -635,3 +635,6 @@ body{font-family:ui-sans-serif,system-ui,"Microsoft YaHei","Noto Sans SC",sans-s
  .setup-wizard-screen .setup-heading{align-items:flex-start;flex-direction:column}.menu-subscreen .about-panel{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){.archive-primary-action,.menu-subscreen *,.setup-wizard-screen *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Settings group titles remain readable after removing decorative English labels. */
+.menu-subscreen .settings-group h3{font:650 16px var(--archive-text);letter-spacing:0;color:var(--archive-accent)}
