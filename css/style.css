@@ -1011,3 +1011,6 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 
 :root[data-reduce-motion="true"] .hub-screen *,:root[data-reduce-motion="true"] .menu-subscreen *,:root[data-reduce-motion="true"] .setup-wizard-screen *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 :root[data-reduce-motion="true"] .hub-ecosystem{opacity:.35}
+
+.hub-hero-logo{display:block;width:54px;height:54px;object-fit:contain;margin:0 0 22px;opacity:.9}
+:root[data-theme="light"] .hub-hero-logo{filter:saturate(.9)}
