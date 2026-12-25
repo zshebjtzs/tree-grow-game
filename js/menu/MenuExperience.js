@@ -64,3 +64,46 @@ const screenObserver=new MutationObserver(records=>{
  }
 });
 document.querySelectorAll('.menu-screen,.menu-subscreen').forEach(node=>screenObserver.observe(node,{attributes:true,attributeFilter:['hidden']}));
+
+
+/* Archive navigation: visible-screen focus, setup-step semantics and reduced-motion transitions. */
+function focusScreenHeading(screen){
+ const heading=screen.querySelector('h1,[aria-labelledby]');
+ if(!heading)return;
+ if(heading.matches('[aria-labelledby]')&&!heading.matches('h1'))return;
+ if(!heading.hasAttribute('tabindex'))heading.setAttribute('tabindex','-1');
+ requestAnimationFrame(()=>{if(!screen.hidden)heading.focus({preventScroll:true});});
+}
+function syncSetupStepSemantics(){
+ const active=document.querySelector('.setup-step-item.active');
+ document.querySelectorAll('.setup-step-item').forEach(item=>{
+  if(item===active)item.setAttribute('aria-current','step');
+  else item.removeAttribute('aria-current');
+ });
+}
+const archiveScreenObserver=new MutationObserver(records=>{
+ for(const record of records){
+  if(record.type==='attributes'&&record.attributeName==='hidden'&&!record.target.hidden){
+   animateVisibleScreen(record.target);
+   focusScreenHeading(record.target);
+  }
+  if(record.type==='attributes'&&record.attributeName==='class'&&record.target.matches('.setup-step-item')){
+   syncSetupStepSemantics();
+  }
+ }
+});
+document.querySelectorAll('.menu-screen,.menu-subscreen,.setup-wizard-screen').forEach(node=>{
+ archiveScreenObserver.observe(node,{attributes:true,attributeFilter:['hidden']});
+});
+document.querySelectorAll('.setup-step-item').forEach(node=>{
+ archiveScreenObserver.observe(node,{attributes:true,attributeFilter:['class']});
+});
+syncSetupStepSemantics();
+
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape')return;
+ const active=document.querySelector('.menu-subscreen:not([hidden]),.setup-wizard-screen:not([hidden])');
+ if(!active)return;
+ const back=active.querySelector('.back-link');
+ if(back&&!back.disabled){event.preventDefault();back.click();}
+});
