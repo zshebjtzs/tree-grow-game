@@ -6,7 +6,6 @@
   --home-focus:#B77B5D;
 }
 :root[data-theme="dark"]{
-  color-scheme:dark;
   --home-bg:#171B16;
   --home-ink:#ECE8DB;
   --home-muted:#B5B7A7;
@@ -18,7 +17,6 @@
   --menu-input:#1D241C;
 }
 :root[data-theme="light"]{
-  color-scheme:light;
   --home-bg:#ECE9DD;
   --home-ink:#373A30;
   --home-muted:#72766A;
@@ -29,7 +27,6 @@
   --home-oxide:#A96F55;
   --menu-input:#F7F4E9;
 }
-body{font-family:var(--home-text)}
 .menu-screen,.menu-subscreen,.setup-wizard-screen{font-family:var(--home-text)}
 .menu-subscreen,.setup-wizard-screen{
   min-height:100svh;
