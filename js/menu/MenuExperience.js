@@ -84,7 +84,7 @@ function syncSetupStepSemantics(){
 const archiveScreenObserver=new MutationObserver(records=>{
  for(const record of records){
   if(record.type==='attributes'&&record.attributeName==='hidden'&&!record.target.hidden){
-   animateVisibleScreen(record.target);
+   if(record.target.matches('.setup-wizard-screen'))animateVisibleScreen(record.target);
    focusScreenHeading(record.target);
   }
   if(record.type==='attributes'&&record.attributeName==='class'&&record.target.matches('.setup-step-item')){
@@ -100,10 +100,3 @@ document.querySelectorAll('.setup-step-item').forEach(node=>{
 });
 syncSetupStepSemantics();
 
-document.addEventListener('keydown',event=>{
- if(event.key!=='Escape')return;
- const active=document.querySelector('.menu-subscreen:not([hidden]),.setup-wizard-screen:not([hidden])');
- if(!active)return;
- const back=active.querySelector('.back-link');
- if(back&&!back.disabled){event.preventDefault();back.click();}
-});
