@@ -1008,3 +1008,6 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 
 .subscreen-actions{display:flex;align-items:center;gap:8px}.subscreen-actions .toolbar-button{color:#aebfc8}
 :root[data-theme="light"] .subscreen-actions .toolbar-button{color:#536c78}
+
+:root[data-reduce-motion="true"] .hub-screen *,:root[data-reduce-motion="true"] .menu-subscreen *,:root[data-reduce-motion="true"] .setup-wizard-screen *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+:root[data-reduce-motion="true"] .hub-ecosystem{opacity:.35}
