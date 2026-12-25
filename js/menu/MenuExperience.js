@@ -78,10 +78,10 @@ const menuScreenObserver=new MutationObserver(records=>{
  }
 });
 document.querySelectorAll('.menu-screen,.menu-subscreen,.setup-wizard-screen').forEach(node=>{
- archiveScreenObserver.observe(node,{attributes:true,attributeFilter:['hidden']});
+ menuScreenObserver.observe(node,{attributes:true,attributeFilter:['hidden']});
 });
 document.querySelectorAll('.setup-step-item').forEach(node=>{
- archiveScreenObserver.observe(node,{attributes:true,attributeFilter:['class']});
+ menuScreenObserver.observe(node,{attributes:true,attributeFilter:['class']});
 });
 syncSetupStepSemantics();
 
