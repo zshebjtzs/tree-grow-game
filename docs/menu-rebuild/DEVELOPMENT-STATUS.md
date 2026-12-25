@@ -36,7 +36,7 @@
 - [x] 统一菜单色彩、字体、控件与工作区样式。
 - [x] 主界面、模式选择、配置、存档回放、指南、设置、关于页面完成样式升级。
 - [x] CI、单元测试与构建检查（GitHub Actions 通过）。
-- [ ] Windows Offline Launcher Smoke Test。
+- [x] Windows Offline Launcher Smoke Test（PowerShell 5.1 启动与本地 HTTP 检查通过）。
 - [ ] 真实浏览器人工视觉与交互验收。
 - [ ] 桌面和窄屏目标尺寸人工检查。
 
