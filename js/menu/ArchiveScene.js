@@ -6,18 +6,26 @@ if(canvas){
  const branches=[];
  function build(){
   seed=0x71a3c9;branches.length=0;
-  const cx=.51,cy=.83;
-  function grow(x,y,angle,length,depth,thickness){
-   const bend=(rand()-.5)*.56,ex=x+Math.cos(angle+bend)*length,ey=y+Math.sin(angle+bend)*length;
-   branches.push({x,y,ex,ey,angle:angle+bend,length,depth,thickness,curve:(rand()-.5)*.32});
+  const systems=[
+   {x:.31,y:.82,a:-1.72,l:.145,d:5,w:.009},
+   {x:.48,y:.88,a:-1.48,l:.19,d:6,w:.011},
+   {x:.67,y:.84,a:-1.38,l:.155,d:5,w:.008},
+   {x:.79,y:.88,a:-1.82,l:.105,d:4,w:.006}
+  ];
+  function grow(x,y,angle,length,depth,thickness,side=0){
+   const bend=(rand()-.5)*.7+side*.045;
+   const heading=angle+bend;
+   const ex=x+Math.cos(heading)*length,ey=y+Math.sin(heading)*length;
+   branches.push({x,y,ex,ey,angle:heading,length,depth,thickness,curve:(rand()-.5)*.4,side});
    if(depth<=0)return;
-   const split=depth>3?2+(rand()>.78?1:0):2;
+   const split=depth>4?2+(rand()>.64?1:0):2;
    for(let i=0;i<split;i++){
-    const spread=(i-(split-1)/2)*(depth>3?.55:.76)+(rand()-.5)*.22;
-    grow(ex,ey,angle+bend+spread,length*(.68+rand()*.12),depth-1,thickness*.72);
+    const bias=(i-(split-1)/2)*(depth>4?.48:.72);
+    const drift=(rand()-.5)*.28;
+    grow(ex,ey,heading+bias+drift,length*(.65+rand()*.17),depth-1,thickness*(.68+rand()*.06),side+(i-(split-1)/2)*.12);
    }
   }
-  grow(cx,cy,-Math.PI/2,.17,6,.008);
+  systems.forEach((s,i)=>grow(s.x,s.y,s.a,s.l,s.d,s.w,i-1.5));
  }
  function resize(){
   const r=host.getBoundingClientRect();if(!r.width||!r.height)return;
@@ -34,26 +42,45 @@ if(canvas){
   if(!ctx||!width||!height)return;
   const p=palette();ctx.fillStyle=p.bg;ctx.fillRect(0,0,width,height);
   const sx=width*(.015+pointer.x*.009),sy=height*(.012+pointer.y*.009);
-  // Irregular strata: quiet topographic contours, never a regular dashboard grid.
-  for(let layer=0;layer<8;layer++){
-   ctx.beginPath();const base=height*(.15+layer*.105);
-   for(let x=-20;x<=width+20;x+=8){
-    const y=base+Math.sin(x*.009+layer*.8+t*.00012)*height*.026+Math.sin(x*.021-layer)*height*.009;
-    if(x===-20)ctx.moveTo(x+sx,y+sy);else ctx.lineTo(x+sx,y+sy);
+  // Layered, irregular field contours: subtle enough to remain atmosphere rather than a grid.
+  for(let layer=0;layer<9;layer++){
+   ctx.beginPath();const base=height*(.11+layer*.105);
+   for(let x=-24;x<=width+24;x+=7){
+    const y=base+Math.sin(x*.007+layer*.63+t*.00008)*height*.031+Math.sin(x*.019-layer*1.7)*height*.012;
+    if(x===-24)ctx.moveTo(x+sx,y+sy);else ctx.lineTo(x+sx,y+sy);
    }
-   ctx.strokeStyle=p.fine;ctx.globalAlpha=.13-layer*.009;ctx.lineWidth=.7;ctx.stroke();
+   ctx.strokeStyle=p.fine;ctx.globalAlpha=.15-layer*.009;ctx.lineWidth=layer%3===0?1:.55;ctx.stroke();
+  }
+  // A few incomplete specimen/isoline loops give the field a sense of scale.
+  for(let i=0;i<5;i++){
+   const cx=width*(.12+i*.19),cy=height*(.2+(i%2)*.39),rx=width*(.07+i*.006),ry=height*(.055+i*.004);
+   ctx.beginPath();
+   for(let a=0;a<Math.PI*1.72;a+=.035){
+    const wobble=1+.055*Math.sin(a*5+i)+.025*Math.sin(a*11-i);
+    const x=cx+Math.cos(a)*rx*wobble,y=cy+Math.sin(a)*ry*wobble;
+    if(a===0)ctx.moveTo(x+sx,y+sy);else ctx.lineTo(x+sx,y+sy);
+   }
+   ctx.strokeStyle=p.fine;ctx.globalAlpha=.075;ctx.lineWidth=.65;ctx.stroke();
   }
   ctx.globalAlpha=1;
-  // Botanical topology, branching with taper and subtle animated growth.
+  // Several asymmetrical growth systems with tapered branches and visible fine twigs.
   const scale=Math.min(width,height)*1.5,ox=width*.03+sx,oy=height*.04+sy;
   for(const b of branches){
-   const progress=reduced?1:Math.min(1,Math.max(.08,(t*.00012+b.depth*.17)%1.22));
+   const progress=reduced?1:Math.min(1,Math.max(.08,(t*.0001+b.depth*.13+b.side*.025)%1.2));
    const x=ox+b.x*width,y=oy+b.y*height,ex=ox+(b.x+(b.ex-b.x)*progress)*width,ey=oy+(b.y+(b.ey-b.y)*progress)*height;
    const dx=ex-x,dy=ey-y;
-   ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+dx*.48+Math.sin(t*.0002+b.depth)*5,y+dy*.46,ex,ey);
-   ctx.strokeStyle=b.depth<2?p.oxide:p.line;ctx.globalAlpha=.26+b.depth*.075;ctx.lineWidth=Math.max(.65,b.thickness*scale);ctx.lineCap='round';ctx.stroke();
+   ctx.beginPath();ctx.moveTo(x,y);
+   ctx.quadraticCurveTo(x+dx*.48+Math.sin(t*.00016+b.depth+b.side)*6,y+dy*.46,ex,ey);
+   ctx.strokeStyle=b.depth<2?p.oxide:p.line;ctx.globalAlpha=.3+b.depth*.068;
+   ctx.lineWidth=Math.max(.55,b.thickness*scale);ctx.lineCap='round';ctx.stroke();
    if(progress>.96){
-    ctx.beginPath();ctx.arc(ex,ey,Math.max(1.1,b.thickness*scale*.72),0,Math.PI*2);ctx.fillStyle=b.depth<2?p.oxide:p.node;ctx.globalAlpha=.48+b.depth*.06;ctx.fill();
+    const radius=Math.max(.75,b.thickness*scale*.66);
+    ctx.beginPath();ctx.arc(ex,ey,radius,0,Math.PI*2);
+    ctx.fillStyle=b.depth<2?p.oxide:p.node;ctx.globalAlpha=.52+b.depth*.045;ctx.fill();
+    if(b.depth===0){
+     ctx.beginPath();ctx.ellipse(ex+Math.sin(b.angle)*3,ey-2,2.4,4.2,b.angle,0,Math.PI*2);
+     ctx.fillStyle=p.line;ctx.globalAlpha=.48;ctx.fill();
+    }
    }
   }
   ctx.globalAlpha=1;
