@@ -127,8 +127,10 @@
 .home-overline{display:flex;align-items:center;gap:11px;margin:0 0 25px;color:var(--home-muted);font-size:15px;letter-spacing:.015em}
 .home-overline span{width:28px;height:2px;background:var(--home-oxide)}
 .home-copy h1{
-  margin:0;color:var(--home-ink);font:600 clamp(58px,6.2vw,96px)/1.08 var(--home-display);
-  letter-spacing:-.045em;text-shadow:0 8px 24px rgba(0,0,0,.16);
+  margin:0;color:var(--home-ink);
+  font:600 clamp(42px,5.1vw,76px)/1.08 var(--home-display);
+  letter-spacing:-.055em;white-space:nowrap;
+  text-shadow:0 8px 24px rgba(0,0,0,.16);
 }
 .home-copy h1 em{color:var(--home-accent);font-style:normal;font-weight:500}
 .home-description{margin:26px 0 30px;color:var(--home-muted);font-size:17px;line-height:1.95}
