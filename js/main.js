@@ -2399,14 +2399,18 @@ modeSelect.addEventListener('change', syncModeSetupFields);
 areaCountInput.addEventListener('input', syncModeSetupFields);
 syncModeSetupFields();
 
-function showAppScreen(screen) {
+function showAppScreen(screen, { fromHistory = false } = {}) {
     if (screen !== 'replay') {
         replaySeekToken++;
         replayNavigation.clear();
         if (replayController?.isPlaying) replayController.pause();
         else replayAnimationController?.cancel();
     }
-    appState.navigate(screen);
+    if (fromHistory) appState.navigateFromHistory(screen);
+    else {
+        appState.navigate(screen);
+        if (history.state?.treeGrowScreen !== screen) history.pushState({ treeGrowScreen: screen }, '', location.pathname + location.search);
+    }
     menuScreen.hidden = screen !== 'menu';
     document.getElementById('mode-selection-screen').hidden = screen !== 'mode-selection';
     document.getElementById('library-screen').hidden = screen !== 'library';
@@ -2424,6 +2428,12 @@ function showAppScreen(screen) {
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
     if (screen === 'menu') updateMenuUI();
 }
+
+if (!history.state?.treeGrowScreen) history.replaceState({ treeGrowScreen: 'menu' }, '', location.pathname + location.search);
+window.addEventListener('popstate', event => {
+    const target = event.state?.treeGrowScreen || 'menu';
+    showAppScreen(target, { fromHistory: true });
+});
 
 function fitReplayCanvas() {
     if (!replaySession || replayScreen.hidden) return;
@@ -3270,6 +3280,7 @@ document.getElementById('library-continue-btn')?.addEventListener('click', () =>
 document.getElementById('hub-guide-shortcut')?.addEventListener('click', () => { appState.openGuide(); showAppScreen('guide'); });
 document.getElementById('hub-library-shortcut')?.addEventListener('click', openLibrary);
 document.getElementById('guide-tutorial-btn')?.addEventListener('click', () => document.getElementById('tutorial-menu-btn').click());
+document.querySelectorAll('[data-open-about]').forEach(button => button.addEventListener('click', () => { appState.openAbout(); showAppScreen('about'); }));
 startGameBtn.addEventListener('click', () => {
     try { beginNewMatch(); }
     catch (error) { alert(error?.message || '对局配置无效，请检查输入。'); }
