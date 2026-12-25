@@ -10,34 +10,37 @@
 <main id="app">
 <section id="menu-screen" class="app-screen menu-screen hub-screen archive-hub" aria-label="生长树主菜单">
   <header class="archive-header">
-    <a class="archive-wordmark" href="#" aria-label="生长树主页"><img class="brand-logo" alt=""><span>生长树<small>TREEGROW / FIELD ARCHIVE</small></span></a>
+    <a class="archive-wordmark" href="#" aria-label="生长树主页"><img class="brand-logo" alt=""><span>生长树<small>TREEGROW · GRAPH THEORY</small></span></a>
     <nav class="archive-nav" aria-label="主导航">
-      <button id="replay-menu-btn" type="button">档案库 <span>01</span></button>
-      <button id="rules-menu-btn" type="button">观察指南 <span>02</span></button>
+      <button id="replay-menu-btn" type="button">存档与回放</button>
+      <button id="rules-menu-btn" type="button">游戏指南</button>
       <button type="button" data-open-about>项目档案 <span>03</span></button>
       <button type="button" data-open-settings aria-haspopup="dialog">设置 <span>04</span></button>
     </nav>
   </header>
 
   <div class="archive-stage">
-    <div class="archive-index" aria-hidden="true"><span>FIELD NOTE</span><strong>№ 001—A</strong><i></i><span>AN UNFAMILIAR<br>FORM OF GROWTH</span></div>
     <div class="archive-scene" aria-hidden="true">
-      <canvas id="archive-ecosystem-canvas"></canvas>
-      <div class="archive-scene-grain"></div>
-      <span class="scene-coordinate scene-coordinate-a">31° 08′ / 07</span>
-      <span class="scene-coordinate scene-coordinate-b">FIG. 01 — ORGANIC NETWORK</span>
-      <span class="scene-caption">A living structure, observed in stillness.</span>
+      <svg class="topology-hero" viewBox="0 0 760 620" role="presentation">
+        <defs><linearGradient id="topology-edge" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5D91A2"/><stop offset="1" stop-color="#75C7C4"/></linearGradient><radialGradient id="topology-glow"><stop stop-color="#70C6C2" stop-opacity=".22"/><stop offset="1" stop-color="#70C6C2" stop-opacity="0"/></radialGradient></defs>
+        <circle cx="382" cy="305" r="265" fill="url(#topology-glow)"/>
+        <g class="topology-edges" fill="none" stroke="url(#topology-edge)" stroke-width="2.2" stroke-linecap="round">
+          <path d="M376 500 L376 404 L300 337 L226 265 L156 190 M376 404 L455 336 L528 259 L604 184 M300 337 L298 244 L343 171 L344 91 M455 336 L457 242 L414 169 L414 84 M226 265 L143 279 L88 230 M528 259 L614 278 L676 225 M300 337 L213 392 L146 455 M455 336 L545 393 L616 455 M376 404 L376 535 M156 190 L105 128 M604 184 L656 118 M343 171 L280 119 M414 169 L478 111"/>
+        </g>
+        <g fill="none" stroke="#D6A46B" stroke-width="1.5" stroke-dasharray="5 9" opacity=".72"><path d="M156 190 L343 171 L528 259 M226 265 L455 336 L616 455 M146 455 L376 404 L676 225"/></g>
+        <g class="topology-nodes" fill="#142B3B" stroke="#78C7C4" stroke-width="3">
+          <circle cx="376" cy="500" r="11"/><circle cx="376" cy="404" r="13"/><circle cx="300" cy="337" r="10"/><circle cx="455" cy="336" r="10"/><circle cx="226" cy="265" r="8"/><circle cx="528" cy="259" r="8"/><circle cx="156" cy="190" r="7"/><circle cx="604" cy="184" r="7"/><circle cx="343" cy="171" r="8"/><circle cx="414" cy="169" r="8"/><circle cx="344" cy="91" r="6"/><circle cx="414" cy="84" r="6"/><circle cx="146" cy="455" r="7"/><circle cx="616" cy="455" r="7"/><circle cx="376" cy="535" r="7"/>
+        </g><g fill="#D6A46B"><circle cx="88" cy="230" r="4"/><circle cx="676" cy="225" r="4"/><circle cx="105" cy="128" r="4"/><circle cx="656" cy="118" r="4"/><circle cx="280" cy="119" r="4"/><circle cx="478" cy="111" r="4"/></g>
+      </svg>
     </div>
     <div class="archive-copy">
-      <p class="archive-overline"><span></span> 未知生长现象 · 数字生态档案</p>
-      <h1>THE<br><em>GROWTH</em><br>ARCHIVE<span class="archive-title-mark">.</span></h1>
-      <p class="archive-description">每一种连接都在改变边界。<br>进入一片尚未完成的拓扑生态，观察、扩张，并留下你的结构。</p>
-      <button id="new-game-btn" class="archive-primary-action" type="button"><span>开始一次新的生长</span><b>↗</b></button>
-      <div class="archive-footnote"><span>01 / ENTER THE FIELD</span><span>本地运行 · 无需联网</span></div>
+      <p class="archive-overline"><span></span> 一款以图论为基础的生长策略游戏</p>
+      <h1><span>生长树</span><em>：图论</em></h1>
+      <p class="archive-description">以图为地图，以树为势力。<br>通过连接、扩张与攻防，构建属于你的生长结构。</p>
+      <button id="new-game-btn" class="archive-primary-action" type="button"><span>开始新对局</span><b>→</b></button>
+      <div class="archive-footnote"><span>支持本地运行</span><span>无需联网</span></div>
     </div>
-    <div class="archive-margin-note" aria-hidden="true">GROWTH IS A FORM OF MEMORY</div>
   </div>
-
   <footer class="archive-footer">
     <div class="archive-resume">
       <span class="archive-footer-index">RECENT / 01</span>
@@ -332,5 +335,5 @@
 
 </main>
 <script type="module" src="./js/main.js"></script>
-<script type="module" src="./js/menu/MenuExperience.js"></script><script type="module" src="./js/menu/ArchiveScene.js"></script>
+<script type="module" src="./js/menu/MenuExperience.js"></script>
 </body></html>
