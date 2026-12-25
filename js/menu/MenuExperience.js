@@ -6,21 +6,6 @@ applyMotionPreference();
 window.addEventListener('storage',event=>{if(event.key===SETTINGS_KEY)applyMotionPreference();});
 document.addEventListener('change',event=>{if(event.target.matches('#setting-reduce-motion'))applyMotionPreference();});
 document.addEventListener('click',event=>{if(event.target.closest('#settings-reset-btn,#settings-import-btn'))window.setTimeout(applyMotionPreference,0);});
-const scene=document.querySelector('.menu-screen .hub-ecosystem');
-if(scene&&!motionIsReduced()){
- let frame=0;
- scene.addEventListener('pointermove',event=>{
-  if(frame)return;
-  frame=requestAnimationFrame(()=>{
-   frame=0;const rect=scene.getBoundingClientRect();
-   const x=(event.clientX-rect.left)/Math.max(1,rect.width)-.5;
-   const y=(event.clientY-rect.top)/Math.max(1,rect.height)-.5;
-   scene.style.setProperty('--scene-x',`${(-x*5).toFixed(2)}px`);
-   scene.style.setProperty('--scene-y',`${(-y*5).toFixed(2)}px`);
-  });
- });
- scene.addEventListener('pointerleave',()=>{scene.style.setProperty('--scene-x','0px');scene.style.setProperty('--scene-y','0px');});
-}
 function playMenuTone(kind='tap'){
  const prefs=readPreferences();
  if(prefs.soundEnabled===false||!(prefs.soundVolume>0))return;
@@ -66,7 +51,7 @@ const screenObserver=new MutationObserver(records=>{
 document.querySelectorAll('.menu-screen,.menu-subscreen').forEach(node=>screenObserver.observe(node,{attributes:true,attributeFilter:['hidden']}));
 
 
-/* Archive navigation: visible-screen focus, setup-step semantics and reduced-motion transitions. */
+/* Menu navigation: visible-screen focus, setup-step semantics and reduced-motion transitions. */
 function focusScreenHeading(screen){
  const heading=screen.querySelector('h1,[aria-labelledby]');
  if(!heading)return;
@@ -81,7 +66,7 @@ function syncSetupStepSemantics(){
   else item.removeAttribute('aria-current');
  });
 }
-const archiveScreenObserver=new MutationObserver(records=>{
+const menuScreenObserver=new MutationObserver(records=>{
  for(const record of records){
   if(record.type==='attributes'&&record.attributeName==='hidden'&&!record.target.hidden){
    if(record.target.matches('.setup-wizard-screen'))animateVisibleScreen(record.target);
