@@ -3009,6 +3009,7 @@ function renderModeDetail(modeId) {
     }));
 }
 document.querySelectorAll('[data-mode-card]').forEach(card => card.addEventListener('click', () => renderModeDetail(card.dataset.modeCard)));
+renderModeDetail('classic');
 document.getElementById('mode-setup-start-btn')?.addEventListener('click', () => {
     modeSelect.value = selectedSetupMode;
     syncModeSetupFields();
@@ -3282,9 +3283,14 @@ document.getElementById('hub-guide-shortcut')?.addEventListener('click', () => {
 document.getElementById('hub-library-shortcut')?.addEventListener('click', openLibrary);
 document.getElementById('guide-tutorial-btn')?.addEventListener('click', () => document.getElementById('tutorial-menu-btn').click());
 document.querySelectorAll('[data-open-about]').forEach(button => button.addEventListener('click', () => { appState.openAbout(); showAppScreen('about'); }));
+let isStartingMatch = false;
 startGameBtn.addEventListener('click', () => {
+    if (isStartingMatch) return;
+    isStartingMatch = true;
+    startGameBtn.disabled = true;
     try { beginNewMatch(); }
     catch (error) { alert(error?.message || '对局配置无效，请检查输入。'); }
+    finally { isStartingMatch = false; startGameBtn.disabled = false; }
 });
 
 const tutorialController = new TutorialController({
