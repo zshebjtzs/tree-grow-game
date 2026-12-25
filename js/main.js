@@ -902,9 +902,22 @@ const settingsTheme=document.getElementById('setting-theme'),settingsAnimationSt
 let settingsReturnFocus=null;
 function syncSettingsDialog(){if(!settingsManager)return;const v=settingsManager.getAll();settingsTheme.value=v.theme;settingsAnimationStyle.value=v.animationStyle;settingsReduceMotion.checked=v.reduceMotion;settingsSound.checked=v.soundEnabled;settingsVolume.value=String(v.soundVolume);settingsVolumeValue.textContent=`${Math.round(v.soundVolume*100)}%`;}
 function setSettingsStatus(message,isError=false){settingsStatus.textContent=message;settingsStatus.dataset.error=String(isError);}
-function openSettings(){if(!settingsModal||!settingsDialog)return;settingsReturnFocus=document.activeElement;syncSettingsDialog();setSettingsStatus('');settingsModal.hidden=false;settingsDialog.focus();}
-function closeSettings(){if(!settingsModal||settingsModal.hidden)return;settingsModal.hidden=true;settingsReturnFocus?.focus?.();}
-document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',openSettings));document.querySelectorAll('[data-close-settings]').forEach(e=>e.addEventListener('click',closeSettings));document.getElementById('settings-close-btn')?.addEventListener('click',closeSettings);
+let settingsReturnScreen = 'menu';
+function openSettings() {
+    if (!settingsModal || !settingsDialog) return;
+    settingsReturnFocus = document.activeElement;
+    settingsReturnScreen = appState.screen;
+    syncSettingsDialog();
+    setSettingsStatus('');
+    showAppScreen('settings');
+    settingsDialog.focus();
+}
+function closeSettings() {
+    if (!settingsModal || settingsModal.hidden) return;
+    navigateBack(settingsReturnScreen);
+    settingsReturnFocus?.focus?.();
+}
+document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',openSettings));document.querySelectorAll('[data-close-settings]').forEach(e=>e.addEventListener('click',closeSettings));document.getElementById('settings-close-btn')?.addEventListener('click',closeSettings);document.getElementById('settings-page-back-btn')?.addEventListener('click',closeSettings);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsModal&&!settingsModal.hidden)closeSettings();});
 settingsTheme?.addEventListener('change',()=>settingsManager.set('theme',settingsTheme.value));settingsAnimationStyle?.addEventListener('change',()=>settingsManager.set('animationStyle',settingsAnimationStyle.value));settingsReduceMotion?.addEventListener('change',()=>settingsManager.set('reduceMotion',settingsReduceMotion.checked));
 settingsSound?.addEventListener('change',()=>{settingsManager.set('soundEnabled',settingsSound.checked);if(settingsSound.checked)audio.unlock().then(()=>audio.play('resume'));else audio.stopAll();});
@@ -2416,6 +2429,8 @@ function showAppScreen(screen, { fromHistory = false } = {}) {
     document.getElementById('library-screen').hidden = screen !== 'library';
     document.getElementById('guide-screen').hidden = screen !== 'guide';
     document.getElementById('about-screen').hidden = screen !== 'about';
+    document.getElementById('settings-screen').hidden = screen !== 'settings';
+    settingsModal.hidden = screen !== 'settings';
     setupScreen.hidden = screen !== 'setup';
     gameScreen.hidden = screen !== 'game';
     resultScreen.hidden = screen !== 'result';
