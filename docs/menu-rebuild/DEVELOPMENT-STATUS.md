@@ -14,7 +14,7 @@
 - [x] Guide、独立 Settings 页面、About（复用现有 SettingsManager）
 - [x] 深色/明亮主题基础适配
 - [x] 响应式布局、键盘原生焦点及减少动态效果
-- [ ] 自动化及回归测试（等待当前分支 CI 最终结果）
+- [x] 自动化及回归测试：CI 通过；Windows Offline Launcher Smoke Test 通过
 
 ## 阶段二：视觉与体验升级
 
@@ -34,3 +34,11 @@
 - PR 标题、描述和更新内容均使用简体中文。
 
 此文件仅用于记录实施进度，不替代 Issue #135 中的产品设计规格。
+
+## 第一阶段验证记录
+
+- JavaScript 语法检查：通过。
+- HTML 结构检查：新增页面 ID 无重复，main.js 引用的页面 ID 均存在。
+- CI：通过（提交 `6c7aa9ab280f4283dbda10aa5226d8120d36093b`）。
+- Windows Offline Launcher Smoke Test：通过（同一提交）。
+- 尚未执行真实浏览器人工交互验收；需在 PR 后续验收时完成。
