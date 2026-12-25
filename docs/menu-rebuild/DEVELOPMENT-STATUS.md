@@ -23,7 +23,7 @@
 - [x] 页面转场与微交互：菜单页面进入、面板入场、控件悬停/按压/焦点反馈
 - [x] 减少动态效果与性能优化：尊重系统偏好和应用设置；视差使用单帧 requestAnimationFrame
 - [x] 菜单音效：Web Audio 合成轻提示音，遵循现有音效开关与音量设置
-- [ ] 最终视觉验收：等待 CI 与实际浏览器人工验收
+- [ ] 最终视觉验收：自动化验证已通过，等待真实浏览器人工视觉与交互验收
 
 ## 第二阶段实施说明
 
@@ -43,5 +43,6 @@
 ## 验收记录
 
 - 第一阶段 CI 与 Windows Offline Launcher Smoke Test 已通过。
-- 第二阶段自动化验证结果以当前 PR 最新提交的 GitHub Actions 为准。
-- 真实浏览器人工视觉验收仍需单独执行；未执行前不标记为通过。
+- 第二阶段最新代码提交 `f86516b83495d8b0a7fb0c3380233222e0ca1bd3`：CI 通过（`npm test`、`npm run build`、GitHub Pages 构建验证）。
+- 同一提交的 Windows Offline Launcher Smoke Test 通过（离线前端构建、PowerShell 5.1 启动与 HTTP Smoke Test）。
+- 真实浏览器人工视觉与交互验收仍需单独执行；未执行前不标记为通过。
