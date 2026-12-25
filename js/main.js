@@ -3293,10 +3293,12 @@ startGameBtn.addEventListener('click', () => {
     finally { isStartingMatch = false; startGameBtn.disabled = false; }
 });
 
+let tutorialReturnScreen = 'menu';
 const tutorialController = new TutorialController({
-    onExit: () => showAppScreen('menu')
+    onExit: () => showAppScreen(tutorialReturnScreen)
 });
 document.getElementById('tutorial-menu-btn').addEventListener('click', () => {
+    tutorialReturnScreen = appState.screen === 'guide' ? 'guide' : 'menu';
     rulesPanel.hidden = true;
     showAppScreen('menu');
     menuScreen.hidden = true;
