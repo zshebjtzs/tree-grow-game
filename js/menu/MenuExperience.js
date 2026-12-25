@@ -3,7 +3,7 @@ function readPreferences(){try{const saved=JSON.parse(localStorage.getItem(SETTI
 function motionIsReduced(){return Boolean(readPreferences().reduceMotion)||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;}
 function applyMotionPreference(){document.documentElement.dataset.reduceMotion=String(motionIsReduced());}
 applyMotionPreference();
-window.addEventListener('storage',event=>{if(event.key===SETTINGS_KEY)applyMotionPreference();});
+window.addEventListener('storage',event=>{if(event.key===SETTINGS_KEY)applyMotionPreference();});\ndocument.addEventListener('change',event=>{if(event.target.matches('#setting-reduce-motion'))applyMotionPreference();});\ndocument.addEventListener('click',event=>{if(event.target.closest('#settings-reset-btn,#settings-import-btn'))window.setTimeout(applyMotionPreference,0);});
 const scene=document.querySelector('.menu-screen .hub-ecosystem');
 if(scene&&!motionIsReduced()){
  let frame=0;
