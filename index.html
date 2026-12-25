@@ -51,11 +51,34 @@
 </aside>
 </div>
 </section>
-<section id="setup-screen" class="app-screen setup-screen" aria-labelledby="setup-title" hidden>
-<div class="setup-card">
-<div class="setup-topbar"><button id="back-to-menu-btn" class="back-link">← 返回主菜单</button><div class="theme-toggle-host" data-theme-host="setup"></div></div>
-<p class="eyebrow">NEW MATCH</p><h1 id="setup-title">对局配置</h1><p class="setup-description">选择游戏模式、配置双方控制方式与地图，开始一场新的对局。</p>
-<section class="mode-setup-panel" aria-labelledby="mode-setup-title">
+<section id="setup-screen" class="app-screen setup-screen setup-wizard-screen" aria-labelledby="setup-title" hidden>
+<div class="setup-card setup-card-wide"><div class="setup-topbar"><button id="back-to-menu-btn" class="back-link" type="button">← 返回模式选择</button><div class="theme-toggle-host" data-theme-host="setup"></div></div>
+<div class="setup-heading"><div><p class="eyebrow">NEW MATCH CONFIGURATION</p><h1 id="setup-title">配置新对局</h1><p class="setup-description">按步骤完成对局设置；不适用的规则选项会自动隐藏。</p></div><span class="setup-step-count" id="setup-step-count">01 / 04</span></div>
+<div class="setup-workspace"><nav class="setup-step-nav" aria-label="配置步骤"><button type="button" class="setup-step-item active" data-setup-go="players"><span>01</span><strong>对战双方</strong><small>控制方式与 AI</small></button><button type="button" class="setup-step-item" data-setup-go="map"><span>02</span><strong>地图生成</strong><small>区域数量与种子</small></button><button type="button" class="setup-step-item" data-setup-go="rules"><span>03</span><strong>规则设置</strong><small>模式参数与棋钟</small></button><button type="button" class="setup-step-item" data-setup-go="confirm"><span>04</span><strong>确认对局</strong><small>检查配置摘要</small></button></nav>
+<main class="setup-step-main">
+<div class="setup-step-panel" data-setup-panel="players"><div class="setup-panel-heading"><span>PLAYER CONFIGURATION</span><h2>选择双方控制方式</h2><p>每一方都可以使用人工控制或当前模式支持的 AI。</p></div><div class="side-setup-grid">
+<section class="side-setup-card red-side-setup" aria-labelledby="red-side-title">
+<div class="side-setup-heading"><span class="side-setup-marker"></span><div><p class="side-setup-kicker">RED SIDE</p><h2 id="red-side-title">红方</h2></div></div>
+<div class="setup-field"><label for="red-control-select">控制方式</label><select id="red-control-select"><option value="human" selected>人工</option><option value="ai">AI</option></select></div>
+<div class="setup-field ai-difficulty-field" id="red-difficulty-group" hidden><label for="red-difficulty-select">AI 难度</label><select id="red-difficulty-select"><option value="beginner">入门</option><option value="easy">简单</option><option value="medium" selected>普通</option><option value="advanced">进阶</option><option value="hard">困难</option><option value="expert">专家</option></select></div>
+</section>
+<section class="side-setup-card blue-side-setup" aria-labelledby="blue-side-title">
+<div class="side-setup-heading"><span class="side-setup-marker"></span><div><p class="side-setup-kicker">BLUE SIDE</p><h2 id="blue-side-title">蓝方</h2></div></div>
+<div class="setup-field"><label for="blue-control-select">控制方式</label><select id="blue-control-select"><option value="human" selected>人工</option><option value="ai">AI</option></select></div>
+<div class="setup-field ai-difficulty-field" id="blue-difficulty-group" hidden><label for="blue-difficulty-select">AI 难度</label><select id="blue-difficulty-select"><option value="beginner">入门</option><option value="easy">简单</option><option value="medium" selected>普通</option><option value="advanced">进阶</option><option value="hard">困难</option><option value="expert">专家</option></select></div>
+</section>
+</div>
+<div class="setup-step-actions"><button class="button button-primary" type="button" data-setup-next>下一步：地图设置 →</button></div></div>
+<div class="setup-step-panel" data-setup-panel="map" hidden><div class="setup-panel-heading"><span>MAP GENERATION</span><h2>配置地图</h2><p>设置地图规模与随机种子。</p></div><section class="map-setup-panel" aria-labelledby="map-setup-title">
+<div class="map-setup-heading"><span class="map-setup-kicker">MAP GENERATION</span><h2 id="map-setup-title">地图设置</h2></div>
+<div class="map-setup-fields">
+<div class="setup-field"><label for="area-count-input">区域数量</label><input id="area-count-input" type="number" min="20" max="100" step="1" value="50" required></div>
+<div class="setup-field"><label for="generation-seed-input">种子</label><input id="generation-seed-input" type="number" min="0" max="4294967295" step="1" placeholder="留空则随机生成"></div>
+</div>
+<p class="map-setup-hint">相同区域数量和种子将生成相同地图与初始根节点；种子留空时自动生成。</p>
+</section>
+<div class="setup-step-actions"><button class="button button-secondary" type="button" data-setup-prev>← 上一步</button><button class="button button-primary" type="button" data-setup-next>下一步：规则设置 →</button></div></div>
+<div class="setup-step-panel" data-setup-panel="rules" hidden><div class="setup-panel-heading"><span>RULESET CONFIGURATION</span><h2>模式规则与棋钟</h2><p>只显示当前模式实际支持的专属参数。</p></div><section class="mode-setup-panel" aria-labelledby="mode-setup-title">
 <div class="map-setup-heading"><span class="map-setup-kicker">GAME MODE</span><h2 id="mode-setup-title">游戏模式</h2></div>
 <div class="setup-field"><label for="mode-select">模式</label><select id="mode-select"><option value="classic" selected>经典模式</option><option value="quick">快攻模式</option><option value="single-trunk">单干线模式</option><option value="frontier">边境争夺</option><option value="campaign">战役模式</option></select></div>
 <div id="campaign-mode-options" class="quick-mode-options campaign-setup-options" hidden>
@@ -85,26 +108,6 @@
 <p class="map-setup-hint">可选范围根据地图区域数量动态计算。快攻模式支持双人及人机对战、存档、读档、对局回放与可选棋钟。</p>
 </div>
 </section>
-<div class="side-setup-grid">
-<section class="side-setup-card red-side-setup" aria-labelledby="red-side-title">
-<div class="side-setup-heading"><span class="side-setup-marker"></span><div><p class="side-setup-kicker">RED SIDE</p><h2 id="red-side-title">红方</h2></div></div>
-<div class="setup-field"><label for="red-control-select">控制方式</label><select id="red-control-select"><option value="human" selected>人工</option><option value="ai">AI</option></select></div>
-<div class="setup-field ai-difficulty-field" id="red-difficulty-group" hidden><label for="red-difficulty-select">AI 难度</label><select id="red-difficulty-select"><option value="beginner">入门</option><option value="easy">简单</option><option value="medium" selected>普通</option><option value="advanced">进阶</option><option value="hard">困难</option><option value="expert">专家</option></select></div>
-</section>
-<section class="side-setup-card blue-side-setup" aria-labelledby="blue-side-title">
-<div class="side-setup-heading"><span class="side-setup-marker"></span><div><p class="side-setup-kicker">BLUE SIDE</p><h2 id="blue-side-title">蓝方</h2></div></div>
-<div class="setup-field"><label for="blue-control-select">控制方式</label><select id="blue-control-select"><option value="human" selected>人工</option><option value="ai">AI</option></select></div>
-<div class="setup-field ai-difficulty-field" id="blue-difficulty-group" hidden><label for="blue-difficulty-select">AI 难度</label><select id="blue-difficulty-select"><option value="beginner">入门</option><option value="easy">简单</option><option value="medium" selected>普通</option><option value="advanced">进阶</option><option value="hard">困难</option><option value="expert">专家</option></select></div>
-</section>
-</div>
-<section class="map-setup-panel" aria-labelledby="map-setup-title">
-<div class="map-setup-heading"><span class="map-setup-kicker">MAP GENERATION</span><h2 id="map-setup-title">地图设置</h2></div>
-<div class="map-setup-fields">
-<div class="setup-field"><label for="area-count-input">区域数量</label><input id="area-count-input" type="number" min="20" max="100" step="1" value="50" required></div>
-<div class="setup-field"><label for="generation-seed-input">种子</label><input id="generation-seed-input" type="number" min="0" max="4294967295" step="1" placeholder="留空则随机生成"></div>
-</div>
-<p class="map-setup-hint">相同区域数量和种子将生成相同地图与初始根节点；种子留空时自动生成。</p>
-</section>
 <section class="clock-setup-panel" aria-labelledby="clock-setup-title">
     <div class="clock-setup-heading">
         <div><span class="map-setup-kicker">TIME CONTROL</span><h2 id="clock-setup-title">棋钟设置</h2></div>
@@ -124,10 +127,11 @@
     </div>
     <p class="map-setup-hint">棋钟默认关闭。AI 思考不消耗时间；导入启用棋钟的存档后会自动暂停，需手动继续。</p>
 </section>
-<div class="setup-note"><span class="status-dot"></span> 双方基地仍由玩家依次部署；AI 仅在正式对局开始后行动。</div>
-<button id="start-game-btn" class="button button-primary setup-start">创建对局 <span>→</span></button>
-</div></section>
-<section id="game-screen" class="game-screen" aria-label="正在进行的对局" hidden>
+<div class="setup-step-actions"><button class="button button-secondary" type="button" data-setup-prev>← 上一步</button><button class="button button-primary" type="button" data-setup-next>查看对局摘要 →</button></div></div>
+<div class="setup-step-panel" data-setup-panel="confirm" hidden><div class="setup-panel-heading"><span>READY TO GROW</span><h2>确认对局配置</h2><p>确认以下配置后即可创建新对局。</p></div><div id="setup-confirm-summary" class="setup-confirm-summary"></div><div class="setup-note"><span class="status-dot"></span> 双方基地仍由玩家依次部署；AI 仅在正式对局开始后行动。</div>
+<div class="setup-step-actions"><button class="button button-secondary" type="button" data-setup-prev>← 返回修改</button><button id="start-game-btn" class="button button-primary setup-start">创建对局 <span>→</span></button>
+</div></div>
+</main><aside class="setup-live-summary"><span class="context-card-label">MATCH SUMMARY</span><h2 id="setup-summary-mode">经典模式</h2><div id="setup-summary-content"></div><p class="setup-summary-footnote">配置会在此流程中保留，开始对局前可随时返回修改。</p></aside></div></div></section><section id="game-screen" class="game-screen" aria-label="正在进行的对局" hidden>
 <header id="ui-header" class="game-header">
     <div class="game-brand"><img class="brand-symbol brand-logo" alt="" aria-hidden="true"><div><strong>生长树：图论</strong><small>STRATEGY MATCH</small></div><nav class="game-menu-links" aria-label="项目链接"><a href="https://github.com/zshebjtzs/tree-grow-game" target="_blank" rel="noopener noreferrer">项目仓库</a><a href="https://github.com/zshebjtzs" target="_blank" rel="noopener noreferrer">开发者 GitHub</a></nav></div>
     <div class="game-header-actions">
