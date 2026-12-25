@@ -27,7 +27,7 @@ export class AppState {
         return this.navigateFromHistory(previous || fallback);
     }
     navigateFromHistory(screen) {
-        if (!['menu', 'mode-selection', 'setup', 'library', 'guide', 'about', 'game', 'result', 'replay'].includes(screen)) screen = 'menu';
+        if (!['menu', 'mode-selection', 'setup', 'library', 'guide', 'about', 'settings', 'game', 'result', 'replay'].includes(screen)) screen = 'menu';
         this.screen = screen;
         return screen;
     }
