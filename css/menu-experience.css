@@ -1,0 +1,59 @@
+/* Stage 2: menu experience layer. Kept separate from gameplay styling. */
+.menu-screen .hub-hero{position:relative;isolation:isolate}
+.menu-screen .hub-hero-copy{position:relative;z-index:2}
+.menu-screen .hub-ecosystem{
+  --scene-x:0px;--scene-y:0px;position:relative;isolation:isolate;overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--tg-color-accent-secondary) 24%,transparent);
+  border-radius:18px;background:
+    radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--tg-color-accent-primary) 16%,transparent),transparent 58%),
+    linear-gradient(145deg,color-mix(in srgb,var(--tg-color-bg-void) 90%,#173b4b),color-mix(in srgb,var(--tg-color-surface-panel) 88%,#10202d));
+  box-shadow:inset 0 0 54px rgba(58,156,164,.08),0 22px 60px rgba(0,0,0,.16);
+  transform:translate3d(var(--scene-x),var(--scene-y),0);transition:transform 420ms cubic-bezier(.2,.7,.2,1),border-color 260ms ease;
+}
+.menu-screen .hub-ecosystem::before,.menu-screen .hub-ecosystem::after{content:"";position:absolute;inset:9%;border:1px solid rgba(126,211,207,.12);border-radius:50%;transform:rotate(-24deg) scaleX(1.28);pointer-events:none}
+.menu-screen .hub-ecosystem::after{inset:18% 4%;transform:rotate(34deg) scaleX(1.18);border-color:rgba(139,211,183,.1)}
+.menu-screen .ecosystem-grid{position:absolute;inset:0;opacity:.38;background-image:linear-gradient(rgba(130,190,198,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(130,190,198,.09) 1px,transparent 1px);background-size:28px 28px;mask-image:radial-gradient(ellipse at center,#000 20%,transparent 82%)}
+.menu-screen .hub-ecosystem svg{position:relative;z-index:1;filter:drop-shadow(0 0 12px rgba(110,221,207,.15));overflow:visible}
+.menu-screen .eco-links path{fill:none;stroke:rgba(123,202,204,.46);stroke-width:1.35;stroke-dasharray:5 7;animation:tg-link-flow 18s linear infinite}
+.menu-screen .eco-nodes circle{fill:#a4e7d1;stroke:rgba(11,42,52,.8);stroke-width:2;filter:drop-shadow(0 0 5px rgba(133,231,205,.72));transform-box:fill-box;transform-origin:center;animation:tg-node-pulse 3.8s ease-in-out infinite}
+.menu-screen .eco-nodes circle:nth-child(3n){animation-delay:-1.4s;fill:#9bd9f1}
+.menu-screen .eco-nodes circle:nth-child(3n + 1){animation-delay:-2.6s}
+.menu-screen .ecosystem-caption{position:absolute;z-index:2;left:50%;bottom:14px;transform:translateX(-50%);letter-spacing:.22em;font-size:9px;color:var(--tg-color-text-secondary);white-space:nowrap}
+.menu-screen .ecosystem-caption span{color:var(--tg-color-accent-primary);padding:0 5px}
+.menu-screen .hub-hero-logo{filter:drop-shadow(0 0 18px color-mix(in srgb,var(--tg-color-accent-primary) 42%,transparent))}
+.hub-nav-item,.toolbar-button,.context-action,.mode-card,.button,.back-link,.context-shortcut button{transition:transform 180ms ease,border-color 180ms ease,background-color 180ms ease,box-shadow 180ms ease,color 180ms ease}
+.hub-nav-item:hover,.toolbar-button:hover,.context-action:hover,.mode-card:hover,.button:hover,.context-shortcut button:hover{transform:translateY(-2px)}
+.hub-nav-item:active,.toolbar-button:active,.context-action:active,.mode-card:active,.button:active{transform:translateY(0) scale(.985)}
+.hub-nav-item:focus-visible,.toolbar-button:focus-visible,.context-action:focus-visible,.mode-card:focus-visible,.button:focus-visible,.back-link:focus-visible{outline:2px solid var(--tg-color-focus);outline-offset:3px}
+.mode-card{position:relative;isolation:isolate;overflow:hidden}
+.mode-card::before{content:"";position:absolute;z-index:-1;inset:0;opacity:0;transition:opacity 240ms ease;background:radial-gradient(ellipse at 12% 0%,var(--mode-accent,rgba(123,210,190,.2)),transparent 70%)}
+.mode-card::after{content:"";position:absolute;right:-30px;bottom:-52px;width:120px;height:120px;border:1px solid color-mix(in srgb,var(--mode-accent,#8bd3b7) 36%,transparent);border-radius:50%;box-shadow:0 0 0 12px color-mix(in srgb,var(--mode-accent,#8bd3b7) 5%,transparent),0 0 0 25px color-mix(in srgb,var(--mode-accent,#8bd3b7) 3%,transparent);opacity:.55;transition:transform 360ms ease,opacity 240ms ease}
+.mode-card:hover::before,.mode-card.selected::before{opacity:1}
+.mode-card:hover::after,.mode-card.selected::after{transform:scale(1.18);opacity:.9}
+.mode-card[data-mode-card="classic"]{--mode-accent:rgba(137,210,188,.26)}
+.mode-card[data-mode-card="quick"]{--mode-accent:rgba(255,153,107,.24)}
+.mode-card[data-mode-card="single-trunk"]{--mode-accent:rgba(128,184,255,.24)}
+.mode-card[data-mode-card="frontier"]{--mode-accent:rgba(221,190,111,.24)}
+.mode-card[data-mode-card="campaign"]{--mode-accent:rgba(183,155,238,.24)}
+.mode-card.selected{border-color:color-mix(in srgb,var(--tg-color-accent-primary) 72%,var(--tg-color-border-subtle));box-shadow:0 0 0 1px color-mix(in srgb,var(--tg-color-accent-primary) 18%,transparent),0 12px 30px rgba(0,0,0,.12)}
+.menu-subscreen.menu-entering,.hub-screen.menu-entering{animation:tg-screen-enter 360ms cubic-bezier(.2,.7,.2,1) both}
+.menu-screen .hub-sidebar,.menu-screen .hub-context{animation:tg-panel-enter 520ms cubic-bezier(.2,.7,.2,1) both}
+.menu-screen .hub-context{animation-delay:70ms}
+.menu-screen .hub-hero-copy{animation:tg-copy-enter 540ms cubic-bezier(.2,.7,.2,1) both}
+.menu-screen .hub-ecosystem{animation:tg-scene-enter 720ms cubic-bezier(.2,.7,.2,1) both}
+.menu-screen .hub-footer{animation:tg-copy-enter 620ms 100ms ease both}
+@keyframes tg-link-flow{to{stroke-dashoffset:-144}}
+@keyframes tg-node-pulse{0%,100%{opacity:.72;scale:.88}50%{opacity:1;scale:1.16}}
+@keyframes tg-screen-enter{from{opacity:0;transform:translateY(9px) scale(.995)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes tg-panel-enter{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+@keyframes tg-copy-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes tg-scene-enter{from{opacity:0;transform:translateY(12px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
+:root[data-theme="light"] .menu-screen .hub-ecosystem{background:radial-gradient(ellipse at 50% 48%,rgba(70,151,137,.15),transparent 58%),linear-gradient(145deg,#e1eeeb,#d3e4e1);border-color:rgba(49,126,112,.24);box-shadow:inset 0 0 54px rgba(58,156,164,.06),0 18px 44px rgba(38,75,67,.12)}
+:root[data-theme="light"] .menu-screen .eco-links path{stroke:rgba(43,119,119,.55)}
+:root[data-theme="light"] .menu-screen .eco-nodes circle{fill:#397e68;stroke:#e8f2ee;filter:drop-shadow(0 0 5px rgba(57,126,104,.32))}
+:root[data-theme="light"] .menu-screen .eco-nodes circle:nth-child(3n){fill:#287fa0}
+:root[data-theme="light"] .menu-screen .ecosystem-grid{background-image:linear-gradient(rgba(45,111,102,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(45,111,102,.09) 1px,transparent 1px)}
+@media(max-width:760px){.menu-screen .hub-ecosystem{min-height:210px}.menu-screen .ecosystem-caption{font-size:8px;letter-spacing:.13em}.mode-card::after{width:86px;height:86px;right:-24px;bottom:-40px}}
+@media(prefers-reduced-motion:reduce){.menu-screen .eco-links path,.menu-screen .eco-nodes circle{animation:none!important}.menu-screen .hub-sidebar,.menu-screen .hub-context,.menu-screen .hub-hero-copy,.menu-screen .hub-ecosystem,.menu-screen .hub-footer,.menu-subscreen.menu-entering,.hub-screen.menu-entering{animation:none!important}.hub-nav-item,.toolbar-button,.context-action,.mode-card,.button,.back-link,.context-shortcut button,.menu-screen .hub-ecosystem{transition:none!important}}
+:root[data-reduce-motion="true"] .menu-screen .eco-links path,:root[data-reduce-motion="true"] .menu-screen .eco-nodes circle{animation:none!important}
+:root[data-reduce-motion="true"] .menu-screen .hub-sidebar,:root[data-reduce-motion="true"] .menu-screen .hub-context,:root[data-reduce-motion="true"] .menu-screen .hub-hero-copy,:root[data-reduce-motion="true"] .menu-screen .hub-ecosystem,:root[data-reduce-motion="true"] .menu-screen .hub-footer,:root[data-reduce-motion="true"] .menu-subscreen.menu-entering{animation:none!important}
