@@ -1014,3 +1014,5 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 
 .hub-hero-logo{display:block;width:54px;height:54px;object-fit:contain;margin:0 0 22px;opacity:.9}
 :root[data-theme="light"] .hub-hero-logo{filter:saturate(.9)}
+
+.setup-step-actions #start-game-btn{width:auto;flex:1}
