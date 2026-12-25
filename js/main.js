@@ -3125,6 +3125,8 @@ function updateMenuUI() {
     }
 }
 
+updateMenuUI();
+
 function persistLastMatch() {
     const mode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
     if (mode?.capabilities.persistence !== true) return;
@@ -3272,7 +3274,6 @@ continueGameBtn.addEventListener('click', () => {
 });
 loadMenuBtn.addEventListener('click', loadGame);
 const openLibrary = () => { appState.openLibrary(); showAppScreen('library'); };
-replayMenuBtn?.addEventListener('click', openLibrary);
 document.querySelectorAll('[data-back-to="menu"]').forEach(button => button.addEventListener('click', () => showAppScreen('menu')));
 document.getElementById('library-replay-btn')?.addEventListener('click', () => showAppScreen('replay'));
 document.getElementById('hub-resume-action')?.addEventListener('click', () => continueGameBtn.click());
