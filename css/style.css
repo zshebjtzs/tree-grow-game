@@ -1016,3 +1016,14 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 :root[data-theme="light"] .hub-hero-logo{filter:saturate(.9)}
 
 .setup-step-actions #start-game-btn{width:auto;flex:1}
+
+/* The shared settings controls become a normal application page in the menu flow. */
+.settings-page-screen .settings-page-container{width:min(100%,900px);margin:0 auto}
+.settings-page-screen .settings-modal{position:static;inset:auto;z-index:auto;display:block;padding:0;background:transparent}
+.settings-page-screen .settings-backdrop{display:none}
+.settings-page-screen .settings-dialog{width:100%;max-height:none;overflow:visible;margin:0;padding:clamp(18px,3vw,30px);border-radius:12px;box-shadow:0 18px 54px rgba(0,0,0,.16)}
+.settings-page-screen .settings-dialog-header{position:static;padding-top:0}
+.settings-page-screen .settings-dialog-body{gap:22px}
+.settings-page-screen .settings-group h3{color:var(--tg-color-accent-primary)}
+:root[data-theme="light"] .settings-page-screen .settings-dialog{background:#fff;border-color:rgba(49,82,94,.16);color:#263b46;box-shadow:0 16px 42px rgba(40,75,90,.1)}
+@media(max-width:600px){.settings-page-screen{padding:18px 12px 32px}.settings-page-screen .settings-dialog{padding:16px}.settings-page-screen .settings-dialog-header{position:static}}

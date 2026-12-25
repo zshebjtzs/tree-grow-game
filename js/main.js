@@ -915,7 +915,6 @@ function openSettings() {
 function closeSettings() {
     if (!settingsModal || settingsModal.hidden) return;
     navigateBack(settingsReturnScreen);
-    settingsReturnFocus?.focus?.();
 }
 document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',openSettings));document.querySelectorAll('[data-close-settings]').forEach(e=>e.addEventListener('click',closeSettings));document.getElementById('settings-close-btn')?.addEventListener('click',closeSettings);document.getElementById('settings-page-back-btn')?.addEventListener('click',closeSettings);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsModal&&!settingsModal.hidden)closeSettings();});
@@ -2448,6 +2447,7 @@ try { if (!history.state?.treeGrowScreen) history.replaceState({ treeGrowScreen:
 window.addEventListener('popstate', event => {
     const target = event.state?.treeGrowScreen || 'menu';
     showAppScreen(target, { fromHistory: true });
+    if (target !== 'settings') settingsReturnFocus?.focus?.();
 });
 function navigateBack(fallback = 'menu') {
     if (history.state?.treeGrowScreen) history.back();
