@@ -3274,7 +3274,7 @@ continueGameBtn.addEventListener('click', () => {
     }
 });
 loadMenuBtn.addEventListener('click', loadGame);
-const openLibrary = () => { appState.openLibrary(); showAppScreen('library'); };
+function openLibrary() { appState.openLibrary(); showAppScreen('library'); }
 document.querySelectorAll('[data-back-to="menu"]').forEach(button => button.addEventListener('click', () => showAppScreen('menu')));
 document.getElementById('library-replay-btn')?.addEventListener('click', () => showAppScreen('replay'));
 document.getElementById('hub-resume-action')?.addEventListener('click', () => continueGameBtn.click());
