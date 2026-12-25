@@ -84,3 +84,10 @@ test('menu destinations are valid navigation states and can return to the previo
     assert.equal(app.openAbout(), 'about');
     assert.equal(app.back(), 'mode-selection');
 });
+
+test('global settings is a valid navigable application page', () => {
+    const app = new AppState();
+    app.openModeSelection();
+    assert.equal(app.openSettings(), 'settings');
+    assert.equal(app.back(), 'mode-selection');
+});

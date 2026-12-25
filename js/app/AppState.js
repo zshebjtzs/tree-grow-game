@@ -8,7 +8,7 @@ export class AppState {
     }
 
     navigate(screen) {
-        if (!['menu', 'mode-selection', 'setup', 'library', 'guide', 'about', 'game', 'result', 'replay'].includes(screen)) {
+        if (!['menu', 'mode-selection', 'setup', 'library', 'guide', 'about', 'settings', 'game', 'result', 'replay'].includes(screen)) {
             throw new TypeError(`Unknown application screen: ${screen}`);
         }
         if (this.screen !== screen) this.navigationHistory.push(this.screen);
@@ -21,6 +21,7 @@ export class AppState {
     openLibrary() { return this.navigate('library'); }
     openGuide() { return this.navigate('guide'); }
     openAbout() { return this.navigate('about'); }
+    openSettings() { return this.navigate('settings'); }
     back(fallback = 'menu') {
         const previous = this.navigationHistory.pop();
         return this.navigateFromHistory(previous || fallback);
