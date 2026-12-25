@@ -2409,7 +2409,7 @@ function showAppScreen(screen, { fromHistory = false } = {}) {
     if (fromHistory) appState.navigateFromHistory(screen);
     else {
         appState.navigate(screen);
-        if (history.state?.treeGrowScreen !== screen) history.pushState({ treeGrowScreen: screen }, '', location.pathname + location.search);
+        if (history.state?.treeGrowScreen !== screen) { try { history.pushState({ treeGrowScreen: screen }, '', location.pathname + location.search); } catch {} }
     }
     menuScreen.hidden = screen !== 'menu';
     document.getElementById('mode-selection-screen').hidden = screen !== 'mode-selection';
@@ -2429,7 +2429,7 @@ function showAppScreen(screen, { fromHistory = false } = {}) {
     if (screen === 'menu') updateMenuUI();
 }
 
-if (!history.state?.treeGrowScreen) history.replaceState({ treeGrowScreen: 'menu' }, '', location.pathname + location.search);
+try { if (!history.state?.treeGrowScreen) history.replaceState({ treeGrowScreen: 'menu' }, '', location.pathname + location.search); } catch {}
 window.addEventListener('popstate', event => {
     const target = event.state?.treeGrowScreen || 'menu';
     showAppScreen(target, { fromHistory: true });
