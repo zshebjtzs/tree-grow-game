@@ -2434,6 +2434,10 @@ window.addEventListener('popstate', event => {
     const target = event.state?.treeGrowScreen || 'menu';
     showAppScreen(target, { fromHistory: true });
 });
+function navigateBack(fallback = 'menu') {
+    if (history.state?.treeGrowScreen) history.back();
+    else showAppScreen(fallback);
+}
 
 function fitReplayCanvas() {
     if (!replaySession || replayScreen.hidden) return;
@@ -2890,7 +2894,7 @@ async function importReplayFile(file) {
     }
 }
 replayMenuBtn?.addEventListener('click', openLibrary);
-replayMenuBtnTop?.addEventListener('click', () => showAppScreen('library'));
+replayMenuBtnTop?.addEventListener('click', () => navigateBack('library'));
 replayImportBtn?.addEventListener('click', () => replayFileInput?.click());
 replayEmptyImportBtn?.addEventListener('click', () => replayFileInput?.click());
 replayImportCancelBtn?.addEventListener('click', cancelReplayImport);
@@ -3259,7 +3263,7 @@ newGameBtn.addEventListener('click', () => {
     appState.openModeSelection();
     showAppScreen('mode-selection');
 });
-backToMenuBtn.addEventListener('click', () => showAppScreen('mode-selection'));
+backToMenuBtn.addEventListener('click', () => navigateBack('mode-selection'));
 rulesMenuBtn.addEventListener('click', () => { appState.openGuide(); showAppScreen('guide'); });
 closeRulesBtn.addEventListener('click', () => { rulesPanel.hidden = true; });
 continueGameBtn.addEventListener('click', () => {
@@ -3275,7 +3279,7 @@ continueGameBtn.addEventListener('click', () => {
 });
 loadMenuBtn.addEventListener('click', loadGame);
 function openLibrary() { appState.openLibrary(); showAppScreen('library'); }
-document.querySelectorAll('[data-back-to="menu"]').forEach(button => button.addEventListener('click', () => showAppScreen('menu')));
+document.querySelectorAll('[data-back-to="menu"]').forEach(button => button.addEventListener('click', () => navigateBack('menu')));
 document.getElementById('library-replay-btn')?.addEventListener('click', () => showAppScreen('replay'));
 document.getElementById('hub-resume-action')?.addEventListener('click', () => continueGameBtn.click());
 document.getElementById('library-continue-btn')?.addEventListener('click', () => continueGameBtn.click());
