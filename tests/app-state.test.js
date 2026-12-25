@@ -71,3 +71,23 @@ test('all six AI difficulty levels are accepted independently for either side', 
         }
     }
 });
+
+test('menu destinations are valid navigation states and can return to the previous page', () => {
+    const app = new AppState();
+    assert.equal(app.openModeSelection(), 'mode-selection');
+    assert.equal(app.openSetup(), 'setup');
+    assert.equal(app.back(), 'mode-selection');
+    assert.equal(app.openLibrary(), 'library');
+    assert.equal(app.back(), 'mode-selection');
+    assert.equal(app.openGuide(), 'guide');
+    assert.equal(app.back(), 'mode-selection');
+    assert.equal(app.openAbout(), 'about');
+    assert.equal(app.back(), 'mode-selection');
+});
+
+test('global settings is a valid navigable application page', () => {
+    const app = new AppState();
+    app.openModeSelection();
+    assert.equal(app.openSettings(), 'settings');
+    assert.equal(app.back(), 'mode-selection');
+});

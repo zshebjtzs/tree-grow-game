@@ -902,9 +902,21 @@ const settingsTheme=document.getElementById('setting-theme'),settingsAnimationSt
 let settingsReturnFocus=null;
 function syncSettingsDialog(){if(!settingsManager)return;const v=settingsManager.getAll();settingsTheme.value=v.theme;settingsAnimationStyle.value=v.animationStyle;settingsReduceMotion.checked=v.reduceMotion;settingsSound.checked=v.soundEnabled;settingsVolume.value=String(v.soundVolume);settingsVolumeValue.textContent=`${Math.round(v.soundVolume*100)}%`;}
 function setSettingsStatus(message,isError=false){settingsStatus.textContent=message;settingsStatus.dataset.error=String(isError);}
-function openSettings(){if(!settingsModal||!settingsDialog)return;settingsReturnFocus=document.activeElement;syncSettingsDialog();setSettingsStatus('');settingsModal.hidden=false;settingsDialog.focus();}
-function closeSettings(){if(!settingsModal||settingsModal.hidden)return;settingsModal.hidden=true;settingsReturnFocus?.focus?.();}
-document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',openSettings));document.querySelectorAll('[data-close-settings]').forEach(e=>e.addEventListener('click',closeSettings));document.getElementById('settings-close-btn')?.addEventListener('click',closeSettings);
+let settingsReturnScreen = 'menu';
+function openSettings() {
+    if (!settingsModal || !settingsDialog) return;
+    settingsReturnFocus = document.activeElement;
+    settingsReturnScreen = appState.screen;
+    syncSettingsDialog();
+    setSettingsStatus('');
+    showAppScreen('settings');
+    settingsDialog.focus();
+}
+function closeSettings() {
+    if (!settingsModal || settingsModal.hidden) return;
+    navigateBack(settingsReturnScreen);
+}
+document.querySelectorAll('[data-open-settings]').forEach(b=>b.addEventListener('click',openSettings));document.querySelectorAll('[data-close-settings]').forEach(e=>e.addEventListener('click',closeSettings));document.getElementById('settings-close-btn')?.addEventListener('click',closeSettings);document.getElementById('settings-page-back-btn')?.addEventListener('click',closeSettings);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsModal&&!settingsModal.hidden)closeSettings();});
 settingsTheme?.addEventListener('change',()=>settingsManager.set('theme',settingsTheme.value));settingsAnimationStyle?.addEventListener('change',()=>settingsManager.set('animationStyle',settingsAnimationStyle.value));settingsReduceMotion?.addEventListener('change',()=>settingsManager.set('reduceMotion',settingsReduceMotion.checked));
 settingsSound?.addEventListener('change',()=>{settingsManager.set('soundEnabled',settingsSound.checked);if(settingsSound.checked)audio.unlock().then(()=>audio.play('resume'));else audio.stopAll();});
@@ -2399,15 +2411,25 @@ modeSelect.addEventListener('change', syncModeSetupFields);
 areaCountInput.addEventListener('input', syncModeSetupFields);
 syncModeSetupFields();
 
-function showAppScreen(screen) {
+function showAppScreen(screen, { fromHistory = false } = {}) {
     if (screen !== 'replay') {
         replaySeekToken++;
         replayNavigation.clear();
         if (replayController?.isPlaying) replayController.pause();
         else replayAnimationController?.cancel();
     }
-    appState.navigate(screen);
+    if (fromHistory) appState.navigateFromHistory(screen);
+    else {
+        appState.navigate(screen);
+        if (history.state?.treeGrowScreen !== screen) { try { history.pushState({ treeGrowScreen: screen }, '', location.pathname + location.search); } catch {} }
+    }
     menuScreen.hidden = screen !== 'menu';
+    document.getElementById('mode-selection-screen').hidden = screen !== 'mode-selection';
+    document.getElementById('library-screen').hidden = screen !== 'library';
+    document.getElementById('guide-screen').hidden = screen !== 'guide';
+    document.getElementById('about-screen').hidden = screen !== 'about';
+    document.getElementById('settings-screen').hidden = screen !== 'settings';
+    settingsModal.hidden = screen !== 'settings';
     setupScreen.hidden = screen !== 'setup';
     gameScreen.hidden = screen !== 'game';
     resultScreen.hidden = screen !== 'result';
@@ -2419,6 +2441,17 @@ function showAppScreen(screen) {
     if (screen === 'game') requestAnimationFrame(() => fitGameCanvas());
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
     if (screen === 'menu') updateMenuUI();
+}
+
+try { if (!history.state?.treeGrowScreen) history.replaceState({ treeGrowScreen: 'menu' }, '', location.pathname + location.search); } catch {}
+window.addEventListener('popstate', event => {
+    const target = event.state?.treeGrowScreen || 'menu';
+    showAppScreen(target, { fromHistory: true });
+    if (target !== 'settings') settingsReturnFocus?.focus?.();
+});
+function navigateBack(fallback = 'menu') {
+    if (history.state?.treeGrowScreen) history.back();
+    else showAppScreen(fallback);
 }
 
 function fitReplayCanvas() {
@@ -2875,8 +2908,8 @@ async function importReplayFile(file) {
         replayError.hidden = false;
     }
 }
-replayMenuBtn?.addEventListener('click', () => showAppScreen('replay'));
-replayMenuBtnTop?.addEventListener('click', () => showAppScreen('menu'));
+replayMenuBtn?.addEventListener('click', openLibrary);
+replayMenuBtnTop?.addEventListener('click', () => navigateBack('library'));
 replayImportBtn?.addEventListener('click', () => replayFileInput?.click());
 replayEmptyImportBtn?.addEventListener('click', () => replayFileInput?.click());
 replayImportCancelBtn?.addEventListener('click', cancelReplayImport);
@@ -2962,9 +2995,157 @@ function hasRecoverableMatch() {
     } catch { return false; }
 }
 
-function updateMenuUI() {
-    continueGameBtn.disabled = !hasRecoverableMatch();
+let selectedSetupMode = 'classic';
+const MODE_PRESENTATION = {
+    classic: { index: '01 / ORDER', description: '以稳定的规则和对称结构为基础，围绕节点扩张、连锁攻防与根节点展开策略博弈。' },
+    quick: { index: '02 / TEMPO', description: '压缩扩张节奏，通过堡垒限制与快速攻防建立优势。' },
+    'single-trunk': { index: '03 / LINEAR', description: '限制分支结构，以单一主干上的延伸、部署和判断决定局势。' },
+    frontier: { index: '04 / FRONTIER', description: '在固定领土与中立区域之间争夺控制权，围绕区域得分展开竞争。' },
+    campaign: { index: '05 / WORLD', description: '在大规模地图中经营长期结构、区域影响和持续演化的世界环境。当前仅开放本地双人对战。' }
+};
+function renderModeDetail(modeId) {
+    const mode = modeRegistry.get(modeId);
+    const info = MODE_PRESENTATION[modeId];
+    selectedSetupMode = modeId;
+    document.querySelectorAll('[data-mode-card]').forEach(card => {
+        const active = card.dataset.modeCard === modeId;
+        card.classList.toggle('selected', active);
+        card.setAttribute('aria-pressed', String(active));
+    });
+    document.getElementById('mode-detail-index').textContent = info.index;
+    document.getElementById('mode-detail-title').textContent = mode.name;
+    document.getElementById('mode-detail-description').textContent = info.description;
+    const capabilities = [];
+    const maxAISides = Number.isSafeInteger(mode.capabilities.maxAISides) ? mode.capabilities.maxAISides : 2;
+    capabilities.push(mode.aiProviderId && maxAISides > 0 ? '支持人机对战' : '仅支持本地双人');
+    if (mode.capabilities.clock) capabilities.push('支持棋钟');
+    if (mode.capabilities.persistence) capabilities.push('支持存档');
+    if (mode.capabilities.replay) capabilities.push('支持回放');
+    if (modeId === 'frontier') capabilities.push('4 秒回合决策时限');
+    if (modeId === 'campaign') capabilities.push('规则持续完善中');
+    document.getElementById('mode-detail-capabilities').replaceChildren(...capabilities.map(label => {
+        const item = document.createElement('span'); item.className = 'mode-capability'; item.textContent = label; return item;
+    }));
 }
+document.querySelectorAll('[data-mode-card]').forEach(card => card.addEventListener('click', () => renderModeDetail(card.dataset.modeCard)));
+renderModeDetail('classic');
+document.getElementById('mode-setup-start-btn')?.addEventListener('click', () => {
+    modeSelect.value = selectedSetupMode;
+    syncModeSetupFields();
+    appState.openSetup();
+    setSetupStep('players');
+    showAppScreen('setup');
+});
+function setSetupStep(step) {
+    const steps = ['players', 'map', 'rules', 'confirm'];
+    const index = steps.indexOf(step);
+    if (index < 0) return;
+    document.querySelectorAll('[data-setup-panel]').forEach(panel => { panel.hidden = panel.dataset.setupPanel !== step; });
+    document.querySelectorAll('[data-setup-go]').forEach(button => {
+        const buttonIndex = steps.indexOf(button.dataset.setupGo);
+        button.classList.toggle('active', buttonIndex === index);
+        button.classList.toggle('complete', buttonIndex < index);
+        button.disabled = buttonIndex > index;
+    });
+    document.getElementById('setup-step-count').textContent = String(index + 1).padStart(2, '0') + ' / 04';
+    if (step === 'confirm') renderSetupSummary();
+    renderSetupLiveSummary();
+}
+function renderSetupSummary() {
+    let players, map, rules, clock;
+    try {
+        players = readSetupConfig();
+        map = readMapSetupConfig();
+        rules = readModeSetupConfig(map.areaCount);
+        clock = modeSelect.value === 'frontier' ? FRONTIER_CLOCK_CONFIG : readClockSetupConfig();
+    } catch (error) {
+        document.getElementById('setup-confirm-summary').textContent = error.message;
+        return;
+    }
+    const rows = [
+        ['游戏模式', modeRegistry.get(modeSelect.value).name],
+        ['红方', players.players.red.control === 'ai' ? 'AI · ' + getDifficultyLabel(players.players.red.difficulty) : '人工'],
+        ['蓝方', players.players.blue.control === 'ai' ? 'AI · ' + getDifficultyLabel(players.players.blue.difficulty) : '人工'],
+        ['地图规模', map.areaCount + ' 个区域'],
+        ['地图种子', map.seed == null ? '随机生成' : String(map.seed)],
+        ['棋钟', clock ? formatClockTime(clock.initialTimeMs) + ' + ' + clock.incrementMs / 1000 + ' 秒' : '关闭']
+    ];
+    if (['quick', 'frontier'].includes(modeSelect.value)) rows.push(['每方堡垒上限', String(rules.rulesetConfig.maxFortresses)]);
+    if (modeSelect.value === 'campaign') rows.push(['战役规则', '当前配置的世界阶段与道具参数']);
+    const host = document.getElementById('setup-confirm-summary');
+    host.replaceChildren();
+    for (const [label, value] of rows) {
+        const row = document.createElement('div'); row.className = 'setup-summary-row';
+        const key = document.createElement('span'); key.textContent = label;
+        const content = document.createElement('strong'); content.textContent = value;
+        row.append(key, content); host.appendChild(row);
+    }
+}
+function renderSetupLiveSummary() {
+    const mode = modeRegistry.get(modeSelect.value);
+    document.getElementById('setup-summary-mode').textContent = mode.name;
+    const host = document.getElementById('setup-summary-content');
+    host.replaceChildren();
+    const rows = [
+        ['红方', redControlSelect.value === 'ai' ? 'AI' : '人工'],
+        ['蓝方', blueControlSelect.value === 'ai' ? 'AI' : '人工'],
+        ['地图', areaCountInput.value + ' 个区域'],
+        ['棋钟', mode.capabilities.clock && clockEnabledInput.checked ? '已启用' : '关闭']
+    ];
+    for (const [label, value] of rows) {
+        const row = document.createElement('div'); row.className = 'setup-live-row';
+        const key = document.createElement('span'); key.textContent = label;
+        const content = document.createElement('strong'); content.textContent = value;
+        row.append(key, content); host.appendChild(row);
+    }
+}
+document.querySelectorAll('[data-setup-next]').forEach(button => button.addEventListener('click', () => {
+    const current = button.closest('[data-setup-panel]')?.dataset.setupPanel;
+    if (current === 'players') {
+        try { readSetupConfig(); } catch (error) { alert(error.message); return; }
+        setSetupStep('map');
+    } else if (current === 'map') {
+        try { readMapSetupConfig(); } catch (error) { alert(error.message); return; }
+        setSetupStep('rules');
+    } else if (current === 'rules') {
+        try { readModeSetupConfig(); if (modeSelect.value !== 'frontier') readClockSetupConfig(); }
+        catch (error) { alert(error.message); return; }
+        setSetupStep('confirm');
+    }
+}));
+document.querySelectorAll('[data-setup-prev]').forEach(button => button.addEventListener('click', () => {
+    const current = button.closest('[data-setup-panel]')?.dataset.setupPanel;
+    setSetupStep(current === 'confirm' ? 'rules' : current === 'rules' ? 'map' : 'players');
+}));
+document.querySelectorAll('[data-setup-go]').forEach(button => button.addEventListener('click', () => {
+    if (!button.disabled) setSetupStep(button.dataset.setupGo);
+}));
+for (const id of ['red-control-select','blue-control-select','red-difficulty-select','blue-difficulty-select','area-count-input','generation-seed-input','clock-enabled-input','clock-preset-select','max-fortresses-select']) {
+    document.getElementById(id)?.addEventListener('change', renderSetupLiveSummary);
+    document.getElementById(id)?.addEventListener('input', renderSetupLiveSummary);
+}
+function updateMenuUI() {
+    const recoverable = hasRecoverableMatch();
+    continueGameBtn.disabled = !recoverable;
+    const resumeAction = document.getElementById('hub-resume-action');
+    const resumeTitle = document.getElementById('hub-resume-title');
+    const resumeDescription = document.getElementById('hub-resume-description');
+    const libraryContinue = document.getElementById('library-continue-btn');
+    const libraryDescription = document.getElementById('library-save-description');
+    if (resumeAction) resumeAction.disabled = !recoverable;
+    if (libraryContinue) libraryContinue.disabled = !recoverable;
+    if (recoverable) {
+        if (resumeTitle) resumeTitle.textContent = '对局已准备恢复';
+        if (resumeDescription) resumeDescription.textContent = '检测到本地自动存档，可以从上次保存的局面继续。';
+        if (libraryDescription) libraryDescription.textContent = '检测到可恢复的本地自动存档。恢复后将从保存的局面继续。';
+    } else {
+        if (resumeTitle) resumeTitle.textContent = '尚无可恢复对局';
+        if (resumeDescription) resumeDescription.textContent = '开始一场新对局，或从存档与回放中导入已有记录。';
+        if (libraryDescription) libraryDescription.textContent = '尚无可恢复的自动存档。你可以导入此前导出的存档文件。';
+    }
+}
+
+updateMenuUI();
 
 function persistLastMatch() {
     const mode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
@@ -3092,11 +3273,13 @@ newGameBtn.addEventListener('click', () => {
     generationSeedInput.value = '';
     maxFortressesSelect.value = '1';
     syncModeSetupFields();
-    appState.openSetup();
-    showAppScreen('setup');
+    selectedSetupMode = 'classic';
+    renderModeDetail('classic');
+    appState.openModeSelection();
+    showAppScreen('mode-selection');
 });
-backToMenuBtn.addEventListener('click', () => showAppScreen('menu'));
-rulesMenuBtn.addEventListener('click', () => { rulesPanel.hidden = !rulesPanel.hidden; });
+backToMenuBtn.addEventListener('click', () => navigateBack('mode-selection'));
+rulesMenuBtn.addEventListener('click', () => { appState.openGuide(); showAppScreen('guide'); });
 closeRulesBtn.addEventListener('click', () => { rulesPanel.hidden = true; });
 continueGameBtn.addEventListener('click', () => {
     try {
@@ -3110,15 +3293,31 @@ continueGameBtn.addEventListener('click', () => {
     }
 });
 loadMenuBtn.addEventListener('click', loadGame);
+function openLibrary() { appState.openLibrary(); showAppScreen('library'); }
+document.querySelectorAll('[data-back-to="menu"]').forEach(button => button.addEventListener('click', () => navigateBack('menu')));
+document.getElementById('library-replay-btn')?.addEventListener('click', () => showAppScreen('replay'));
+document.getElementById('hub-resume-action')?.addEventListener('click', () => continueGameBtn.click());
+document.getElementById('library-continue-btn')?.addEventListener('click', () => continueGameBtn.click());
+document.getElementById('hub-guide-shortcut')?.addEventListener('click', () => { appState.openGuide(); showAppScreen('guide'); });
+document.getElementById('hub-library-shortcut')?.addEventListener('click', openLibrary);
+document.getElementById('guide-tutorial-btn')?.addEventListener('click', () => document.getElementById('tutorial-menu-btn').click());
+document.querySelectorAll('[data-open-about]').forEach(button => button.addEventListener('click', () => { appState.openAbout(); showAppScreen('about'); }));
+let isStartingMatch = false;
 startGameBtn.addEventListener('click', () => {
+    if (isStartingMatch) return;
+    isStartingMatch = true;
+    startGameBtn.disabled = true;
     try { beginNewMatch(); }
     catch (error) { alert(error?.message || '对局配置无效，请检查输入。'); }
+    finally { isStartingMatch = false; startGameBtn.disabled = false; }
 });
 
+let tutorialReturnScreen = 'menu';
 const tutorialController = new TutorialController({
-    onExit: () => showAppScreen('menu')
+    onExit: () => showAppScreen(tutorialReturnScreen)
 });
 document.getElementById('tutorial-menu-btn').addEventListener('click', () => {
+    tutorialReturnScreen = appState.screen === 'guide' ? 'guide' : 'menu';
     rulesPanel.hidden = true;
     showAppScreen('menu');
     menuScreen.hidden = true;
