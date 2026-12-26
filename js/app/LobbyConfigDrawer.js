@@ -50,6 +50,7 @@ export class LobbyConfigDrawer {
         this.dialog.getBoundingClientRect();
         this.root.classList.add('lobby-config-open');
         this.scene.setSpeed(.25);this.scene.setDimmed(true);
+        this.#updateValidity();
         document.addEventListener('keydown',this.keydown,true);
         this.dialog.focus();
         this.audio?.play('drawer-open');
@@ -238,8 +239,8 @@ export class LobbyConfigDrawer {
     }
     #updateValidity() {
         if(!this.startButton||this.busy)return;
-        try{this.adapter.validateNewMatch();this.startButton.disabled=false;}
-        catch{this.startButton.disabled=true;}
+        try{this.adapter.validateNewMatch();this.startButton.disabled=false;if(this.opened)this.#setError('');}
+        catch(error){this.startButton.disabled=true;if(this.opened)this.#setError(error?.message||'请检查必填配置项。');}
     }
     async #start() {
         if(this.busy)return;
