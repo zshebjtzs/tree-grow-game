@@ -29,7 +29,7 @@ const clockGroup = modeId => ({
         : [
             {id:'clock-enabled',label:'启用棋钟',type:'toggle',targetId:'clock-enabled-input'},
             {id:'clock-preset',label:'时间方案',type:'select',targetId:'clock-preset-select',visibleWhen:{targetId:'clock-enabled-input',checked:true},options:[{value:'1+0',label:'1 分钟 + 0 秒'},{value:'3+2',label:'3 分钟 + 2 秒'},{value:'5+5',label:'5 分钟 + 5 秒'},{value:'10+15',label:'10 分钟 + 15 秒'},{value:'60+0',label:'60 分钟 + 0 秒'},{value:'custom',label:'自定义'}]},
-            {id:'clock-minutes',label:'每方初始时间 · 分',type:'number',targetId:'clock-initial-minutes',min:0,max:90,step:1,visibleWhen:{targetId:'clock-preset-select',value:'custom'}},
+            {id:'clock-minutes',label:'每方初始时间 · 分',type:'number',targetId:'clock-initial-minutes',min:0,max:90,step:1,visibleWhen:{all:[{targetId:'clock-enabled-input',checked:true},{targetId:'clock-preset-select',value:'custom'}]}},
             {id:'clock-seconds',label:'每方初始时间 · 秒',type:'number',targetId:'clock-initial-seconds',min:0,max:59,step:1,visibleWhen:{targetId:'clock-preset-select',value:'custom'}},
             {id:'clock-increment',label:'每步附加时间 · 秒',type:'number',targetId:'clock-increment-seconds',min:0,max:120,step:1,visibleWhen:{targetId:'clock-preset-select',value:'custom'}}
         ]
