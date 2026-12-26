@@ -1,10 +1,104 @@
 import {LobbyScene} from '../presentation/lobby/LobbyScene.js';
+import {LobbyAppAdapter} from './LobbyAppAdapter.js';
+import {LobbyConfigDrawer} from './LobbyConfigDrawer.js';
+import {LobbySaveCard} from './LobbySaveCard.js';
+import {LobbyAudio} from '../presentation/lobby/LobbyAudio.js';
+
 export class LobbyController{
- constructor(root){this.root=root;this.canvas=root.querySelector('#lobby-canvas');this.tooltip=root.querySelector('#lobby-tooltip');this.pauseButton=root.querySelector('#lobby-scene-pause');this.resetButton=root.querySelector('#lobby-scene-reset');this.nodeCount=root.querySelector('#lobby-node-count');this.edgeCount=root.querySelector('#lobby-edge-count');this.turnCount=root.querySelector('#lobby-turn-count');if(!this.canvas)throw new Error('大厅场景缺少 Canvas 容器');this.userPaused=false;this.disposed=false;this.root.classList.add('lobby-entering');this.lastNodeCount=null;this.lastEdgeCount=null;this.lastTurn=null;this.scene=new LobbyScene(this.canvas,{onInteraction:s=>this.#tooltip(s),onModelUpdate:s=>this.#stats(s)});this.pause=()=>this.#togglePause();this.reset=()=>this.scene.reset();this.pauseButton?.addEventListener('click',this.pause);this.resetButton?.addEventListener('click',this.reset);this.rootObserver=new MutationObserver(()=>this.#visibility());this.rootObserver.observe(root,{attributes:true,attributeFilter:['hidden']});this.themeObserver=new MutationObserver(()=>this.#preferences());this.themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-reduce-motion']});this.motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');this.motionChange=()=>this.#preferences();this.motion?.addEventListener?.('change',this.motionChange);this.#preferences();this.#visibility();this.#stats(this.scene.model.getStats());}
- #togglePause(){this.userPaused=!this.userPaused;if(this.userPaused)this.scene.pause();else this.scene.resume();if(this.pauseButton){this.pauseButton.setAttribute('aria-pressed',String(this.userPaused));this.pauseButton.textContent=this.userPaused?'继续演示':'暂停演示';}}
+ constructor(root){
+  this.root=root;this.canvas=root.querySelector('#lobby-canvas');this.tooltip=root.querySelector('#lobby-tooltip');
+  this.pauseButton=root.querySelector('#lobby-scene-pause');this.resetButton=root.querySelector('#lobby-scene-reset');
+  this.nodeCount=root.querySelector('#lobby-node-count');this.edgeCount=root.querySelector('#lobby-edge-count');this.turnCount=root.querySelector('#lobby-turn-count');
+  if(!this.canvas)throw new Error('大厅场景缺少 Canvas 容器');
+  this.adapter=new LobbyAppAdapter();this.userPaused=false;this.disposed=false;this.transitioning=false;
+  this.root.classList.add('lobby-entering');
+  this.lastNodeCount=null;this.lastEdgeCount=null;this.lastTurn=null;
+  this.scene=new LobbyScene(this.canvas,{onInteraction:s=>this.#tooltip(s),onModelUpdate:s=>this.#stats(s)});
+  this.audio=new LobbyAudio(this.adapter.getAudioController(),{button:root.querySelector('#lobby-audio-toggle')});
+  this.drawer=new LobbyConfigDrawer(root,{adapter:this.adapter,scene:this.scene,onStart:config=>this.#startMatch(config),audio:this.audio});
+  this.saveCard=new LobbySaveCard(root,{adapter:this.adapter});
+  this.pause=()=>this.#togglePause();this.reset=()=>this.scene.reset();
+  this.openConfig=e=>{e.preventDefault();e.stopImmediatePropagation();this.drawer.open();};
+  this.openLibrary=e=>{e.preventDefault();e.stopImmediatePropagation();this.adapter.openLibrary();};
+  this.resumeRecent=e=>{e.preventDefault();e.stopImmediatePropagation();this.#resumeMatch();};
+  this.replayRecent=e=>{e.preventDefault();e.stopImmediatePropagation();this.#replayRecent();};
+  root.querySelector('#new-game-btn')?.addEventListener('click',this.openConfig,true);
+  root.querySelector('#replay-menu-btn')?.addEventListener('click',this.openLibrary,true);
+  root.querySelector('#hub-resume-action')?.addEventListener('click',this.resumeRecent,true);
+  root.querySelector('#hub-replay-action')?.addEventListener('click',this.replayRecent,true);
+  this.pauseButton?.addEventListener('click',this.pause);this.resetButton?.addEventListener('click',this.reset);
+  this.rootObserver=new MutationObserver(()=>this.#visibility());this.rootObserver.observe(root,{attributes:true,attributeFilter:['hidden']});
+  this.themeObserver=new MutationObserver(()=>this.#preferences());this.themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-reduce-motion']});
+  this.motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');this.motionChange=()=>this.#preferences();
+  this.motion?.addEventListener?.('change',this.motionChange);
+  this.settingsUnsubscribe=this.adapter.subscribeSettings((key,value)=>{if(key==='soundEnabled')this.audio.setGlobalEnabled(Boolean(value));});
+  this.saveChange=()=>this.saveCard.refresh();this.screenChange=e=>{if(e.detail?.screen==='menu')this.saveCard.refresh();};
+  window.addEventListener('treegrow:savechange',this.saveChange);window.addEventListener('treegrow:screenchange',this.screenChange);
+  this.#preferences();this.#visibility();this.#stats(this.scene.model.getStats());this.saveCard.refresh();
+ }
+ #togglePause(){if(this.drawer.opened||this.transitioning)return;this.userPaused=!this.userPaused;if(this.userPaused)this.scene.pause();else this.scene.resume();if(this.pauseButton){this.pauseButton.setAttribute('aria-pressed',String(this.userPaused));this.pauseButton.textContent=this.userPaused?'继续演示':'暂停演示';}}
  #tooltip(s){if(!this.tooltip)return;const n=s.hoverNodeId>=0?this.scene.model.nodes[s.hoverNodeId]:null;if(!n||!s.pointer){this.tooltip.hidden=true;return;}const side=n.side==='growth'?'生长方':'对方',kind=n.type==='root'?'根节点':n.type==='branch'?'分叉节点':n.type==='boundary'?'边界节点':'普通节点';this.tooltip.textContent=side+' · '+kind;this.tooltip.style.left=s.pointer.x+'px';this.tooltip.style.top=s.pointer.y+'px';this.tooltip.hidden=false;}
- #stats(s){if(this.lastNodeCount!==s.nodeCount&&this.nodeCount)this.nodeCount.textContent=String(s.nodeCount);if(this.lastEdgeCount!==s.edgeCount&&this.edgeCount)this.edgeCount.textContent=String(s.edgeCount);if(this.lastTurn!==s.turn&&this.turnCount)this.turnCount.textContent=String(s.turn).padStart(2,'0');this.lastNodeCount=s.nodeCount;this.lastEdgeCount=s.edgeCount;this.lastTurn=s.turn;}
- #visibility(){if(this.root.hidden)this.scene.pause();else if(!this.userPaused)this.scene.resume();}
+ #stats(s){if(this.lastNodeCount!==s.nodeCount&&this.nodeCount)this.nodeCount.textContent=String(s.nodeCount);if(this.lastEdgeCount!==s.edgeCount&&this.edgeCount)this.edgeCount.textContent=String(s.edgeCount);if(this.lastTurn!==s.turn&&this.turnCount)this.turnCount.textContent=String(s.turn).padStart(2,'0');this.lastNodeCount=s.nodeCount;this.lastEdgeCount=s.edgeCount;this.lastTurn=s.turn;this.audio?.update();}
+ #visibility(){if(this.root.hidden){this.scene.pause();return;}if(!this.userPaused&&!this.drawer?.opened&&!this.transitioning)this.scene.resume();}
  #preferences(){const s=getComputedStyle(document.documentElement);this.scene.setTheme({background:s.getPropertyValue('--lobby-bg').trim(),cell:s.getPropertyValue('--lobby-cell').trim(),line:s.getPropertyValue('--lobby-line').trim(),growth:s.getPropertyValue('--lobby-growth').trim(),growthBright:s.getPropertyValue('--lobby-growth-bright').trim(),rival:s.getPropertyValue('--lobby-rival').trim(),rivalBright:s.getPropertyValue('--lobby-rival-bright').trim(),frontier:s.getPropertyValue('--lobby-frontier').trim()});this.scene.setReducedMotion(document.documentElement.dataset.reduceMotion==='true'||this.motion?.matches===true);}
- dispose(){if(this.disposed)return;this.disposed=true;this.rootObserver.disconnect();this.themeObserver.disconnect();this.motion?.removeEventListener?.('change',this.motionChange);this.pauseButton?.removeEventListener('click',this.pause);this.resetButton?.removeEventListener('click',this.reset);this.scene.dispose();if(this.tooltip)this.tooltip.hidden=true;}
+ async #waitCameraPush(){
+  if(document.documentElement.dataset.reduceMotion==='true'||this.motion?.matches)return;
+  this.root.classList.add('lobby-camera-push');
+  await new Promise(resolve=>{
+   let done=false;const finish=()=>{if(done)return;done=true;this.canvas.removeEventListener('transitionend',onEnd);clearTimeout(fallback);resolve();};
+   const onEnd=e=>{if(e.target===this.canvas&&e.propertyName==='transform')finish();};
+   const fallback=setTimeout(finish,680);this.canvas.addEventListener('transitionend',onEnd);
+   requestAnimationFrame(()=>{if(!this.root.isConnected)finish();});
+  });
+ }
+ async #withViewTransition(action){
+  const reduced=document.documentElement.dataset.reduceMotion==='true'||this.motion?.matches===true;
+  if(!reduced&&typeof document.startViewTransition==='function'){
+   const transition=document.startViewTransition(()=>action());
+   try{await transition.finished;}catch{}
+   return;
+  }
+  action();
+ }
+ async #startMatch(config){
+  if(this.transitioning)throw new Error('正在准备对局，请稍候。');
+  this.transitioning=true;this.drawer.setBusy(true);
+  try{
+   this.adapter.startNewMatch(config);
+   this.drawer.commit();
+   this.drawer.close({commit:true,restoreFocus:false});
+   this.scene.pause();this.scene.setDimmed(true);
+   await this.#waitCameraPush();
+   await this.#withViewTransition(()=>this.adapter.enterGame());
+   this.dispose();
+  }catch(error){
+   this.root.classList.remove('lobby-camera-push');
+   this.adapter.cancelPreparedMatch?.();
+   this.transitioning=false;this.scene.setDimmed(false);
+   this.drawer.setBusy(false);this.drawer.open();this.drawer.setError(error?.message||'对局启动失败。');
+   throw error;
+  }
+ }
+ async #resumeMatch(){
+  if(this.transitioning)return;this.transitioning=true;
+  try{await this.#withViewTransition(()=>this.adapter.resumeMatch());this.dispose();}
+  catch(error){this.transitioning=false;this.saveCard.showError(error);this.saveCard.refresh();}
+ }
+ async #replayRecent(){
+  if(this.transitioning)return;this.transitioning=true;
+  try{await this.#withViewTransition(()=>this.adapter.openRecentReplay());this.dispose();}
+  catch(error){this.transitioning=false;this.saveCard.showError(error);this.saveCard.refresh();}
+ }
+ dispose(){
+  if(this.disposed)return;this.disposed=true;
+  this.rootObserver?.disconnect();this.themeObserver?.disconnect();this.motion?.removeEventListener?.('change',this.motionChange);
+  this.settingsUnsubscribe?.();window.removeEventListener('treegrow:savechange',this.saveChange);window.removeEventListener('treegrow:screenchange',this.screenChange);
+  this.root.querySelector('#new-game-btn')?.removeEventListener('click',this.openConfig,true);
+  this.root.querySelector('#replay-menu-btn')?.removeEventListener('click',this.openLibrary,true);
+  this.root.querySelector('#hub-resume-action')?.removeEventListener('click',this.resumeRecent,true);
+  this.root.querySelector('#hub-replay-action')?.removeEventListener('click',this.replayRecent,true);
+  this.pauseButton?.removeEventListener('click',this.pause);this.resetButton?.removeEventListener('click',this.reset);
+  this.drawer.dispose();this.saveCard.dispose();this.audio.dispose();this.scene.dispose();
+  if(this.tooltip)this.tooltip.hidden=true;
+ }
 }
