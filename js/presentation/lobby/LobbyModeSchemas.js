@@ -6,20 +6,20 @@ const AI_LEVELS = Object.freeze([
     { value: 'hard', label: '困难', depth: 9 },
     { value: 'expert', label: '专家', depth: 10 }
 ]);
-const playerGroup = () => ({
+const playerGroup = (difficultyLevels = AI_LEVELS) => ({
     id: 'players', title: '对战双方', description: '选择双方控制方式；AI 难度使用当前搜索预算。',
     fields: [
-        { id: 'red-control', label: '红方控制', type: 'select', targetId: 'red-control-select', options: [{value:'human',label:'人工'},{value:'ai',label:'AI'}] },
-        { id: 'red-difficulty', label: '红方 AI 难度', type: 'range', targetId: 'red-difficulty-select', options: AI_LEVELS, visibleWhen: { targetId:'red-control-select', value:'ai' } },
-        { id: 'blue-control', label: '蓝方控制', type: 'select', targetId: 'blue-control-select', options: [{value:'human',label:'人工'},{value:'ai',label:'AI'}] },
-        { id: 'blue-difficulty', label: '蓝方 AI 难度', type: 'range', targetId: 'blue-difficulty-select', options: AI_LEVELS, visibleWhen: { targetId:'blue-control-select', value:'ai' } }
+        { id: 'red-control', label: '红方控制', type: 'segmented', targetId: 'red-control-select', options: [{value:'human',label:'人工'},{value:'ai',label:'AI'}] },
+        { id: 'red-difficulty', label: '红方 AI 难度', type: 'slider', targetId: 'red-difficulty-select', options: difficultyLevels, visibleWhen: { targetId:'red-control-select', value:'ai' } },
+        { id: 'blue-control', label: '蓝方控制', type: 'segmented', targetId: 'blue-control-select', options: [{value:'human',label:'人工'},{value:'ai',label:'AI'}] },
+        { id: 'blue-difficulty', label: '蓝方 AI 难度', type: 'slider', targetId: 'blue-difficulty-select', options: difficultyLevels, visibleWhen: { targetId:'blue-control-select', value:'ai' } }
     ]
 });
 const mapGroup = modeId => ({
     id: 'map', title: '地图生成', description: '区域数量与种子共同决定地图；种子留空时自动生成。',
     fields: [
         { id:'area-count', label:'区域数量', type:'number', targetId:'area-count-input', min: modeId==='campaign'?100:20, max:100, step:1, disabled:modeId==='campaign', hint:modeId==='campaign'?'战役模式使用 100 个区域。': '支持 20–100 个区域。' },
-        { id:'map-seed', label:'地图种子', type:'number', targetId:'generation-seed-input', min:0, max:4294967295, step:1, placeholder:'留空则随机生成', hint:'相同种子与区域数量将复现相同地图。' }
+        { id:'map-seed', label:'地图种子', type:'seed', targetId:'generation-seed-input', min:0, max:4294967295, step:1, placeholder:'留空则随机生成', hint:'相同种子与区域数量将复现相同地图。' }
     ]
 });
 const clockGroup = modeId => ({
@@ -27,7 +27,7 @@ const clockGroup = modeId => ({
     fields: modeId==='frontier'
         ? [{id:'frontier-clock-note',label:'固定计时规则',type:'note',text:'整局 1:00 + 0 秒 · 每回合 4 秒决策时限'}]
         : [
-            {id:'clock-enabled',label:'启用棋钟',type:'checkbox',targetId:'clock-enabled-input'},
+            {id:'clock-enabled',label:'启用棋钟',type:'toggle',targetId:'clock-enabled-input'},
             {id:'clock-preset',label:'时间方案',type:'select',targetId:'clock-preset-select',visibleWhen:{targetId:'clock-enabled-input',checked:true},options:[{value:'1+0',label:'1 分钟 + 0 秒'},{value:'3+2',label:'3 分钟 + 2 秒'},{value:'5+5',label:'5 分钟 + 5 秒'},{value:'10+15',label:'10 分钟 + 15 秒'},{value:'60+0',label:'60 分钟 + 0 秒'},{value:'custom',label:'自定义'}]},
             {id:'clock-minutes',label:'每方初始时间 · 分',type:'number',targetId:'clock-initial-minutes',min:0,max:90,step:1,visibleWhen:{targetId:'clock-preset-select',value:'custom'}},
             {id:'clock-seconds',label:'每方初始时间 · 秒',type:'number',targetId:'clock-initial-seconds',min:0,max:59,step:1,visibleWhen:{targetId:'clock-preset-select',value:'custom'}},
@@ -60,7 +60,7 @@ const modeRuleGroup = modeId => {
 };
 export function getLobbyModeSchema(mode) {
     if (!mode || typeof mode.id!=='string') throw new TypeError('大厅模式定义无效');
-    const groups=[playerGroup(),mapGroup(mode.id)];
+    const groups=[playerGroup(mode.difficultyLevels||AI_LEVELS),mapGroup(mode.id)];
     const ruleGroup=modeRuleGroup(mode.id);if(ruleGroup)groups.push(ruleGroup);
     if(mode.capabilities?.clock)groups.push(clockGroup(mode.id));
     return Object.freeze({
