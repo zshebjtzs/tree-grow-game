@@ -300,6 +300,9 @@ let undoManager = null;
 let lastMatchResult = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
 let mapManager = new MapManager(1800, 1200);
+// Declare before the initial ruleset is created; the factory's default parameter
+// reads this binding during module initialization.
+let generationSeed = null;
 function createRulesetForMode(modeId = 'classic', rulesetConfig = {}, mapManagerOverride = mapManager, seedOverride = generationSeed) {
     const mode = modeRegistry.get(modeId);
     const runtimeOptions = { mapManager: mapManagerOverride, ...rulesetConfig };
@@ -314,7 +317,6 @@ let ruleset = createRulesetForMode();
 let game = ruleset.createInitialState();
 let mapAreas = [];
 let mapAreaCount = 50;
-let generationSeed = null;
 let openingRandom = Math.random;
 const drawer = new CanvasDrawer('gameCanvas');
 const replayDrawer = new CanvasDrawer('replayCanvas');
@@ -4221,6 +4223,7 @@ window.TreeGrowApp = Object.freeze({
 });
 
 document.documentElement.dataset.treeGrowAppReady = 'true';
+window.dispatchEvent(new CustomEvent('treegrow:appready'));
 document.documentElement.dataset.treeGrowAiWorkerAvailable = String(Boolean(aiWorkerClient?.available));
 
 
