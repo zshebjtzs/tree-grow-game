@@ -4200,7 +4200,6 @@ window.TreeGrowApp = Object.freeze({
     },
     openRecentReplay: openLobbyRecentReplay,
     getRecentSaveSummary: getLobbyRecentSaveSummary,
-    openReplayCenter: () => showAppScreen('replay'),
     openLibrary,
     openGuide: () => { appState.openGuide(); showAppScreen('guide'); },
     openAbout: () => { appState.openAbout(); showAppScreen('about'); },
@@ -4213,7 +4212,6 @@ window.TreeGrowApp = Object.freeze({
         tutorialController.open();
     },
     getAudioController: () => audio,
-    getGlobalSettings: () => settingsManager.getAll(),
     subscribeSettings: listener => settingsManager.subscribe(listener)
 });
 
