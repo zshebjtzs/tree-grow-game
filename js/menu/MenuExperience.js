@@ -6,34 +6,6 @@ applyMotionPreference();
 window.addEventListener('storage',event=>{if(event.key===SETTINGS_KEY)applyMotionPreference();});
 document.addEventListener('change',event=>{if(event.target.matches('#setting-reduce-motion'))applyMotionPreference();});
 document.addEventListener('click',event=>{if(event.target.closest('#settings-reset-btn,#settings-import-btn'))window.setTimeout(applyMotionPreference,0);});
-function playMenuTone(kind='tap'){
- const prefs=readPreferences();
- if(prefs.soundEnabled===false||!(prefs.soundVolume>0))return;
- const Audio=window.AudioContext||window.webkitAudioContext;
- if(!Audio)return;
- try{
-  const context=playMenuTone.context||(playMenuTone.context=new Audio());
-  if(context.state==='suspended')context.resume();
-  const now=context.currentTime,volume=Math.min(.12,Math.max(0,prefs.soundVolume*.12));
-  const notes=kind==='mode'?[523.25,783.99]:kind==='nav'?[440]:[659.25];
-  notes.forEach((frequency,index)=>{
-   const oscillator=context.createOscillator(),gain=context.createGain();
-   oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,now+index*.045);
-   gain.gain.setValueAtTime(.0001,now+index*.045);
-   gain.gain.exponentialRampToValueAtTime(volume/(index+1),now+index*.045+.012);
-   gain.gain.exponentialRampToValueAtTime(.0001,now+index*.045+.095);
-   oscillator.connect(gain);gain.connect(context.destination);
-   oscillator.start(now+index*.045);oscillator.stop(now+index*.045+.11);
-  });
- }catch{/* Audio is an optional enhancement; never block navigation. */}
-}
-document.addEventListener('click',event=>{
- const target=event.target.closest('button,a');
- if(!target||target.disabled||!target.closest('.hub-screen,.menu-subscreen'))return;
- if(target.matches('[data-mode-card]'))playMenuTone('mode');
- else if(target.matches('.hub-nav-item,[data-back-to],.back-link'))playMenuTone('nav');
- else if(target.matches('button,.toolbar-button,.context-action'))playMenuTone('tap');
-},true);
 function animateVisibleScreen(node){
  if(motionIsReduced()||node.hidden||!node.matches('.menu-screen,.menu-subscreen'))return;
  node.classList.remove('menu-entering');

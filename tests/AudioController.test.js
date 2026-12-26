@@ -8,11 +8,16 @@ function createFakeContext() {
         value: 1,
         setValueAtTime(value, time) { calls.push(['set', value, time]); },
         exponentialRampToValueAtTime(value, time) { calls.push(['ramp', value, time]); },
-        setTargetAtTime(value, time, constant) { calls.push(['target', value, time, constant]); }
+        linearRampToValueAtTime(value, time) { calls.push(['linear-ramp', value, time]); },
+        setTargetAtTime(value, time, constant) { calls.push(['target', value, time, constant]); },
+        cancelScheduledValues(time) { calls.push(['cancel', time]); }
     });
     const context = {
-        state: 'suspended', currentTime: 1, destination: {},
+        state: 'suspended', currentTime: 1, sampleRate: 44100, destination: {},
         createGain() { return { gain: makeParam(), connect() {} }; },
+        createBuffer(channels,length) { return { getChannelData: () => new Float32Array(length) }; },
+        createBufferSource() { return { buffer: null, connect() {}, disconnect() {}, start(time) { calls.push(['buffer-start',time]); }, stop(time) { calls.push(['buffer-stop',time]); } }; },
+        createBiquadFilter() { return { type: '', frequency: makeParam(), Q: makeParam(), connect() {}, disconnect() {} }; },
         createOscillator() {
             return {
                 type: '', frequency: makeParam(), connect() {},
@@ -67,4 +72,24 @@ test('volume is clamped and destroy prevents future playback', async () => {
     assert.equal(audio.volume, 1);
     audio.destroy();
     assert.equal(audio.play('victory'), false);
+});
+
+
+test('shared audio buses support independent gain, note sequences and ambient lifecycle', async () => {
+    const fake = createFakeContext();
+    const audio = new AudioController({ contextFactory: () => fake.context });
+    await audio.unlock();
+    const bus = audio.createBus();
+    assert.ok(bus);
+    assert.equal(audio.setBusGain(bus, 0.4), true);
+    assert.equal(audio.playSequence([
+        { frequency: 440, duration: 0.08, offset: 0 },
+        { frequency: 660, duration: 0.09, offset: 0.05 }
+    ], { destination: bus, peakGain: 0.1 }), true);
+    const ambient = audio.startAmbient({ destination: bus, frequencies: [110, 110.5], gain: 0.02 });
+    assert.ok(ambient);
+    assert.equal(audio.stopAmbient(ambient), true);
+    assert.equal(audio.stopAmbient(ambient), false);
+    assert.equal(audio.disconnectBus(bus), true);
+    audio.destroy();
 });

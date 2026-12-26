@@ -13,6 +13,8 @@ test('Classic factory is registered under its ruleset identity', () => {
     const runtime = registry.create('classic', { mapManager: { adjacency: { 1: [2], 2: [1] } } });
     assert.equal(runtime.id, 'classic');
     assert.equal(runtime.rulesVersion, 1);
+    assert.equal(typeof runtime.getInitialRootCount, 'function');
+    assert.equal(runtime.getInitialRootCount(), 3);
 });
 test('creates and restores detached GameState instances', () => {
     const { ruleset } = fixture();

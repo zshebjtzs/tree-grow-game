@@ -4,82 +4,50 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta id="browser-theme-color" name="theme-color" content="#171B16"><title>生长树：图论</title>
 <script>try{const saved=JSON.parse(localStorage.getItem("treeGrow:settings")||"null");const preference=saved?.version===1&&["system","dark","light"].includes(saved?.settings?.theme)?saved.settings.theme:(["dark","light"].includes(localStorage.getItem("treeGrow:theme"))?localStorage.getItem("treeGrow:theme"):"dark");const resolved=preference==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):preference;document.documentElement.dataset.theme=resolved;document.documentElement.dataset.themePreference=preference;document.getElementById("browser-theme-color").content=resolved==="light"?"#ECE9DD":"#171B16"}catch{}</script>
-<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css"><link rel="stylesheet" href="./css/campaign-mode.css"><link rel="stylesheet" href="./css/menu-experience.css"><link rel="stylesheet" href="./css/menu-visual-system.css">
+<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css"><link rel="stylesheet" href="./css/campaign-mode.css"><link rel="stylesheet" href="./css/menu-experience.css"><link rel="stylesheet" href="./css/menu-visual-system.css"><link rel="stylesheet" href="./css/lobby.css">
 </head>
 <body>
 <main id="app">
 <section id="menu-screen" class="app-screen menu-screen hub-screen home-hub" aria-label="生长树主菜单">
-  <header class="home-header">
-    <a class="home-wordmark" href="#" aria-label="生长树主页"><img class="brand-logo" alt=""><span>生长树：图论<small>TreeGrow · Graph Theory</small></span></a>
-    <nav class="home-nav" aria-label="主导航">
-      <button id="replay-menu-btn" type="button">存档与回放</button>
-      <button id="rules-menu-btn" type="button">游戏指南</button>
-      <button type="button" data-open-about>关于项目</button>
-      <button type="button" data-open-settings aria-haspopup="dialog">设置</button>
-    </nav>
-  </header>
-
-  <div class="home-stage">
-    <div class="home-scene" aria-hidden="true">
-      <svg class="topology-hero" viewBox="0 0 760 620" role="presentation">
-        <defs>
-          <linearGradient id="topology-edge" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#778A60"/><stop offset=".58" stop-color="#A3AD83"/><stop offset="1" stop-color="#B77B5D"/></linearGradient>
-          <radialGradient id="topology-glow"><stop stop-color="#9BAA7C" stop-opacity=".24"/><stop offset="1" stop-color="#9BAA7C" stop-opacity="0"/></radialGradient>
-        </defs>
-        <circle cx="380" cy="310" r="275" fill="url(#topology-glow)"/>
-        <g class="topology-edges" fill="none" stroke="url(#topology-edge)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M374 566 C368 500 386 458 372 405 C357 354 321 325 278 286 C239 250 222 209 205 163"/>
-          <path d="M372 405 C412 363 455 337 494 296 C535 253 548 209 568 164"/>
-          <path d="M278 286 C250 273 207 272 166 247 C137 229 119 195 102 164"/>
-          <path d="M278 286 C294 244 294 205 279 168 C265 135 246 113 226 86"/>
-          <path d="M494 296 C478 255 477 216 493 180 C508 146 531 124 555 98"/>
-          <path d="M494 296 C538 291 580 278 616 250 C645 227 660 194 674 163"/>
-          <path d="M372 405 C326 400 283 414 247 447 C213 477 193 512 178 548"/>
-          <path d="M372 405 C423 414 467 438 504 471 C537 500 557 528 574 560"/>
-          <path d="M205 163 C183 139 159 119 132 104"/>
-          <path d="M568 164 C594 137 620 119 650 106"/>
-          <path d="M279 168 C305 144 323 117 333 84"/>
-          <path d="M493 180 C467 150 453 119 449 84"/>
-        </g>
-        <g fill="none" stroke="#B77B5D" stroke-width="1.7" stroke-dasharray="4 10" opacity=".62">
-          <path d="M166 247 C258 216 378 235 493 180"/>
-          <path d="M247 447 C332 365 431 344 616 250"/>
-          <path d="M132 104 C259 154 422 155 650 106"/>
-        </g>
-        <g class="topology-nodes" fill="#20271F" stroke="#A3AD83" stroke-width="3">
-          <circle cx="374" cy="566" r="11"/><circle cx="372" cy="405" r="13"/>
-          <circle cx="278" cy="286" r="10"/><circle cx="494" cy="296" r="10"/>
-          <circle cx="205" cy="163" r="8"/><circle cx="568" cy="164" r="8"/>
-          <circle cx="166" cy="247" r="7"/><circle cx="616" cy="250" r="7"/>
-          <circle cx="279" cy="168" r="7"/><circle cx="493" cy="180" r="7"/>
-          <circle cx="226" cy="86" r="6"/><circle cx="555" cy="98" r="6"/>
-          <circle cx="178" cy="548" r="7"/><circle cx="574" cy="560" r="7"/>
-        </g>
-        <g fill="#B77B5D"><circle cx="102" cy="164" r="4"/><circle cx="674" cy="163" r="4"/><circle cx="132" cy="104" r="4"/><circle cx="650" cy="106" r="4"/><circle cx="333" cy="84" r="4"/><circle cx="449" cy="84" r="4"/></g>
-      </svg>
-    </div>
-    <div class="home-copy">
-      <p class="home-overline"><span></span> 一款以图论为基础的生长策略游戏</p>
-      <h1><span>生长树</span><em>：图论</em></h1>
-      <p class="home-description">以图为地图，以树为势力。<br>通过连接、扩张与攻防，构建属于你的生长结构。</p>
-      <button id="new-game-btn" class="home-primary-action" type="button"><span>开始新对局</span><b>→</b></button>
-      <div class="home-footnote"><span>支持本地运行</span><span>无需联网</span></div>
-    </div>
-  </div>
-  <footer class="home-footer">
-    <div class="home-resume">
-      <span class="home-footer-index">最近对局</span>
-      <div class="home-resume-copy"><strong id="hub-resume-title">尚无可恢复对局</strong><span id="hub-resume-description">从本地自动存档恢复上一场对局，或导入已有记录。</span></div>
-      <button id="hub-resume-action" type="button" disabled>继续上次对局 <b>→</b></button>
-      <button id="continue-game-btn" class="home-continue-proxy" type="button" disabled>继续游戏</button>
-    </div>
-    <div class="home-footer-links">
-      <button id="hub-library-shortcut" type="button">存档与回放 ↗</button>
-      <button id="hub-guide-shortcut" type="button">游戏指南 ↗</button>
-      <button id="tutorial-menu-btn" type="button">交互教程 ↗</button>
-      <span></span>
-    </div>
-  </footer>
+<header class="home-header">
+<a class="home-wordmark" href="#" aria-label="生长树主页"><img class="brand-logo" alt=""><span>生长树：图论<small>TreeGrow · Graph Theory</small></span></a>
+<nav class="home-nav" aria-label="主导航">
+<button id="lobby-audio-toggle" type="button" aria-pressed="false" aria-label="关闭大厅音效" title="关闭大厅音效">♫</button>
+<button id="replay-menu-btn" type="button" title="存档与回放"><span aria-hidden="true">↗</span><span class="lobby-sr-only">存档与回放</span></button>
+<button id="rules-menu-btn" type="button" title="游戏指南"><span aria-hidden="true">⌘</span><span class="lobby-sr-only">游戏指南</span></button>
+<button type="button" data-open-about title="关于项目"><span aria-hidden="true">ⓘ</span><span class="lobby-sr-only">关于项目</span></button>
+<button type="button" data-open-settings aria-haspopup="dialog" title="设置"><span aria-hidden="true">⚙</span><span class="lobby-sr-only">设置</span></button>
+</nav></header>
+<div class="home-stage">
+<div class="home-scene" aria-hidden="true"><canvas id="lobby-canvas" class="lobby-canvas" aria-hidden="true"></canvas><div class="lobby-veil"></div></div>
+<div class="home-copy">
+<p class="home-overline"><span></span> GRAPH-BASED GROWTH STRATEGY // 2.0</p>
+<h1><span>生长树：</span><em>图论</em></h1>
+<svg class="lobby-title-branch" viewBox="0 0 250 24" role="presentation" aria-hidden="true"><path d="M2 12 H105 Q119 12 128 3 M105 12 Q119 12 128 21 M128 3 H246" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".68"/><circle cx="105" cy="12" r="2.5" fill="currentColor"/><circle cx="128" cy="3" r="2" fill="currentColor"/><circle cx="128" cy="21" r="2" fill="currentColor"/></svg>
+<p class="home-description">以图为界，以树为势。<br>每一次分叉，都是一次领地抉择。</p>
+<div class="lobby-mechanics" aria-label="核心机制"><span><i></i>连接</span><span><i></i>扩张</span><span><i></i>切断</span><span><i></i>攻防</span></div>
+<div class="lobby-stats" aria-label="演示拓扑统计"><span>|V| <strong id="lobby-node-count">22</strong></span><span>|E| <strong id="lobby-edge-count">25</strong></span><span>TURN <strong id="lobby-turn-count">01</strong></span></div>
+<button id="new-game-btn" class="home-primary-action" type="button" aria-haspopup="dialog" aria-controls="lobby-config-drawer" aria-expanded="false"><span class="lobby-core-mark" aria-hidden="true"></span><span>开始新对局</span><b aria-hidden="true">↗</b></button>
+<div class="home-footnote"><span>本地运行</span><span>无需联网</span><span>图结构策略</span></div>
+</div></div>
+<footer class="home-footer">
+<div id="lobby-save-card" class="home-resume" hidden><canvas id="lobby-save-preview" width="176" height="72" aria-hidden="true"></canvas><div class="home-resume-copy"><strong id="hub-resume-title">尚无可恢复对局</strong><span id="hub-resume-description">从本地自动存档恢复上一场对局，或导入已有记录。</span></div><div class="home-resume-actions"><button id="hub-resume-action" type="button">继续生长 <b>→</b></button><button id="hub-replay-action" type="button" hidden>回放 ↗</button></div><button id="continue-game-btn" class="home-continue-proxy" type="button" disabled>继续游戏</button><p id="lobby-save-error" role="status" hidden></p></div>
+<div class="home-footer-links"><button id="hub-library-shortcut" type="button">存档与回放 ↗</button><button id="hub-guide-shortcut" type="button">游戏指南 ↗</button><button id="tutorial-menu-btn" type="button">交互教程 ↗</button></div>
+</footer>
+<div id="lobby-config-layer" class="lobby-config-layer" hidden>
+<div class="lobby-config-backdrop" aria-hidden="true"></div>
+<aside id="lobby-config-drawer" class="lobby-config-drawer" role="dialog" aria-modal="true" aria-labelledby="lobby-config-title" tabindex="-1">
+<header class="lobby-config-header"><div><p class="lobby-config-eyebrow">MATCH INITIALIZATION</p><h2 id="lobby-config-title">配置生长条件</h2><p>选择模式，再调整本局地图、双方控制与规则参数。</p></div><button id="lobby-config-close" type="button" aria-label="关闭配置抽屉">×</button></header>
+<div class="lobby-config-scroll">
+<section class="lobby-mode-section" aria-labelledby="lobby-mode-heading"><div class="lobby-config-section-heading"><h3 id="lobby-mode-heading">选择游戏模式</h3><span>MODE</span></div><div id="lobby-mode-list" class="lobby-mode-list"></div></section>
+<div class="lobby-config-selected-mode"><div><span>当前模式</span><h3 id="lobby-config-mode-title">经典模式</h3></div><p id="lobby-config-mode-description"></p></div>
+<div id="lobby-config-fields" class="lobby-config-fields"></div>
+<p id="lobby-config-error" class="lobby-config-error" role="alert" hidden></p>
+</div>
+<footer class="lobby-config-footer"><button id="lobby-config-cancel" type="button">取消</button><button id="lobby-config-start" type="button">开始生长</button></footer>
+</aside></div>
+<div id="lobby-tooltip" class="lobby-tooltip" role="status" hidden></div>
+<div class="lobby-scene-access"><button id="lobby-scene-pause" type="button" aria-pressed="false">暂停演示</button><button id="lobby-scene-reset" type="button">重置演示</button></div>
 </section>
 <section id="mode-selection-screen" class="app-screen menu-subscreen" aria-labelledby="mode-selection-title" hidden><div class="subscreen-shell"><header class="subscreen-header"><button class="back-link" type="button" data-back-to="menu">← 返回主菜单</button><div class="subscreen-actions"><button class="toolbar-button" type="button" data-open-about>关于</button><button class="toolbar-button" type="button" data-open-settings aria-haspopup="dialog">全局设置</button></div></header><h1 id="mode-selection-title">选择游戏模式</h1><p class="subscreen-description">选择一种规则体系，查看玩法特点后继续配置对局。</p><div class="mode-selection-layout"><div class="mode-card-grid">
 <button class="mode-card selected" type="button" data-mode-card="classic"><strong>经典模式</strong><span>对称、平衡与结构博弈</span><small>双人 · 人机 · 棋钟</small></button>
@@ -361,4 +329,5 @@
 </main>
 <script type="module" src="./js/main.js"></script>
 <script type="module" src="./js/menu/MenuExperience.js"></script>
+<script type="module" src="./js/menu/LobbyBootstrap.js"></script>
 </body></html>

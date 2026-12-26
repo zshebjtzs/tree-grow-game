@@ -34,7 +34,7 @@ import { MatchHistory } from './game/MatchHistory.js';
 import { UndoManager } from './game/UndoManager.js';
 import { createRematchConfig } from './app/RematchConfig.js';
 import { normalizeMatchConfig, isAIControlled, getAIConfig, getAISides, getMatchMode } from './app/MatchSides.js';
-import { getDifficultyLabel } from './ai/DifficultyProfiles.js';
+import { getDifficultyLabel, getDifficultyProfile, DIFFICULTY_LEVELS } from './ai/DifficultyProfiles.js';
 import { createAIRequestIdentity, matchesAIRequestIdentity } from './ai/AIRequestIdentity.js';
 import { AIWorkerClient } from './ai/AIWorkerClient.js';
 import { TutorialController } from './tutorial/TutorialController.js';
@@ -300,13 +300,16 @@ let undoManager = null;
 let lastMatchResult = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
 let mapManager = new MapManager(1800, 1200);
-function createRulesetForMode(modeId = 'classic', rulesetConfig = {}) {
+// Declare before the initial ruleset is created; the factory's default parameter
+// reads this binding during module initialization.
+let generationSeed = null;
+function createRulesetForMode(modeId = 'classic', rulesetConfig = {}, mapManagerOverride = mapManager, seedOverride = generationSeed) {
     const mode = modeRegistry.get(modeId);
-    const runtimeOptions = { mapManager, ...rulesetConfig };
+    const runtimeOptions = { mapManager: mapManagerOverride, ...rulesetConfig };
     if (modeId === 'campaign') {
-        runtimeOptions.random = generationSeed == null
+        runtimeOptions.random = seedOverride == null
             ? Math.random
-            : createRandom((generationSeed ^ 0xc4a9f17b) >>> 0);
+            : createRandom((seedOverride ^ 0xc4a9f17b) >>> 0);
     }
     return rulesetRegistry.create(mode.rulesetId, runtimeOptions);
 }
@@ -314,7 +317,6 @@ let ruleset = createRulesetForMode();
 let game = ruleset.createInitialState();
 let mapAreas = [];
 let mapAreaCount = 50;
-let generationSeed = null;
 let openingRandom = Math.random;
 const drawer = new CanvasDrawer('gameCanvas');
 const replayDrawer = new CanvasDrawer('replayCanvas');
@@ -876,9 +878,14 @@ function syncAudioControls() {
         if (control) control.value = String(audio.volume);
     }
 }
-document.addEventListener('pointerdown', () => { audio.unlock(); }, { capture: true, passive: true });
+const unlockAudioFromGesture = () => {
+    audio.unlock().then(unlocked => {
+        if (unlocked) window.dispatchEvent(new Event('treegrow:audio-unlocked'));
+    });
+};
+document.addEventListener('pointerdown', unlockAudioFromGesture, { capture: true, passive: true });
 document.addEventListener('keydown', event => {
-    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) audio.unlock();
+    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) unlockAudioFromGesture();
 }, { capture: true });
 syncAudioControls();
 settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
@@ -2441,6 +2448,7 @@ function showAppScreen(screen, { fromHistory = false } = {}) {
     if (screen === 'game') requestAnimationFrame(() => fitGameCanvas());
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
     if (screen === 'menu') updateMenuUI();
+    window.dispatchEvent(new CustomEvent('treegrow:screenchange', { detail: { screen } }));
 }
 
 try { if (!history.state?.treeGrowScreen) history.replaceState({ treeGrowScreen: 'menu' }, '', location.pathname + location.search); } catch {}
@@ -3143,6 +3151,7 @@ function updateMenuUI() {
         if (resumeDescription) resumeDescription.textContent = '开始一场新对局，或从存档与回放中导入已有记录。';
         if (libraryDescription) libraryDescription.textContent = '尚无可恢复的自动存档。你可以导入此前导出的存档文件。';
     }
+    window.dispatchEvent(new CustomEvent('treegrow:savechange'));
 }
 
 updateMenuUI();
@@ -3175,7 +3184,7 @@ function persistLastMatch() {
     } catch (error) { console.warn('最近对局自动保存失败：', error); }
 }
 
-function beginNewMatch(configOverride = null, mapConfigOverride = null, clockConfigOverride = undefined, modeConfigOverride = null) {
+function beginNewMatch(configOverride = null, mapConfigOverride = null, clockConfigOverride = undefined, modeConfigOverride = null, options = {}) {
     pendingDecisionTimeoutSide = null;
     lastMatchResult = null;
     loadRequestId++;
@@ -3199,15 +3208,22 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
             : null;
     const nextAreaCount = selectedMapConfig.areaCount;
     const nextGenerationSeed = selectedMapConfig.seed == null ? createRandomSeed() : normalizeSeed(selectedMapConfig.seed);
+    // Prepare the map, ruleset runtime and initial state before MatchLifecycle
+    // disposes the previous context. Invalid setup must not destroy a live match.
+    const worldDimensions = getMapDimensions(nextAreaCount);
+    const nextMapManager = new MapManager(worldDimensions.width, worldDimensions.height);
+    const nextMapAreas = nextMapManager.generateMap(nextAreaCount, 6, createRandom(nextGenerationSeed));
+    const nextRulesetConfig = selectedModeConfig.rulesetConfig || {};
+    const nextRuleset = createRulesetForMode(mode.id, nextRulesetConfig, nextMapManager, nextGenerationSeed);
+    const nextGame = nextRuleset.createInitialState();
     startModeMatchContext(mode.id, config, { areaCount: nextAreaCount, seed: nextGenerationSeed },
-        selectedModeConfig.rulesetConfig || {}, selectedClockConfig);
+        nextRulesetConfig, selectedClockConfig);
     activeModeConfig = Object.freeze({
         modeId: mode.id,
-        rulesetConfig: Object.freeze({ ...(selectedModeConfig.rulesetConfig || {}) })
+        rulesetConfig: Object.freeze({ ...nextRulesetConfig })
     });
     mapAreaCount = nextAreaCount;
-    const worldDimensions = getMapDimensions(mapAreaCount);
-    mapManager = new MapManager(worldDimensions.width, worldDimensions.height);
+    mapManager = nextMapManager;
     drawer.setWorldSize(worldDimensions.width, worldDimensions.height, mapAreaCount);
     generationSeed = nextGenerationSeed;
     applyMapSetupConfig({ areaCount: mapAreaCount, seed: selectedMapConfig.seed });
@@ -3223,13 +3239,13 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
     isAIMode = getAISides(config).length > 0;
     clearCombatExplanation();
 
-    // 重置整个游戏到开局状态
+    // Publish the fully prepared game only after the new MatchContext exists.
     matchTracker = null;
     matchHistory = null;
     undoManager = null;
-    mapAreas = mapManager.generateMap(mapAreaCount, 6, createRandom(generationSeed));
-    ruleset = createRulesetForMode(mode.id, activeModeConfig.rulesetConfig);
-    game = ruleset.createInitialState();
+    mapAreas = nextMapAreas;
+    ruleset = nextRuleset;
+    game = nextGame;
     
     gamePhase = 'selectRed';
     redBaseId = null;
@@ -3257,8 +3273,9 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
     drawer.renderMap(mapAreas);
     drawer.renderNodes(ruleset.getPresentationSnapshot(game, selectedNodeId).aliveNodes, selectedNodeId);
     updateUI();
-    showAppScreen('game');
+    if (!options.deferNavigation) showAppScreen('game');
     console.log('【新游戏】已重置，等待红方选择基地。');
+    return Object.freeze({ modeId: mode.id, areaCount: mapAreaCount, seed: generationSeed });
 }
 
 newGameBtn.addEventListener('click', () => {
@@ -4052,7 +4069,161 @@ if ('ResizeObserver' in window && canvasContainer) {
 }
 updateViewportModeUI();
 updateZoomUI();
+/**
+ * Narrow application adapter consumed by the lobby. It deliberately exposes
+ * existing setup, lifecycle, persistence and navigation services rather than
+ * duplicating their rules in the presentation layer.
+ */
+const LOBBY_FORM_FIELD_IDS = Object.freeze([
+    'mode-select','red-control-select','red-difficulty-select','blue-control-select','blue-difficulty-select',
+    'area-count-input','generation-seed-input','max-fortresses-select',
+    'campaign-cost-thorn','campaign-cost-forbidden-zone','campaign-cost-ambush','campaign-cost-seal',
+    'campaign-zone-duration','campaign-phase-awakening','campaign-phase-active','campaign-phase-turmoil',
+    'campaign-event-chance-awakening','campaign-event-chance-active','campaign-event-chance-turmoil',
+    'clock-enabled-input','clock-preset-select','clock-initial-minutes','clock-initial-seconds','clock-increment-seconds'
+]);
+function getLobbyFormState() {
+    const state = {};
+    for (const id of LOBBY_FORM_FIELD_IDS) {
+        const element = document.getElementById(id);
+        if (!element) continue;
+        state[id] = element.type === 'checkbox' ? element.checked : element.value;
+    }
+    return state;
+}
+function applyLobbyFormState(state = {}) {
+    for (const [id, value] of Object.entries(state)) {
+        const element = document.getElementById(id);
+        if (!element) continue;
+        if (element.type === 'checkbox') element.checked = Boolean(value);
+        else if (value !== undefined && value !== null) element.value = String(value);
+    }
+    syncModeSetupFields();
+    syncPlayerSetupFields();
+    syncClockSetupFields();
+    renderSetupLiveSummary();
+    return getLobbyFormState();
+}
+function getLobbyRecentSaveSummary() {
+    if (!hasRecoverableMatch()) return null;
+    try {
+        const data = JSON.parse(localStorage.getItem(LAST_MATCH_KEY) || 'null');
+        const mode = modeRegistry.get(data.modeId);
+        if (mode.capabilities.persistence !== true) return null;
+        const nodes = Array.isArray(data.gameState?.nodes) ? data.gameState.nodes : [];
+        const alive = nodes.filter(node => !node.isDestroyed);
+        return {
+            modeId: mode.id,
+            modeName: mode.name,
+            gamePhase: data.gamePhase,
+            areaCount: Number.isInteger(data.areaCount) ? data.areaCount : data.mapSeeds.length,
+            actionCount: Array.isArray(data.matchHistory?.actions) ? data.matchHistory.actions.length : 0,
+            nodeCounts: {
+                red: alive.filter(node => node.owner === 'red').length,
+                blue: alive.filter(node => node.owner === 'blue').length
+            },
+            capabilities: { replay: mode.capabilities.replay === true },
+            territorySummary: data.rulesetConfig?.territories
+                ? `领土 红 ${data.rulesetConfig.territories.redTerritory?.length || 0} / 蓝 ${data.rulesetConfig.territories.blueTerritory?.length || 0}`
+                : '',
+            preview: {
+                dimensions: data.mapDimensions || { width: 1800, height: 1200 },
+                nodes: nodes.map(node => ({
+                    id: node.id, parentId: node.parentId, owner: node.owner,
+                    x: node.x, y: node.y, isRoot: node.isRoot, isDestroyed: node.isDestroyed
+                }))
+            }
+        };
+    } catch { return null; }
+}
+function validateLobbyMatch() {
+    const matchConfig = readSetupConfig();
+    const mapConfig = readMapSetupConfig();
+    const modeConfig = readModeSetupConfig(mapConfig.areaCount);
+    const mode = modeRegistry.get(modeConfig.modeId);
+    const clockConfig = mode.id === 'frontier' ? FRONTIER_CLOCK_CONFIG
+        : mode.capabilities.clock ? readClockSetupConfig() : null;
+    return Object.freeze({ matchConfig, mapConfig, modeConfig, clockConfig });
+}
+function openLobbyRecentReplay() {
+    const data = JSON.parse(localStorage.getItem(LAST_MATCH_KEY) || 'null');
+    if (!data || !modeRegistry.get(data.modeId).capabilities.replay) throw new Error('最近对局没有可用的回放记录。');
+    openReplayFromSave(data, '最近一次对局');
+    showAppScreen('replay');
+    return true;
+}
+window.TreeGrowApp = Object.freeze({
+    getAvailableModes: () => modeRegistry.list().map(mode => ({
+        id: mode.id, name: mode.name, rulesetId: mode.rulesetId, aiProviderId: mode.aiProviderId || null,
+        capabilities: mode.capabilities,
+        description: MODE_PRESENTATION[mode.id]?.description || '',
+        difficultyLevels: DIFFICULTY_LEVELS.map(value => ({
+            value, label: getDifficultyLabel(value), depth: getDifficultyProfile(value).maxDepth
+        }))
+    })),
+    getFormState: getLobbyFormState,
+    applyFormState: applyLobbyFormState,
+    setMode: modeId => {
+        if (!modeRegistry.has(modeId)) throw new RangeError('未知游戏模式：' + modeId);
+        modeSelect.value = modeId; syncModeSetupFields(); return modeId;
+    },
+    syncModeFields: syncModeSetupFields,
+    syncPlayerFields: syncPlayerSetupFields,
+    syncClockFields: syncClockSetupFields,
+    validateNewMatch: validateLobbyMatch,
+    startNewMatch: config => {
+        const previousContext = matchLifecycle.current;
+        try {
+            return beginNewMatch(config.matchConfig, config.mapConfig, config.clockConfig, config.modeConfig, { deferNavigation: true });
+        } catch (error) {
+            if (matchLifecycle.current && matchLifecycle.current !== previousContext) {
+                try { matchLifecycle.dispose(); } catch (cleanupError) { console.error('清理未完成的新对局失败：', cleanupError); }
+                if (appState.screen === 'game') { appState.returnToMenu(); showAppScreen('menu'); }
+            }
+            throw error;
+        }
+    },
+    enterGame: () => showAppScreen('game'),
+    cancelPreparedMatch: () => {
+        matchLifecycle.dispose();
+        appState.returnToMenu();
+        showAppScreen('menu');
+    },
+    resumeMatch: () => {
+        const data = JSON.parse(localStorage.getItem(LAST_MATCH_KEY) || 'null');
+        if (!data || !hasRecoverableMatch()) throw new Error('没有可恢复的最近对局。');
+        const previousContext = matchLifecycle.current;
+        try {
+            applyLoadedGameData(data, '最近一次对局');
+            return true;
+        } catch (error) {
+            if (matchLifecycle.current && matchLifecycle.current !== previousContext) {
+                try { matchLifecycle.dispose(); } catch (cleanupError) { console.error('清理未完成的读档上下文失败：', cleanupError); }
+                appState.returnToMenu();
+                showAppScreen('menu');
+            }
+            throw error;
+        }
+    },
+    openRecentReplay: openLobbyRecentReplay,
+    getRecentSaveSummary: getLobbyRecentSaveSummary,
+    openLibrary,
+    openGuide: () => { appState.openGuide(); showAppScreen('guide'); },
+    openAbout: () => { appState.openAbout(); showAppScreen('about'); },
+    openSettings,
+    openTutorial: () => {
+        tutorialReturnScreen = appState.screen === 'guide' ? 'guide' : 'menu';
+        rulesPanel.hidden = true;
+        showAppScreen('menu');
+        menuScreen.hidden = true;
+        tutorialController.open();
+    },
+    getAudioController: () => audio,
+    subscribeSettings: listener => settingsManager.subscribe(listener)
+});
+
 document.documentElement.dataset.treeGrowAppReady = 'true';
+window.dispatchEvent(new CustomEvent('treegrow:appready'));
 document.documentElement.dataset.treeGrowAiWorkerAvailable = String(Boolean(aiWorkerClient?.available));
 
 
