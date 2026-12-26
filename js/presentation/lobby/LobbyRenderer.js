@@ -1,5 +1,5 @@
 import {Delaunay} from 'd3-delaunay';
-import {LOBBY_LOBBY_MOBILE_NODE_IDS} from './LobbyTopologyModel.js';
+import {LOBBY_MOBILE_NODE_IDS} from './LobbyTopologyModel.js';
 function rng(seed){let s=seed>>>0;return ()=>{s=(s+0x6D2B79F5)>>>0;let v=s;v=Math.imul(v^(v>>>15),v|1);v^=v+Math.imul(v^(v>>>7),v|61);return ((v^(v>>>14))>>>0)/4294967296;};}
 export class LobbyRenderer{
  constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.width=1;this.height=1;this.cells=[];this.curves=[];this.curvesDirty=true;this.modelRef=null;this.theme={background:'#0A0F0C',cell:'rgba(157,191,114,.10)',line:'rgba(198,227,154,.18)',growth:'#9DBF72',growthBright:'#C6E39A',rival:'#D98A62',rivalBright:'#F0B08B',frontier:'#E0C36A'};this.resize(1,1);}
