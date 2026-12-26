@@ -47,6 +47,7 @@ export class LobbyConfigDrawer {
     open() {
         if(this.busy||this.opened)return;
         this.returnFocus=document.activeElement;
+        this.returnFocus?.setAttribute?.('aria-expanded','true');
         this.adapter.applyFormState(this.confirmedState);
         this.selectedModeId=this.adapter.getFormState()['mode-select']||this.selectedModeId;
         this.#render();
@@ -65,6 +66,7 @@ export class LobbyConfigDrawer {
         if(commit)this.confirmedState=this.adapter.getFormState();
         else this.adapter.applyFormState(this.confirmedState);
         this.opened=false;this.layer.hidden=true;this.root.classList.remove('lobby-config-open');
+        this.returnFocus?.setAttribute?.('aria-expanded','false');
         this.scene.setSpeed(1);this.scene.setDimmed(false);
         document.removeEventListener('keydown',this.keydown,true);
         this.#setError('');
