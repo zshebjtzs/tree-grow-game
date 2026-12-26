@@ -15,13 +15,12 @@ function drawPreview(canvas,summary) {
     for(const node of nodes){ctx.fillStyle=node.owner==='red'?'#D98A62':'#9DBF72';ctx.beginPath();ctx.arc(offsetX+node.x*scale,offsetY+node.y*scale,node.isRoot?2.7:1.65,0,Math.PI*2);ctx.fill();}
 }
 export class LobbySaveCard {
-    constructor(root,{adapter,onResume=()=>{},onReplay=()=>{}}={}) {
-        this.root=root;this.adapter=adapter;this.onResume=onResume;this.onReplay=onReplay;
+    constructor(root,{adapter}={}) {
+        this.root=root;this.adapter=adapter;
         this.card=root.querySelector('#lobby-save-card');this.canvas=root.querySelector('#lobby-save-preview');
         this.title=root.querySelector('#hub-resume-title');this.description=root.querySelector('#hub-resume-description');
         this.resumeButton=root.querySelector('#hub-resume-action');this.replayButton=root.querySelector('#hub-replay-action');
         this.error=root.querySelector('#lobby-save-error');
-        this.refresh();
     }
     refresh() {
         const summary=this.adapter.getRecentSaveSummary();
@@ -36,5 +35,4 @@ export class LobbySaveCard {
         return summary;
     }
     showError(error){if(this.error){this.error.textContent=error?.message||'无法打开最近对局。';this.error.hidden=false;}}
-    dispose(){}
 }
