@@ -720,7 +720,7 @@ html[data-theme="light"] .replay-playback-status{color:#397e68!important;backgro
 .statusbar-resize-handle::after{content:"";position:absolute;left:12px;right:12px;top:3px;height:2px;border-radius:2px;background:rgba(139,211,183,.16);transition:background .16s ease}
 .statusbar-resize-handle:hover::after,.statusbar-resize-handle:focus-visible::after,.statusbar-resize-handle.is-resizing::after{background:rgba(139,211,183,.78)}
 :root[data-theme="light"] .statusbar-resize-handle::after{background:rgba(54,126,103,.22)}
-.game-statusbar{flex:0 0 var(--statusbar-height,76px);height:var(--statusbar-height,76px);min-height:56px;max-height:160px;overflow:auto;overscroll-behavior:contain}
+.game-statusbar{flex:0 0 var(--statusbar-height,64px);height:var(--statusbar-height,64px);min-height:56px;max-height:220px;overflow:auto;overscroll-behavior:contain}
 .game-statusbar .status-row{min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden}
 .game-statusbar .turn-indicator{flex:0 0 auto}
 .game-workspace[data-layout-mode="compact"]{
@@ -824,9 +824,9 @@ html[data-animation-style="C"] #result-screen:not([hidden]) .result-hero h1{anim
 .game-workspace{flex:1 1 0;min-height:0}
 .statusbar-resize-handle{flex:0 0 8px;min-height:8px}
 .game-statusbar{
-    flex:0 0 var(--statusbar-height,76px);flex-shrink:0;
-    height:var(--statusbar-height,76px);min-height:var(--statusbar-height,76px);
-    max-height:var(--statusbar-height,76px);overflow:auto;overscroll-behavior:contain
+    flex:0 0 var(--statusbar-height,64px);flex-shrink:0;
+    height:var(--statusbar-height,64px);min-height:var(--statusbar-height,64px);
+    max-height:var(--statusbar-height,64px);overflow:auto;overscroll-behavior:contain
 }
 
 

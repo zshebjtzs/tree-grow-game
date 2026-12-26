@@ -4,7 +4,7 @@ export const DEFAULT_LAYOUT_PREFERENCES = Object.freeze({
     rightSidebarOpen: true,
     leftSidebarWidth: 260,
     rightSidebarWidth: 280,
-    statusbarHeight: 76
+    statusbarHeight: 64
 });
 const WIDTH_MIN = 180;
 const WIDTH_MAX = 420;
@@ -21,7 +21,7 @@ function normalizeValue(key, value) {
     }
     if (key === 'statusbarHeight') {
         if (!Number.isFinite(value)) throw new TypeError('statusbarHeight must be finite');
-        return Math.max(56, Math.min(160, Math.round(value)));
+        return Math.max(56, Math.min(220, Math.round(value)));
     }
     throw new TypeError(`Unknown layout preference: ${key}`);
 }
