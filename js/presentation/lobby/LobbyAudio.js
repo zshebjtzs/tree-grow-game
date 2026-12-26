@@ -2,6 +2,7 @@ const LOCAL_MUTE_KEY='treegrow.lobby.audioMuted';
 const SOUNDS=Object.freeze({
     'node-hover':[{frequency:587.33,duration:.038,offset:0}],
     'button-hover':[{frequency:520,duration:.045,offset:0}],
+    'button-press':[{frequency:392,duration:.055,offset:0}],
     'drawer-open':[{frequency:392,duration:.07,offset:0},{frequency:523.25,duration:.085,offset:.055}],
     'drawer-close':[{frequency:523.25,duration:.055,offset:0},{frequency:392,duration:.07,offset:.045}],
     'mode-change':[{frequency:440,duration:.055,offset:0},{frequency:587.33,duration:.07,offset:.05}],
@@ -18,7 +19,7 @@ export class LobbyAudio {
         this.bus=null;this.ambient=null;this.unlocked=false;this.unlocking=null;this.active=true;this.nextGrainAt=0;this.disposed=false;
         this.toggle=()=>this.setMuted(!this.muted);
         this.gesture=()=>this.#unlock();
-        this.click=e=>{const target=e.target.closest?.('button');if(!target||target===this.button)return;this.play('button-hover');};
+        this.click=e=>{const target=e.target.closest?.('button');if(!target||target===this.button)return;this.play('button-press');};
         this.hover=e=>{const target=e.target.closest?.('button');if(!target||target===this.button||target.contains(e.relatedTarget))return;this.play('button-hover');};
         this.button?.addEventListener('click',this.toggle);
         document.addEventListener('pointerdown',this.gesture,{capture:true,passive:true});
@@ -48,7 +49,7 @@ export class LobbyAudio {
         this.nextGrainAt=(globalThis.performance?.now?.()??Date.now())+8000+Math.random()*4000;
     }
     play(name) {
-        if(this.disposed||this.muted||this.audio.muted||this.audio.volume<=0||!this.bus)return false;
+        if(this.disposed||!this.active||this.muted||this.audio.muted||this.audio.volume<=0||!this.bus)return false;
         if(name==='mode-change')return this.audio.playNoise({destination:this.bus,frequency:1100,duration:.05,gain:.012});
         return this.audio.playSequence(SOUNDS[name]||SOUNDS['button-hover'],{destination:this.bus,peakGain:.12});
     }
