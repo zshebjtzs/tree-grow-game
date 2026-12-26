@@ -157,7 +157,7 @@ export class LobbyConfigDrawer {
         this.adapter.syncModeFields();this.#render();this.audio?.play('mode-change');
     }
     #renderField(field) {
-        const wrapper=make('label','lobby-config-field');wrapper.dataset.fieldId=field.id;
+        const wrapper=make(field.type==='segmented'?'div':'label','lobby-config-field');wrapper.dataset.fieldId=field.id;
         const caption=make('span','lobby-config-field-label',field.label);wrapper.append(caption);
         if(field.type==='note') {
             wrapper.classList.add('lobby-config-note');wrapper.append(make('strong','',field.text));return wrapper;
