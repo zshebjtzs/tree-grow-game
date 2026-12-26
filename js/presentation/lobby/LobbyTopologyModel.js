@@ -1,3 +1,4 @@
+export const LOBBY_MOBILE_NODE_IDS = new Set([0,1,2,3,4,6,7,12,13,14,15,16,17,18]);
 const NODES = Object.freeze([
  {id:0,x:.30,y:.78,side:'growth',type:'root'},{id:1,x:.37,y:.66,side:'growth',type:'branch'},
  {id:2,x:.23,y:.57,side:'growth',type:'normal'},{id:3,x:.47,y:.53,side:'growth',type:'branch'},
@@ -20,10 +21,10 @@ const PHASES=Object.freeze([{name:'seed',duration:3000},{name:'grow',duration:65
 /** Presentation-only topology. It never reads or mutates real match state. */
 export class LobbyTopologyModel{
  constructor(){this.nodes=NODES;this.edges=EDGES;this.stats={nodeCount:NODES.length,edgeCount:EDGES.length,turn:1,phase:'seed'};this.reset();}
- reset(){this.phaseIndex=0;this.phaseElapsed=0;this.turn=1;this.elapsed=0;this.phase='seed';this.phaseProgress=0;this.activeEdgeIndex=-1;this.stats.turn=1;this.stats.phase='seed';}
+ reset(){this.phaseIndex=0;this.phaseElapsed=0;this.turn=1;this.phase='seed';this.phaseProgress=0;this.activeEdgeIndex=-1;this.stats.turn=1;this.stats.phase='seed';}
  update(deltaMs){
   if(!Number.isFinite(deltaMs)||deltaMs<=0)return;
-  let remaining=deltaMs;this.elapsed+=remaining;
+  let remaining=deltaMs;
   while(remaining>0){
    const phase=PHASES[this.phaseIndex],step=Math.min(remaining,phase.duration-this.phaseElapsed);
    this.phaseElapsed+=step;remaining-=step;
