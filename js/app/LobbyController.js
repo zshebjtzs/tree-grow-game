@@ -12,7 +12,7 @@ export class LobbyController{
   if(!this.canvas)throw new Error('大厅场景缺少 Canvas 容器');
   this.adapter=new LobbyAppAdapter();this.userPaused=false;this.disposed=false;this.transitioning=false;
   this.root.classList.add('lobby-entering');
-  this.lastNodeCount=null;this.lastEdgeCount=null;this.lastTurn=null;
+  this.lastNodeCount=null;this.lastEdgeCount=null;this.lastTurn=null;this.lastHoverNodeId=-1;
   this.scene=new LobbyScene(this.canvas,{onInteraction:s=>this.#tooltip(s),onModelUpdate:s=>this.#stats(s)});
   this.audio=new LobbyAudio(this.adapter.getAudioController(),{button:root.querySelector('#lobby-audio-toggle')});
   this.drawer=new LobbyConfigDrawer(root,{adapter:this.adapter,scene:this.scene,onStart:config=>this.#startMatch(config),audio:this.audio});
@@ -48,7 +48,7 @@ export class LobbyController{
   catch(error){if(id==='hub-resume-action'||id==='hub-replay-action')this.saveCard.showError(error);else console.error('大厅导航失败：',error);}
  }
  #togglePause(){if(this.drawer.opened||this.transitioning)return;this.userPaused=!this.userPaused;if(this.userPaused)this.scene.pause();else this.scene.resume();if(this.pauseButton){this.pauseButton.setAttribute('aria-pressed',String(this.userPaused));this.pauseButton.textContent=this.userPaused?'继续演示':'暂停演示';}}
- #tooltip(s){if(!this.tooltip)return;const n=s.hoverNodeId>=0?this.scene.model.nodes[s.hoverNodeId]:null;if(!n||!s.pointer){this.tooltip.hidden=true;return;}const side=n.side==='growth'?'生长方':'对方',kind=n.type==='root'?'根节点':n.type==='branch'?'分叉节点':n.type==='boundary'?'边界节点':'普通节点';this.tooltip.textContent=side+' · '+kind;this.tooltip.style.left=s.pointer.x+'px';this.tooltip.style.top=s.pointer.y+'px';this.tooltip.hidden=false;}
+ #tooltip(s){if(s.hoverNodeId!==this.lastHoverNodeId&&s.hoverNodeId>=0)this.audio?.play('node-hover');this.lastHoverNodeId=s.hoverNodeId;if(!this.tooltip)return;const n=s.hoverNodeId>=0?this.scene.model.nodes[s.hoverNodeId]:null;if(!n||!s.pointer){this.tooltip.hidden=true;return;}const side=n.side==='growth'?'生长方':'对方',kind=n.type==='root'?'根节点':n.type==='branch'?'分叉节点':n.type==='boundary'?'边界节点':'普通节点';this.tooltip.textContent=side+' · '+kind;this.tooltip.style.left=s.pointer.x+'px';this.tooltip.style.top=s.pointer.y+'px';this.tooltip.hidden=false;}
  #stats(s){if(this.lastNodeCount!==s.nodeCount&&this.nodeCount)this.nodeCount.textContent=String(s.nodeCount);if(this.lastEdgeCount!==s.edgeCount&&this.edgeCount)this.edgeCount.textContent=String(s.edgeCount);if(this.lastTurn!==s.turn&&this.turnCount)this.turnCount.textContent=String(s.turn).padStart(2,'0');this.lastNodeCount=s.nodeCount;this.lastEdgeCount=s.edgeCount;this.lastTurn=s.turn;this.audio?.update();}
  #visibility(){if(this.root.hidden){this.scene.pause();return;}if(!this.userPaused&&!this.drawer?.opened&&!this.transitioning)this.scene.resume();}
  #preferences(){const s=getComputedStyle(document.documentElement);this.scene.setTheme({background:s.getPropertyValue('--lobby-bg').trim(),cell:s.getPropertyValue('--lobby-cell').trim(),line:s.getPropertyValue('--lobby-line').trim(),growth:s.getPropertyValue('--lobby-growth').trim(),growthBright:s.getPropertyValue('--lobby-growth-bright').trim(),rival:s.getPropertyValue('--lobby-rival').trim(),rivalBright:s.getPropertyValue('--lobby-rival-bright').trim(),frontier:s.getPropertyValue('--lobby-frontier').trim()});this.scene.setReducedMotion(document.documentElement.dataset.reduceMotion==='true'||this.motion?.matches===true);}
