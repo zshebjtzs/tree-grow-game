@@ -168,7 +168,7 @@ export class AudioController {
             bus.gain.setValueAtTime(0.0001, now);
             bus.gain.linearRampToValueAtTime(Math.max(0.0001, gain), now + 1.2);
             bus.connect(destination);
-            const oscillators = [];
+            const handle = { bus, oscillators: [], stopped: false };
             for (const frequency of frequencies) {
                 const oscillator = this.context.createOscillator();
                 oscillator.type = 'sine';
@@ -176,10 +176,14 @@ export class AudioController {
                 oscillator.connect(bus);
                 oscillator.start(now);
                 this.activeOscillators.add(oscillator);
-                oscillator.onended = () => this.activeOscillators.delete(oscillator);
-                oscillators.push(oscillator);
+                handle.oscillators.push(oscillator);
+                oscillator.onended = () => {
+                    this.activeOscillators.delete(oscillator);
+                    if (handle.stopped && handle.oscillators.every(item => !this.activeOscillators.has(item))) {
+                        try { handle.bus.disconnect(); } catch {}
+                    }
+                };
             }
-            const handle = { bus, oscillators, stopped: false };
             this.ambientHandles.add(handle);
             return handle;
         } catch { return null; }
@@ -195,7 +199,7 @@ export class AudioController {
             for (const oscillator of handle.oscillators) {
                 try { oscillator.stop(now + 0.12); } catch {}
             }
-            this.context.close && setTimeout(() => { try { handle.bus.disconnect(); } catch {} }, 180);
+            if (!handle.oscillators.length) handle.bus.disconnect();
         } catch {}
         this.ambientHandles.delete(handle);
         return true;
