@@ -1,4 +1,4 @@
-import {LOBBY_LOBBY_MOBILE_NODE_IDS} from './LobbyTopologyModel.js';
+import {LOBBY_MOBILE_NODE_IDS} from './LobbyTopologyModel.js';
 export class LobbyInteraction{
  constructor(canvas,model,onChange=()=>{}){this.canvas=canvas;this.model=model;this.onChange=onChange;this.state={hoverNodeId:-1,pointer:null,ripple:null};this.move=e=>this.#move(e);this.leave=()=>this.#leave();this.down=e=>this.#down(e);canvas.addEventListener('pointermove',this.move,{passive:true});canvas.addEventListener('pointerleave',this.leave,{passive:true});canvas.addEventListener('pointerdown',this.down,{passive:true});}
  getState(){return this.state;}
