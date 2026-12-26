@@ -16,7 +16,7 @@ export class LobbyAudio {
         if(storage===null){try{storage=globalThis.localStorage;}catch{storage=null;}}
         if(!audio||typeof audio.unlock!=='function'||typeof audio.playSequence!=='function')throw new TypeError('LobbyAudio 需要共享 AudioController');
         this.audio=audio;this.storage=storage;this.button=button;this.muted=readMuted(storage);
-        this.bus=null;this.ambient=null;this.unlocked=false;this.unlocking=null;this.active=true;this.nextGrainAt=0;this.disposed=false;
+        this.bus=null;this.ambient=null;this.active=true;this.nextGrainAt=0;this.disposed=false;
         this.toggle=()=>this.setMuted(!this.muted);
         this.audioUnlocked=()=>this.#prepareAudio();
         this.click=e=>{const target=e.target.closest?.('button');if(!target||target===this.button)return;this.play('button-press');};
@@ -32,7 +32,6 @@ export class LobbyAudio {
         if(this.disposed||this.audio.context?.state!=='running')return;
         if(!this.bus)this.bus=this.audio.createBus();
         if(!this.bus)return;
-        this.unlocked=true;
         this.audio.setBusGain(this.bus,this.muted?0:1);
         if(!this.muted)this.#startAmbient();
     }
