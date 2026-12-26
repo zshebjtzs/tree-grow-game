@@ -21,8 +21,6 @@ export class LobbySaveCard {
         this.title=root.querySelector('#hub-resume-title');this.description=root.querySelector('#hub-resume-description');
         this.resumeButton=root.querySelector('#hub-resume-action');this.replayButton=root.querySelector('#hub-replay-action');
         this.error=root.querySelector('#lobby-save-error');
-        this.resume=()=>this.#resume();this.replay=()=>this.#replay();
-        this.resumeButton?.addEventListener('click',this.resume);this.replayButton?.addEventListener('click',this.replay);
         this.refresh();
     }
     refresh() {
@@ -37,8 +35,6 @@ export class LobbySaveCard {
         if(this.error){this.error.hidden=true;this.error.textContent='';}
         return summary;
     }
-    async #resume(){if(!this.resumeButton||this.resumeButton.disabled)return;this.resumeButton.disabled=true;try{await this.onResume();}catch(error){this.#showError(error);}finally{this.refresh();}}
-    async #replay(){if(!this.replayButton||this.replayButton.disabled)return;this.replayButton.disabled=true;try{await this.onReplay();}catch(error){this.#showError(error);}finally{this.refresh();}}
-    #showError(error){if(this.error){this.error.textContent=error?.message||'无法打开最近对局。';this.error.hidden=false;}}
-    dispose(){this.resumeButton?.removeEventListener('click',this.resume);this.replayButton?.removeEventListener('click',this.replay);}
+    showError(error){if(this.error){this.error.textContent=error?.message||'无法打开最近对局。';this.error.hidden=false;}}
+    dispose(){}
 }
