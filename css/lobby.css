@@ -195,3 +195,9 @@
 #menu-screen.home-hub .home-resume-copy{min-width:0}
 #menu-screen.home-hub .home-resume-copy span{overflow-wrap:anywhere}
 #menu-screen.home-hub .home-resume-actions button[hidden]{display:none!important}
+
+#menu-screen.home-hub .home-resume-actions{flex-direction:row;align-items:center;gap:8px}
+#menu-screen.home-hub .home-resume-actions button{min-height:44px;padding:6px 8px;text-align:center}
+#menu-screen.home-hub .home-resume-actions button+button{border-bottom-color:var(--lobby-border)}
+#menu-screen.home-hub .lobby-scene-access button{min-height:44px;padding:8px 12px;border:1px solid var(--lobby-border);background:var(--lobby-surface);color:var(--lobby-text)}
+@media(max-width:760px){#menu-screen.home-hub .home-resume-actions{flex-direction:row;gap:5px}#menu-screen.home-hub .home-resume-actions button{min-height:44px;padding:5px 6px}}
