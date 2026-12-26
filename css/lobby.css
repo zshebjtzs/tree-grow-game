@@ -76,3 +76,24 @@
 @media(max-width:390px){#menu-screen.home-hub .home-header{padding-inline:12px}#menu-screen.home-hub .home-wordmark>span{font-size:14px}#menu-screen.home-hub .home-nav button{width:44px;height:44px}#menu-screen.home-hub .home-copy{left:16px;right:16px;bottom:204px}#menu-screen.home-hub .home-copy h1{font-size:46px}#menu-screen.home-hub .home-resume{grid-template-columns:1fr auto}#menu-screen.home-hub .home-footer-index{display:none}}
 @media(prefers-reduced-motion:reduce){#menu-screen.home-hub *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 :root[data-reduce-motion="true"] #menu-screen.home-hub *{animation:none!important;transition:none!important}
+
+/* A single restrained entrance timeline; reduced-motion users see the final state immediately. */
+#menu-screen.home-hub.lobby-entering .home-header{animation:lobby-header-in .65s cubic-bezier(.2,.7,.2,1) both}
+#menu-screen.home-hub.lobby-entering .lobby-canvas{animation:lobby-scene-in 1.1s ease-out both}
+#menu-screen.home-hub.lobby-entering .home-copy{animation:lobby-copy-in .95s .38s cubic-bezier(.2,.7,.2,1) both}
+#menu-screen.home-hub.lobby-entering .lobby-title-branch path{stroke-dasharray:280;stroke-dashoffset:280;animation:lobby-branch-draw 1.05s .92s ease-out forwards}
+#menu-screen.home-hub.lobby-entering .home-footer{animation:lobby-footer-in .8s 1.18s cubic-bezier(.2,.7,.2,1) both}
+#menu-screen.home-hub.lobby-entering .lobby-core-mark:after{animation:lobby-core-pulse 2.4s 1.8s ease-out infinite}
+@keyframes lobby-header-in{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes lobby-scene-in{from{opacity:.25}to{opacity:1}}
+@keyframes lobby-copy-in{from{opacity:0;transform:translate(0,12px)}to{opacity:1;transform:translate(0,0)}}
+@keyframes lobby-branch-draw{to{stroke-dashoffset:0}}
+@keyframes lobby-footer-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes lobby-core-pulse{0%{transform:scale(.72);opacity:.8}72%,100%{transform:scale(1.28);opacity:0}}
+@media(prefers-reduced-motion:reduce){#menu-screen.home-hub.lobby-entering .home-header,#menu-screen.home-hub.lobby-entering .lobby-canvas,#menu-screen.home-hub.lobby-entering .home-copy,#menu-screen.home-hub.lobby-entering .lobby-title-branch path,#menu-screen.home-hub.lobby-entering .home-footer,#menu-screen.home-hub.lobby-entering .lobby-core-mark:after{animation:none!important;stroke-dashoffset:0!important}}
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-entering .home-header,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-entering .lobby-canvas,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-entering .home-copy,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-entering .lobby-title-branch path,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-entering .home-footer,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-entering .lobby-core-mark:after{animation:none!important;stroke-dashoffset:0!important}
