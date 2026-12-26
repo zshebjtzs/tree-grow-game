@@ -9,7 +9,7 @@ test('lobby layout reserves HUD space while preserving normalized topology coord
   const d = desktop.point(node);
   const m = mobile.point(node);
   assert.ok(d.x < 1440 * 0.57);
-  assert.ok(m.y < 844 * 0.59);
+  assert.ok(m.y < 844 * 0.49);
   assert.deepEqual(desktop.normalized(d), node);
   assert.deepEqual(mobile.normalized(m), node);
 });
