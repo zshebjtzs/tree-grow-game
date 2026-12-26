@@ -63,8 +63,9 @@ export class LobbyController{
  async #startMatch(config){
   if(this.transitioning)throw new Error('正在准备对局，请稍候。');
   this.transitioning=true;this.drawer.setBusy(true);
+  let prepared=false;
   try{
-   this.adapter.startNewMatch(config);
+   this.adapter.startNewMatch(config);prepared=true;
    this.drawer.commit();
    this.drawer.close({commit:true,restoreFocus:false});
    this.scene.pause();this.scene.setDimmed(true);
@@ -73,7 +74,7 @@ export class LobbyController{
    this.dispose();
   }catch(error){
    this.root.classList.remove('lobby-camera-push');
-   this.adapter.cancelPreparedMatch?.();
+   if(prepared)this.adapter.cancelPreparedMatch();
    this.transitioning=false;this.scene.setDimmed(false);
    this.drawer.setBusy(false);this.drawer.open();this.drawer.setError(error?.message||'对局启动失败。');
    throw error;
