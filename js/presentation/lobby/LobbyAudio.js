@@ -18,30 +18,23 @@ export class LobbyAudio {
         this.audio=audio;this.storage=storage;this.button=button;this.muted=readMuted(storage);
         this.bus=null;this.ambient=null;this.unlocked=false;this.unlocking=null;this.active=true;this.nextGrainAt=0;this.disposed=false;
         this.toggle=()=>this.setMuted(!this.muted);
-        this.gesture=()=>this.#unlock();
+        this.audioUnlocked=()=>this.#prepareAudio();
         this.click=e=>{const target=e.target.closest?.('button');if(!target||target===this.button)return;this.play('button-press');};
         this.hover=e=>{const target=e.target.closest?.('button');if(!target||target===this.button||target.contains(e.relatedTarget))return;this.play('button-hover');};
         this.button?.addEventListener('click',this.toggle);
-        document.addEventListener('pointerdown',this.gesture,{capture:true,passive:true});
-        document.addEventListener('keydown',this.gesture,{capture:true});
+        window.addEventListener('treegrow:audio-unlocked',this.audioUnlocked);
+        if(this.audio.context?.state==='running')this.#prepareAudio();
         document.addEventListener('pointerover',this.hover,{passive:true});
         document.addEventListener('click',this.click,true);
         this.#syncButton();
     }
-    async #unlock() {
-        if(this.disposed)return;
-        if(this.unlocked){this.#startAmbient();return;}
-        if(this.unlocking)return this.unlocking;
-        this.unlocking=(async()=>{
-            const ok=await this.audio.unlock();
-            if(!ok||this.disposed)return;
-            this.bus=this.audio.createBus();
-            if(!this.bus)return;
-            this.unlocked=true;
-            this.audio.setBusGain(this.bus,this.muted?0:1);
-            if(!this.muted)this.#startAmbient();
-        })();
-        try{await this.unlocking;}finally{this.unlocking=null;}
+    #prepareAudio() {
+        if(this.disposed||this.audio.context?.state!=='running')return;
+        if(!this.bus)this.bus=this.audio.createBus();
+        if(!this.bus)return;
+        this.unlocked=true;
+        this.audio.setBusGain(this.bus,this.muted?0:1);
+        if(!this.muted)this.#startAmbient();
     }
     #startAmbient() {
         if(this.disposed||!this.active||this.muted||this.audio.muted||this.ambient||!this.bus||this.audio.context?.state!=='running')return;
@@ -72,7 +65,7 @@ export class LobbyAudio {
     }
     setGlobalEnabled(enabled) {
         if(!enabled&&this.ambient){this.audio.stopAmbient(this.ambient);this.ambient=null;}
-        else if(enabled)this.audio.unlock().then(()=>this.#startAmbient()).catch(()=>{});
+        else if(enabled)this.#startAmbient();
     }
     #syncButton() {
         if(!this.button)return;
@@ -84,8 +77,7 @@ export class LobbyAudio {
     dispose() {
         if(this.disposed)return;this.disposed=true;
         this.button?.removeEventListener('click',this.toggle);
-        document.removeEventListener('pointerdown',this.gesture,true);
-        document.removeEventListener('keydown',this.gesture,true);
+        window.removeEventListener('treegrow:audio-unlocked',this.audioUnlocked);
         document.removeEventListener('pointerover',this.hover);
         document.removeEventListener('click',this.click,true);
         if(this.ambient)this.audio.stopAmbient(this.ambient);
