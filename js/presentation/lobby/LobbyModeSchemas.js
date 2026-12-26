@@ -6,15 +6,18 @@ const AI_LEVELS = Object.freeze([
     { value: 'hard', label: '困难', depth: 9 },
     { value: 'expert', label: '专家', depth: 10 }
 ]);
-const playerGroup = (difficultyLevels = AI_LEVELS) => ({
+const playerGroup = (difficultyLevels = AI_LEVELS, supportsAI = true) => {
+    const controlOptions = [{value:'human',label:'人工'}, ...(supportsAI ? [{value:'ai',label:'AI'}] : [])];
+    return ({
     id: 'players', title: '对战双方', description: '选择双方控制方式；AI 难度使用当前搜索预算。',
     fields: [
-        { id: 'red-control', label: '红方控制', type: 'segmented', targetId: 'red-control-select', options: [{value:'human',label:'人工'},{value:'ai',label:'AI'}] },
+        { id: 'red-control', label: '红方控制', type: 'segmented', targetId: 'red-control-select', options: controlOptions },
         { id: 'red-difficulty', label: '红方 AI 难度', type: 'slider', targetId: 'red-difficulty-select', options: difficultyLevels, visibleWhen: { targetId:'red-control-select', value:'ai' } },
         { id: 'blue-control', label: '蓝方控制', type: 'segmented', targetId: 'blue-control-select', options: [{value:'human',label:'人工'},{value:'ai',label:'AI'}] },
         { id: 'blue-difficulty', label: '蓝方 AI 难度', type: 'slider', targetId: 'blue-difficulty-select', options: difficultyLevels, visibleWhen: { targetId:'blue-control-select', value:'ai' } }
     ]
-});
+    });
+};
 const mapGroup = modeId => ({
     id: 'map', title: '地图生成', description: '区域数量与种子共同决定地图；种子留空时自动生成。',
     fields: [
@@ -60,7 +63,7 @@ const modeRuleGroup = modeId => {
 };
 export function getLobbyModeSchema(mode) {
     if (!mode || typeof mode.id!=='string') throw new TypeError('大厅模式定义无效');
-    const groups=[playerGroup(mode.difficultyLevels||AI_LEVELS),mapGroup(mode.id)];
+    const groups=[playerGroup(mode.difficultyLevels||AI_LEVELS,Boolean(mode.aiProviderId)),mapGroup(mode.id)];
     const ruleGroup=modeRuleGroup(mode.id);if(ruleGroup)groups.push(ruleGroup);
     if(mode.capabilities?.clock)groups.push(clockGroup(mode.id));
     return Object.freeze({
