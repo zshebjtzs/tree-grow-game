@@ -71,6 +71,7 @@ export class LobbyController{
    this.scene.pause();this.scene.setDimmed(true);
    await this.#waitCameraPush();
    await this.#withViewTransition(()=>this.adapter.enterGame());
+   this.root.classList.remove('lobby-camera-push');
    this.dispose();
   }catch(error){
    this.root.classList.remove('lobby-camera-push');
@@ -100,6 +101,7 @@ export class LobbyController{
   this.root.querySelector('#hub-replay-action')?.removeEventListener('click',this.replayRecent,true);
   this.pauseButton?.removeEventListener('click',this.pause);this.resetButton?.removeEventListener('click',this.reset);
   this.drawer.dispose();this.saveCard.dispose();this.audio.dispose();this.scene.dispose();
+  this.root.classList.remove('lobby-camera-push','lobby-entering','lobby-config-open');
   if(this.tooltip)this.tooltip.hidden=true;
  }
 }
