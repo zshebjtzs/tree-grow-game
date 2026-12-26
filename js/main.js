@@ -1,5 +1,6 @@
 // js/main.js
 import { ASSETS } from './config/assets.js';
+import { getTopologyBoundsCenter } from './presentation/lobby/TopologySummary.js';
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
 import { MatchLifecycle } from './app/MatchLifecycle.js';
@@ -4126,6 +4127,7 @@ function getLobbyRecentSaveSummary() {
             territorySummary: data.rulesetConfig?.territories
                 ? `领土 红 ${data.rulesetConfig.territories.redTerritory?.length || 0} / 蓝 ${data.rulesetConfig.territories.blueTerritory?.length || 0}`
                 : '',
+            cameraTarget: getTopologyBoundsCenter(alive,data.mapDimensions||{width:1800,height:1200}),
             preview: {
                 dimensions: data.mapDimensions || { width: 1800, height: 1200 },
                 nodes: nodes.map(node => ({
@@ -4189,12 +4191,13 @@ window.TreeGrowApp = Object.freeze({
         appState.returnToMenu();
         showAppScreen('menu');
     },
-    resumeMatch: () => {
+    resumeMatch: (cameraTarget = null) => {
         const data = JSON.parse(localStorage.getItem(LAST_MATCH_KEY) || 'null');
         if (!data || !hasRecoverableMatch()) throw new Error('没有可恢复的最近对局。');
         const previousContext = matchLifecycle.current;
         try {
             applyLoadedGameData(data, '最近一次对局');
+            if(cameraTarget&&Number.isFinite(cameraTarget.x)&&Number.isFinite(cameraTarget.y))requestAnimationFrame(()=>{const width=drawer.logicalWidth||1800,height=drawer.logicalHeight||1200,fit=drawer.fitSize;if(!fit)return;drawer.setPan((.5-cameraTarget.x/width)*fit.width*drawer.zoom,(.5-cameraTarget.y/height)*fit.height*drawer.zoom);updateZoomUI();});
             return true;
         } catch (error) {
             if (matchLifecycle.current && matchLifecycle.current !== previousContext) {
@@ -4219,6 +4222,7 @@ window.TreeGrowApp = Object.freeze({
         tutorialController.open();
     },
     getAudioController: () => audio,
+    getSetting: key => settingsManager.get(key),
     subscribeSettings: listener => settingsManager.subscribe(listener)
 });
 

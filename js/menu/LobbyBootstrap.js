@@ -2,11 +2,12 @@ import {LobbyController} from '../app/LobbyController.js';
 
 const root = document.getElementById('menu-screen');
 let lobby = null;
+let previousScreen = null;
 
-function mountLobby() {
+function mountLobby({returning=false}={}) {
     if (!root || root.hidden || (lobby && !lobby.disposed)) return;
     if (!globalThis.TreeGrowApp) return;
-    lobby = new LobbyController(root);
+    lobby = new LobbyController(root,{returning});
 }
 
 function disposeLobby() {
@@ -26,6 +27,8 @@ if (document.documentElement.dataset.treeGrowAppReady === 'true') {
 }
 
 window.addEventListener('treegrow:screenchange', event => {
-    if (event.detail?.screen === 'menu') mountLobby();
+    const nextScreen=event.detail?.screen;
+    if(nextScreen==='menu')mountLobby({returning:previousScreen!==null&&previousScreen!=='menu'});
+    previousScreen=nextScreen||previousScreen;
 });
 window.addEventListener('pagehide', disposeLobby, { once: true });

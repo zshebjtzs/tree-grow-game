@@ -1,5 +1,7 @@
+const FACTION_PRESENTATION=Object.freeze({red:{color:'#D98A62',label:'红方'},blue:{color:'#9DBF72',label:'蓝方'}});
+function factionColor(owner){return FACTION_PRESENTATION[owner]?.color||'#9DBF72';}
 function drawPreview(canvas,summary) {
-    const width=canvas.clientWidth||176,height=canvas.clientHeight||72,dpr=Math.min(2,globalThis.devicePixelRatio||1);
+    const width=canvas.clientWidth||176,height=canvas.clientHeight||72,dpr=Math.min(width<=760?1.5:2,globalThis.devicePixelRatio||1);
     canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
     const ctx=canvas.getContext('2d');if(!ctx)return;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
@@ -10,9 +12,9 @@ function drawPreview(canvas,summary) {
     const offsetX=(width-dimensions.width*scale)/2,offsetY=(height-dimensions.height*scale)/2;
     const byId=new Map(nodes.map(n=>[n.id,n]));
     ctx.lineWidth=1;ctx.globalAlpha=.62;
-    for(const node of nodes){const parent=byId.get(node.parentId);if(!parent)continue;ctx.strokeStyle=node.owner==='red'?'#D98A62':'#9DBF72';ctx.beginPath();ctx.moveTo(offsetX+parent.x*scale,offsetY+parent.y*scale);ctx.lineTo(offsetX+node.x*scale,offsetY+node.y*scale);ctx.stroke();}
+    for(const node of nodes){const parent=byId.get(node.parentId);if(!parent)continue;ctx.strokeStyle=factionColor(node.owner);ctx.beginPath();ctx.moveTo(offsetX+parent.x*scale,offsetY+parent.y*scale);ctx.lineTo(offsetX+node.x*scale,offsetY+node.y*scale);ctx.stroke();}
     ctx.globalAlpha=1;
-    for(const node of nodes){ctx.fillStyle=node.owner==='red'?'#D98A62':'#9DBF72';ctx.beginPath();ctx.arc(offsetX+node.x*scale,offsetY+node.y*scale,node.isRoot?2.7:1.65,0,Math.PI*2);ctx.fill();}
+    for(const node of nodes){ctx.fillStyle=factionColor(node.owner);ctx.beginPath();ctx.arc(offsetX+node.x*scale,offsetY+node.y*scale,node.isRoot?2.7:1.65,0,Math.PI*2);ctx.fill();}
 }
 export class LobbySaveCard {
     constructor(root,{adapter}={}) {
@@ -21,13 +23,14 @@ export class LobbySaveCard {
         this.title=root.querySelector('#hub-resume-title');this.description=root.querySelector('#hub-resume-description');
         this.resumeButton=root.querySelector('#hub-resume-action');this.replayButton=root.querySelector('#hub-replay-action');
         this.error=root.querySelector('#lobby-save-error');
+        this.resizeObserver=typeof ResizeObserver==='function'&&this.canvas?new ResizeObserver(()=>{if(this.lastSummary)drawPreview(this.canvas,this.lastSummary);}):null;this.resizeObserver?.observe(this.canvas);
     }
     refresh() {
-        const summary=this.adapter.getRecentSaveSummary();
+        const summary=this.adapter.getRecentSaveSummary();this.lastSummary=summary;
         if(!summary){if(this.card)this.card.hidden=true;return null;}
         if(this.card)this.card.hidden=false;
         if(this.title)this.title.textContent=summary.modeName+' · '+(summary.gamePhase==='selectBlue'?'等待蓝方部署':'进行中');
-        if(this.description)this.description.textContent='地图 '+summary.areaCount+' 区域 · '+summary.actionCount+' 次行动 · 红 '+summary.nodeCounts.red+' / 蓝 '+summary.nodeCounts.blue+' 节点'+(summary.territorySummary?' · '+summary.territorySummary:'');
+        if(this.description)this.description.textContent='地图 '+summary.areaCount+' 区域 · '+summary.actionCount+' 次行动 · '+FACTION_PRESENTATION.red.label+' '+summary.nodeCounts.red+' / '+FACTION_PRESENTATION.blue.label+' '+summary.nodeCounts.blue+' 节点'+(summary.territorySummary?' · '+summary.territorySummary:'');
         if(this.resumeButton)this.resumeButton.disabled=false;
         if(this.replayButton){this.replayButton.hidden=!summary.capabilities.replay;this.replayButton.disabled=!summary.capabilities.replay;}
         if(this.canvas)drawPreview(this.canvas,summary);
@@ -35,4 +38,5 @@ export class LobbySaveCard {
         return summary;
     }
     showError(error){if(this.error){this.error.textContent=error?.message||'无法打开最近对局。';this.error.hidden=false;}}
+    dispose(){this.resizeObserver?.disconnect();this.resizeObserver=null;this.lastSummary=null;}
 }

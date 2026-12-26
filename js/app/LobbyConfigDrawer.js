@@ -167,8 +167,9 @@ export class LobbyConfigDrawer {
         if(description)description.textContent=schema.description;
         this.fieldsHost.replaceChildren();
         for(const group of schema.groups) {
-            const section=make('section','lobby-config-group');section.dataset.groupId=group.id;
-            const heading=make('div','lobby-config-group-heading');
+            const section=group.advanced?make('details','lobby-config-group lobby-config-group-advanced'):make('section','lobby-config-group');
+            section.dataset.groupId=group.id;
+            const heading=make(group.advanced?'summary':'div','lobby-config-group-heading');
             heading.append(make('h3','',group.title),make('p','',group.description));
             const grid=make('div','lobby-config-field-grid');
             for(const field of group.fields)grid.append(this.#renderField(field));
