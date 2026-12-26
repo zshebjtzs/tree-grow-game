@@ -876,9 +876,14 @@ function syncAudioControls() {
         if (control) control.value = String(audio.volume);
     }
 }
-document.addEventListener('pointerdown', () => { audio.unlock(); }, { capture: true, passive: true });
+const unlockAudioFromGesture = () => {
+    audio.unlock().then(unlocked => {
+        if (unlocked) window.dispatchEvent(new Event('treegrow:audio-unlocked'));
+    });
+};
+document.addEventListener('pointerdown', unlockAudioFromGesture, { capture: true, passive: true });
 document.addEventListener('keydown', event => {
-    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) audio.unlock();
+    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) unlockAudioFromGesture();
 }, { capture: true });
 syncAudioControls();
 settingsManager = new SettingsManager({ onChange: applyGlobalSetting });
