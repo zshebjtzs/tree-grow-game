@@ -28,7 +28,7 @@ export class LobbySaveCard {
         if(!summary){if(this.card)this.card.hidden=true;return null;}
         if(this.card)this.card.hidden=false;
         if(this.title)this.title.textContent=summary.modeName+' · '+(summary.gamePhase==='selectBlue'?'等待蓝方部署':'进行中');
-        if(this.description)this.description.textContent='地图 '+summary.areaCount+' 区域 · '+summary.actionCount+' 次行动 · 红 '+summary.nodeCounts.red+' / 蓝 '+summary.nodeCounts.blue+' 节点';
+        if(this.description)this.description.textContent='地图 '+summary.areaCount+' 区域 · '+summary.actionCount+' 次行动 · 红 '+summary.nodeCounts.red+' / 蓝 '+summary.nodeCounts.blue+' 节点'+(summary.territorySummary?' · '+summary.territorySummary:'');
         if(this.resumeButton)this.resumeButton.disabled=false;
         if(this.replayButton){this.replayButton.hidden=!summary.capabilities.replay;this.replayButton.disabled=!summary.capabilities.replay;}
         if(this.canvas)drawPreview(this.canvas,summary);
