@@ -4161,9 +4161,18 @@ window.TreeGrowApp = Object.freeze({
     syncPlayerFields: syncPlayerSetupFields,
     syncClockFields: syncClockSetupFields,
     validateNewMatch: validateLobbyMatch,
-    startNewMatch: config => beginNewMatch(
-        config.matchConfig, config.mapConfig, config.clockConfig, config.modeConfig, { deferNavigation: true }
-    ),
+    startNewMatch: config => {
+        const previousContext = matchLifecycle.current;
+        try {
+            return beginNewMatch(config.matchConfig, config.mapConfig, config.clockConfig, config.modeConfig, { deferNavigation: true });
+        } catch (error) {
+            if (matchLifecycle.current && matchLifecycle.current !== previousContext) {
+                try { matchLifecycle.dispose(); } catch (cleanupError) { console.error('清理未完成的新对局失败：', cleanupError); }
+                if (appState.screen === 'game') { appState.returnToMenu(); showAppScreen('menu'); }
+            }
+            throw error;
+        }
+    },
     enterGame: () => showAppScreen('game'),
     cancelPreparedMatch: () => {
         matchLifecycle.dispose();
