@@ -31,6 +31,10 @@ export class ClassicRuleset {
         return this.#ruleEngine.adjacency;
     }
 
+    getInitialRootCount() {
+        return 3;
+    }
+
     createInitialState() {
         return new GameState();
     }
