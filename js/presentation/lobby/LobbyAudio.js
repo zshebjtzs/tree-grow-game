@@ -11,7 +11,8 @@ function readMuted(storage) {
     try{return storage?.getItem(LOCAL_MUTE_KEY)==='true';}catch{return false;}
 }
 export class LobbyAudio {
-    constructor(audio,{button=null,storage=globalThis.localStorage}={}) {
+    constructor(audio,{button=null,storage=null}={}) {
+        if(storage===null){try{storage=globalThis.localStorage;}catch{storage=null;}}
         if(!audio||typeof audio.unlock!=='function'||typeof audio.playSequence!=='function')throw new TypeError('LobbyAudio 需要共享 AudioController');
         this.audio=audio;this.storage=storage;this.button=button;this.muted=readMuted(storage);
         this.bus=null;this.ambient=null;this.unlocked=false;this.unlocking=null;this.nextGrainAt=0;this.disposed=false;
