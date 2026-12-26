@@ -65,7 +65,7 @@ export class LobbyAudio {
     }
     setGlobalEnabled(enabled) {
         if(!enabled&&this.ambient){this.audio.stopAmbient(this.ambient);this.ambient=null;}
-        else if(enabled)this.#startAmbient();
+        else if(enabled)this.audio.unlock().then(()=>this.#startAmbient()).catch(()=>{});
     }
     #syncButton() {
         if(!this.button)return;
