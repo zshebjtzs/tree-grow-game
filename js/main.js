@@ -4185,8 +4185,18 @@ window.TreeGrowApp = Object.freeze({
     resumeMatch: () => {
         const data = JSON.parse(localStorage.getItem(LAST_MATCH_KEY) || 'null');
         if (!data || !hasRecoverableMatch()) throw new Error('没有可恢复的最近对局。');
-        applyLoadedGameData(data, '最近一次对局');
-        return true;
+        const previousContext = matchLifecycle.current;
+        try {
+            applyLoadedGameData(data, '最近一次对局');
+            return true;
+        } catch (error) {
+            if (matchLifecycle.current && matchLifecycle.current !== previousContext) {
+                try { matchLifecycle.dispose(); } catch (cleanupError) { console.error('清理未完成的读档上下文失败：', cleanupError); }
+                appState.returnToMenu();
+                showAppScreen('menu');
+            }
+            throw error;
+        }
     },
     openRecentReplay: openLobbyRecentReplay,
     getRecentSaveSummary: getLobbyRecentSaveSummary,
