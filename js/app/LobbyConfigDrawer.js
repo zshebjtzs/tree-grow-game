@@ -46,6 +46,7 @@ export class LobbyConfigDrawer {
         this.selectedModeId=this.adapter.getFormState()['mode-select']||this.selectedModeId;
         this.#render();
         this.layer.hidden=false;this.opened=true;
+        this.dialog.getBoundingClientRect();
         this.root.classList.add('lobby-config-open');
         this.scene.setSpeed(.25);this.scene.setDimmed(true);
         document.addEventListener('keydown',this.keydown,true);
@@ -193,7 +194,12 @@ export class LobbyConfigDrawer {
                 if(value){const option=options[index];value.textContent=option?option.label+' · 搜索深度 '+option.depth:'—';}
             } else if(target.type==='checkbox')control.checked=target.checked;
             else {
-                if(control.tagName==='SELECT'&&control.optionsFromTarget!==false&&control.value!==target.value&&![...control.options].some(o=>o.value===target.value)){
+                const field=control.closest('[data-field-id]');
+                const schema=getLobbyModeSchema(this.modes.find(m=>m.id===this.selectedModeId));
+                const descriptor=schema.groups.flatMap(group=>group.fields).find(item=>item.id===field?.dataset.fieldId);
+                if(control.tagName==='SELECT'&&descriptor?.optionsFromTarget){
+                    const selected=target.value;control.replaceChildren(...[...target.options].map(option=>{const item=make('option','',option.textContent);item.value=option.value;return item;}));control.value=selected;
+                } else if(control.tagName==='SELECT'&&![...control.options].some(option=>option.value===target.value)){
                     const option=make('option','',target.value);option.value=target.value;control.append(option);
                 }
                 control.value=target.value;
