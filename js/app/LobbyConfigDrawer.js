@@ -42,7 +42,6 @@ export class LobbyConfigDrawer {
         this.closeButton?.addEventListener('click',this.cancel);
         this.startButton?.addEventListener('click',this.start);
         this.#render();
-        this.#updateValidity();
     }
     open() {
         if(this.busy||this.opened)return;
@@ -105,7 +104,7 @@ export class LobbyConfigDrawer {
         target.value=segment.dataset.lobbyValue;
         dispatch(target,'change');
         if(target.id==='red-control-select'||target.id==='blue-control-select')this.adapter.syncPlayerFields();
-        this.#syncControlValues();this.#syncVisibility();this.#setError('');
+        this.#syncControlValues();this.#syncVisibility();this.#setError('');this.#updateValidity();
     }
     #keydown(event) {
         if(event.key==='Escape'){event.preventDefault();event.stopPropagation();if(!this.busy)this.close();return;}
@@ -132,10 +131,9 @@ export class LobbyConfigDrawer {
         if(targetId==='area-count-input')this.adapter.syncModeFields();
         if(targetId==='red-control-select'||targetId==='blue-control-select')this.adapter.syncPlayerFields();
         if(targetId==='clock-enabled-input'||targetId==='clock-preset-select')this.adapter.syncClockFields();
-        this.#syncControlValues();
-        this.#syncVisibility();
         if(targetId==='mode-select')this.#render();
-        this.#setError('');this.#updateValidity();
+        else {this.#syncControlValues();this.#syncVisibility();this.#updateValidity();}
+        this.#setError('');
     }
     #render() {
         const selected=this.adapter.getAvailableModes().find(mode=>mode.id===this.selectedModeId)||this.modes[0];
@@ -152,7 +150,9 @@ export class LobbyConfigDrawer {
             button.addEventListener('click',()=>this.#selectMode(mode.id));
             this.modeList.append(button);
         }
-        const schema=getLobbyModeSchema(selected);
+        this.schema=getLobbyModeSchema(selected);
+        this.fieldsById=new Map(this.schema.groups.flatMap(group=>group.fields).map(field=>[field.id,field]));
+        const schema=this.schema;
         const title=this.dialog.querySelector('#lobby-config-mode-title');
         const description=this.dialog.querySelector('#lobby-config-mode-description');
         if(title)title.textContent=schema.title;
@@ -170,7 +170,7 @@ export class LobbyConfigDrawer {
     }
     #selectMode(modeId) {
         this.adapter.setMode(modeId);this.selectedModeId=modeId;
-        this.adapter.syncModeFields();this.#render();this.#updateValidity();this.audio?.play('mode-change');
+        this.adapter.syncModeFields();this.#render();this.audio?.play('mode-change');
     }
     #renderField(field) {
         const wrapper=make(field.type==='segmented'?'div':'label','lobby-config-field');wrapper.dataset.fieldId=field.id;
@@ -220,7 +220,12 @@ export class LobbyConfigDrawer {
     #syncControlValues() {
         for(const control of this.fieldsHost.querySelectorAll('[data-lobby-target]')) {
             const target=document.getElementById(control.dataset.lobbyTarget);if(!target)continue;
-            if(control.dataset.lobbyType==='segmented-button'){control.setAttribute('aria-pressed',String(control.dataset.lobbyValue===target.value));continue;}
+            if(control.dataset.lobbyType==='segmented-button'){
+                const option=[...target.options].find(item=>item.value===control.dataset.lobbyValue);
+                control.disabled=Boolean(option?.disabled);
+                control.setAttribute('aria-pressed',String(control.dataset.lobbyValue===target.value));
+                continue;
+            }
             if(control.dataset.lobbyType==='range') {
                 const options=JSON.parse(control.dataset.lobbyOptions||'[]');
                 const index=Math.max(0,options.findIndex(o=>o.value===target.value));
@@ -230,8 +235,7 @@ export class LobbyConfigDrawer {
             } else if(target.type==='checkbox')control.checked=target.checked;
             else {
                 const field=control.closest('[data-field-id]');
-                const schema=getLobbyModeSchema(this.modes.find(m=>m.id===this.selectedModeId));
-                const descriptor=schema.groups.flatMap(group=>group.fields).find(item=>item.id===field?.dataset.fieldId);
+                const descriptor=this.fieldsById?.get(field?.dataset.fieldId);
                 if(control.tagName==='SELECT'&&descriptor?.optionsFromTarget){
                     const selected=target.value;control.replaceChildren(...[...target.options].map(option=>{const item=make('option','',option.textContent);item.value=option.value;return item;}));control.value=selected;
                 } else if(control.tagName==='SELECT'&&![...control.options].some(option=>option.value===target.value)){
@@ -243,8 +247,7 @@ export class LobbyConfigDrawer {
     }
     #syncVisibility() {
         for(const wrapper of this.fieldsHost.querySelectorAll('[data-field-id]')) {
-            const mode=getLobbyModeSchema(this.modes.find(m=>m.id===this.selectedModeId));
-            const field=mode.groups.flatMap(g=>g.fields).find(f=>f.id===wrapper.dataset.fieldId);
+            const field=this.fieldsById?.get(wrapper.dataset.fieldId);
             if(!field?.visibleWhen){wrapper.hidden=false;continue;}
             const rules=field.visibleWhen.all||[field.visibleWhen];
             const visible=rules.every(rule=>{const target=document.getElementById(rule.targetId);return rule.checked!==undefined?Boolean(target?.checked)===rule.checked:target?.value===rule.value;});
