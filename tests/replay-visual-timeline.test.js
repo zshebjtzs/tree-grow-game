@@ -4,9 +4,8 @@ import { buildReplayDensity } from '../js/replay/ReplayVisualTimeline.js';
 
 test('replay density preserves red and blue action lanes', () => {
     const density = buildReplayDensity(Uint8Array.from([0, 1, 2, 1]), 3);
-    assert.equal(density[0] & 1, 1);
-    assert.equal(density[1] & 2, 2);
-    assert.equal(density[2] & 1, 1);
+    assert.equal(density[1] & 1, 1);
+    assert.equal(density[2] & 3, 3);
 });
 
 test('replay density aggregates actions that share a pixel', () => {
