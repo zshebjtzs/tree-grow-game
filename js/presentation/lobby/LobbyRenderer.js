@@ -6,7 +6,8 @@ export class LobbyRenderer{
  resize(w,h){this.width=Math.max(1,w);this.height=Math.max(1,h);this.dpr=Math.min(this.width<=760?1.5:2,Math.max(1,globalThis.devicePixelRatio||1));this.canvas.width=Math.round(this.width*this.dpr);this.canvas.height=Math.round(this.height*this.dpr);this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);const random=rng(0x71A9C2),sites=Array.from({length:this.width<=760?17:24},()=>[random()*this.width,random()*this.height]);this.cells=Array.from(Delaunay.from(sites).voronoi([0,0,this.width,this.height]).cellPolygons(),p=>p);this.curvesDirty=true;}
  #buildCurves(m){this.curves=m.edges.map(e=>{const f=m.nodes[e.from],t=m.nodes[e.to],a={x:f.x*this.width,y:f.y*this.height},b={x:t.x*this.width,y:t.y*this.height},dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,bend=((e.id%3)-1)*Math.min(18,len*.075);return{a,b,c:{x:(a.x+b.x)/2-dy/len*bend,y:(a.y+b.y)/2+dx/len*bend}};});this.curvesDirty=false;this.modelRef=m;}
  render(model,interaction,now,reduced=false,dimmed=false){
-  if(this.curvesDirty||this.modelRef!==model)this.#buildCurves(model);\n  const c=this.ctx,w=this.width,h=this.height;c.clearRect(0,0,w,h);c.fillStyle=this.theme.background;c.fillRect(0,0,w,h);
+  if(this.curvesDirty||this.modelRef!==model)this.#buildCurves(model);
+  const c=this.ctx,w=this.width,h=this.height;c.clearRect(0,0,w,h);c.fillStyle=this.theme.background;c.fillRect(0,0,w,h);
   const glow=c.createRadialGradient(w*.36,h*.52,12,w*.36,h*.52,Math.max(w,h)*.76);glow.addColorStop(0,'rgba(157,191,114,.10)');glow.addColorStop(.6,'rgba(157,191,114,.025)');glow.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=glow;c.fillRect(0,0,w,h);
   this.#cells(c);this.#edges(c,model);if(!reduced)this.#particles(c,model,now);this.#nodes(c,model,now,reduced);this.#interaction(c,model,interaction,now,reduced);
   if(dimmed){c.fillStyle='rgba(5,10,7,.24)';c.fillRect(0,0,w,h);}
