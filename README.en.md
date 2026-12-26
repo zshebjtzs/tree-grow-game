@@ -31,9 +31,25 @@ The map is modeled as a graph of adjacent regions, while each player's territory
 - **Tree-based expansion:** Each side starts with three root nodes and gradually builds branches, forks, and fortresses.
 - **Structural combat:** Attacks are resolved according to the target node and its ancestor branch structure. They may destroy entire branches or trigger freezing effects.
 - **AI decision analysis:** The AI combines tactical proofs, structural risk assessment, and multi-ply search, and provides decision explanations and search information.
-- **Multiple game modes:** Classic, Quick, Single Trunk, Frontier, and Campaign offer distinct strategic experiences. Campaign combines a 100-region map, fixed home territories, regional control, source-essence economy, tactical items, and evolving world events including geode fields, crystallization, ancient energy cores, and fallen probes; it currently supports local PvP. Single Trunk adds opposite-edge base placement and one extra protection for each root.
+- **Multiple game modes:** Classic provides the baseline rules; Quick adds a faster match pace and fortress constraints; Single Trunk forbids branching and gives each root one extra layer of protection; Frontier centers on competition for neutral regions and a central objective; Campaign uses a 100-region map with fixed home territories, regional control, a source-essence economy, tactical items, and evolving world events (geode fields, crystallization, ancient energy cores, and fallen probes). Campaign currently supports local PvP.
+- **Interactive game lobby:** A full-screen topology scene serves as the main menu, featuring a live demo map, mode configuration, a recent-save summary, and animated scene transitions. The layout adapts to desktop and mobile screens.
+- **Global settings and turn clocks:** Global settings are available from the start screen, matches, and replays. They are stored locally and support JSON import/export. Classic and Quick support preset and custom turn clocks; pausing a match freezes the clock.
 - **Match management:** Pause, save, load, match results, statistics, and rematches are supported.
 - **Multiple platforms:** Play through GitHub Pages, run the browser offline package, or use the Windows desktop application.
+
+## Lobby and Match Management
+
+### Interactive lobby
+
+The game opens in a full-screen lobby rather than a conventional static menu. Its independent topology scene presents a live evolving demo map and brings mode selection, match configuration, and the recent-save summary into one interface. Players can inspect demo nodes and connections, open the configuration drawer, continue a recent match, or start a new one. The lobby scene is isolated from the actual match state, so its demo animation never modifies game data.
+
+The lobby adapts to desktop and mobile layouts and supports mouse, touch, keyboard topology navigation, and accessible focus feedback. Starting a match and returning to the lobby use dedicated scene transitions. Animation and audio behavior account for page visibility, the global sound setting, and reduced-motion preferences.
+
+### Global settings, clocks, and replays
+
+Global settings can be opened from the start screen, an active match, or the replay interface. Changes take effect immediately where supported (some options have specific activation conditions). Settings are stored in browser local storage by default and can be exported to or imported from JSON for backup and transfer.
+
+Classic and Quick support turn clocks with preset or custom base time and increment. The clock freezes while a match is paused. Matches can be saved, loaded, and replayed. Before a save is restored, its data is reconstructed and validated; replays use the recorded match history to reproduce the sequence of actions.
 
 ## Core Gameplay
 
@@ -228,7 +244,7 @@ tree-grow-game/
 │   ├── app/                # Application state and match configuration
 │   ├── core/               # Map generation and topology data
 │   ├── game/               # Game state, rules, combat, and match statistics
-│   ├── presentation/       # Combat presentation, animation, and audio
+│   ├── presentation/       # Combat presentation, animation, audio, and lobby scene
 │   ├── renderer/            # Canvas 2D rendering
 │   ├── replay/              # Match history and replay-data validation
 │   ├── storage/             # Save encoding and decoding
