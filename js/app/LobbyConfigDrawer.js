@@ -154,9 +154,9 @@ export class LobbyConfigDrawer {
         if(field.type==='note') {
             wrapper.classList.add('lobby-config-note');wrapper.append(make('strong','',field.text));return wrapper;
         }
-        const control=field.type==='select'?make('select','lobby-config-control')
-            :make('input','lobby-config-control');
         const normalizedType=field.type==='slider'?'range':field.type==='segmented'?'select':field.type==='toggle'?'checkbox':field.type==='seed'?'number':field.type;
+        const control=normalizedType==='select'?make('select','lobby-config-control')
+            :make('input','lobby-config-control');
         control.dataset.lobbyTarget=field.targetId;control.dataset.lobbyType=normalizedType;
         control.id='lobby-field-'+field.id;
         if(normalizedType==='select') {
