@@ -19,7 +19,7 @@
 <button type="button" data-open-settings aria-haspopup="dialog" title="设置"><span aria-hidden="true">⚙</span><span class="lobby-sr-only">设置</span></button>
 </nav></header>
 <div class="home-stage">
-<div class="home-scene" aria-hidden="true"><canvas id="lobby-canvas" class="lobby-canvas" aria-hidden="true"></canvas><div class="lobby-veil"></div></div>
+<div class="home-scene" aria-hidden="true"><canvas id="lobby-canvas" class="lobby-canvas" aria-hidden="true"></canvas><div class="lobby-transition-flux"></div><div class="lobby-veil"></div></div>
 <div class="home-copy">
 <p class="home-overline"><span></span> GRAPH-BASED GROWTH STRATEGY // 2.0</p>
 <h1><span>生长树：</span><em>图论</em></h1>
@@ -47,7 +47,7 @@
 <footer class="lobby-config-footer"><button id="lobby-config-cancel" type="button">取消</button><button id="lobby-config-start" type="button">开始生长</button></footer>
 </aside></div>
 <div id="lobby-tooltip" class="lobby-tooltip" role="status" hidden></div>
-<div class="lobby-scene-access"><button id="lobby-scene-pause" type="button" aria-pressed="false">暂停演示</button><button id="lobby-scene-reset" type="button">重置演示</button></div>
+<div class="lobby-scene-access"><button id="lobby-scene-pause" type="button" aria-pressed="false">暂停演示</button><button id="lobby-scene-reset" type="button">重置演示</button><details class="lobby-topology-keyboard"><summary>键盘浏览拓扑节点</summary><div id="lobby-topology-controls" role="group" aria-label="大厅演示拓扑节点"></div></details></div>
 </section>
 <section id="mode-selection-screen" class="app-screen menu-subscreen" aria-labelledby="mode-selection-title" hidden><div class="subscreen-shell"><header class="subscreen-header"><button class="back-link" type="button" data-back-to="menu">← 返回主菜单</button><div class="subscreen-actions"><button class="toolbar-button" type="button" data-open-about>关于</button><button class="toolbar-button" type="button" data-open-settings aria-haspopup="dialog">全局设置</button></div></header><h1 id="mode-selection-title">选择游戏模式</h1><p class="subscreen-description">选择一种规则体系，查看玩法特点后继续配置对局。</p><div class="mode-selection-layout"><div class="mode-card-grid">
 <button class="mode-card selected" type="button" data-mode-card="classic"><strong>经典模式</strong><span>对称、平衡与结构博弈</span><small>双人 · 人机 · 棋钟</small></button>
