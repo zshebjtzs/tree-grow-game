@@ -82,7 +82,14 @@ export class LobbyConfigDrawer {
         this.error.hidden=!message;
     }
     #click(event) {
-        if(event.target===this.layer||event.target.classList?.contains('lobby-config-backdrop'))this.close();
+        if(event.target===this.layer||event.target.classList?.contains('lobby-config-backdrop')){this.close();return;}
+        const segment=event.target.closest?.('[data-lobby-type="segmented-button"]');
+        if(!segment)return;
+        const target=document.getElementById(segment.dataset.lobbyTarget);if(!target)return;
+        target.value=segment.dataset.lobbyValue;
+        dispatch(target,'change');
+        if(target.id==='red-control-select'||target.id==='blue-control-select')this.adapter.syncPlayerFields();
+        this.#syncControlValues();this.#syncVisibility();this.#setError('');
     }
     #keydown(event) {
         if(event.key==='Escape'){event.preventDefault();event.stopPropagation();if(!this.busy)this.close();return;}
@@ -155,7 +162,18 @@ export class LobbyConfigDrawer {
         if(field.type==='note') {
             wrapper.classList.add('lobby-config-note');wrapper.append(make('strong','',field.text));return wrapper;
         }
-        const normalizedType=field.type==='slider'?'range':field.type==='segmented'?'select':field.type==='toggle'?'checkbox':field.type==='seed'?'number':field.type;
+        const normalizedType=field.type==='slider'?'range':field.type==='segmented'?'segmented':field.type==='toggle'?'checkbox':field.type==='seed'?'number':field.type;
+        if(normalizedType==='segmented') {
+            const group=make('div','lobby-segmented');group.setAttribute('role','group');group.setAttribute('aria-label',field.label);
+            for(const option of field.options||[]) {
+                const button=make('button','',option.label);button.type='button';
+                button.dataset.lobbyTarget=field.targetId;button.dataset.lobbyType='segmented-button';button.dataset.lobbyValue=option.value;
+                button.setAttribute('aria-pressed','false');group.append(button);
+            }
+            wrapper.append(group);
+            if(field.hint)wrapper.append(make('small','lobby-config-field-hint',field.hint));
+            return wrapper;
+        }
         const control=normalizedType==='select'?make('select','lobby-config-control')
             :make('input','lobby-config-control');
         control.dataset.lobbyTarget=field.targetId;control.dataset.lobbyType=normalizedType;
@@ -186,6 +204,7 @@ export class LobbyConfigDrawer {
     #syncControlValues() {
         for(const control of this.fieldsHost.querySelectorAll('[data-lobby-target]')) {
             const target=document.getElementById(control.dataset.lobbyTarget);if(!target)continue;
+            if(control.dataset.lobbyType==='segmented-button'){control.setAttribute('aria-pressed',String(control.dataset.lobbyValue===target.value));continue;}
             if(control.dataset.lobbyType==='range') {
                 const options=JSON.parse(control.dataset.lobbyOptions||'[]');
                 const index=Math.max(0,options.findIndex(o=>o.value===target.value));
