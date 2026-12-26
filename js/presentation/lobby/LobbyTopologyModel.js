@@ -27,7 +27,7 @@ export class LobbyTopologyModel{
   while(remaining>0){
    const phase=PHASES[this.phaseIndex],step=Math.min(remaining,phase.duration-this.phaseElapsed);
    this.phaseElapsed+=step;remaining-=step;
-   if(this.phaseElapsed>=phase.duration){this.phaseIndex=(this.phaseIndex+1)%PHASES.length;this.phaseElapsed=0;if(PHASES[this.phaseIndex].name==='grow')this.turn++;}
+   if(this.phaseElapsed>=phase.duration){this.phaseIndex=(this.phaseIndex+1)%PHASES.length;this.phaseElapsed=0;if(PHASES[this.phaseIndex].name==='seed')this.turn++;}
   }
   const phase=PHASES[this.phaseIndex];this.phase=phase.name;this.phaseProgress=this.phaseElapsed/phase.duration;
   this.activeEdgeIndex=this.phase==='grow'?Math.min(this.edges.length-1,Math.floor(this.phaseProgress*this.edges.length)):this.phase==='contest'?Math.floor((this.phaseProgress*.6+.2)*this.edges.length):-1;this.stats.turn=this.turn;this.stats.phase=this.phase;
