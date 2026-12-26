@@ -66,7 +66,8 @@ export class LobbyController{
   const reduced=document.documentElement.dataset.reduceMotion==='true'||this.motion?.matches===true;
   if(!reduced&&typeof document.startViewTransition==='function'){
    const transition=document.startViewTransition(()=>action());
-   try{await transition.finished;}catch{}
+   try{await transition.updateCallbackDone;}catch(error){throw error;}
+   try{await transition.finished;}catch(error){if(error?.name!=='AbortError')throw error;}
    return;
   }
   action();
