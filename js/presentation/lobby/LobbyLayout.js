@@ -6,7 +6,7 @@ export class LobbyLayout {
     this.height = Math.max(1, height);
     const ratio = this.width / this.height;
     if (this.width <= 760) {
-      this.region = { left: this.width * 0.055, right: this.width * 0.945, top: this.height * 0.075, bottom: this.height * 0.59 };
+      this.region = { left: this.width * 0.055, right: this.width * 0.945, top: this.height * 0.075, bottom: this.height * 0.49 };
     } else {
       const rightSafe = ratio < 1.35 ? 0.49 : ratio < 1.65 ? 0.53 : 0.57;
       this.region = { left: this.width * 0.045, right: this.width * rightSafe, top: this.height * 0.105, bottom: this.height * 0.88 };
