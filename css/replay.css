@@ -1,0 +1,93 @@
+/* Replay-specific presentation layer. Existing DOM IDs and controls remain authoritative. */
+#replay-screen {
+    --replay-red: var(--match-red, #ff6672);
+    --replay-blue: var(--match-blue, #73a6ff);
+    --replay-panel: rgba(22, 34, 43, .88);
+    --replay-line: rgba(164, 193, 197, .15);
+}
+#replay-screen .replay-header {
+    min-height: 66px;
+    padding: 12px 18px;
+    border: 1px solid var(--replay-line);
+    box-shadow: 0 12px 36px rgba(0,0,0,.16);
+}
+#replay-screen .replay-header-brand > div { display:flex; flex-direction:column; gap:3px; }
+#replay-screen .replay-header-brand strong { font-size:15px; letter-spacing:.04em; }
+#replay-screen .replay-header-brand small { color:var(--tg-color-text-muted); font-size:9px; letter-spacing:.16em; }
+#replay-screen .replay-header-actions > span { max-width:min(32vw,420px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--tg-color-text-muted); font-size:11px; }
+#replay-screen .replay-content { gap:10px; }
+#replay-screen .replay-sidebar { border:1px solid var(--replay-line); border-radius:12px; background:var(--replay-panel); box-shadow:0 14px 38px rgba(0,0,0,.12); }
+#replay-screen .replay-sidebar > summary { justify-content:flex-start; min-height:48px; padding-inline:15px; color:var(--tg-color-text-primary); font-size:11px; letter-spacing:.08em; }
+#replay-screen .replay-sidebar > summary::before { margin-right:2px; }
+#replay-screen .replay-sidebar-content { gap:12px; padding:12px; }
+#replay-screen .replay-panel { padding:13px; border:1px solid var(--replay-line); border-radius:9px; background:rgba(255,255,255,.025); box-shadow:none; }
+#replay-screen .replay-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:11px; }
+#replay-screen .replay-panel-heading h2 { margin:0; font-size:11px; letter-spacing:.08em; }
+#replay-screen .replay-panel-heading > span { color:var(--tg-color-text-muted); font-size:10px; font-variant-numeric:tabular-nums; }
+#replay-screen .replay-meta-item { min-height:38px; padding:7px 8px; border-bottom:1px solid var(--replay-line); }
+#replay-screen .replay-meta-item small { color:var(--tg-color-text-muted); font-size:9px; }
+#replay-screen .replay-meta-item strong { color:var(--tg-color-text-primary); font-size:11px; overflow-wrap:anywhere; }
+#replay-screen .replay-board-column { gap:0; padding:12px; border:1px solid var(--replay-line); border-radius:13px; box-shadow:0 16px 42px rgba(0,0,0,.14); }
+#replay-screen .replay-board-heading { min-height:42px; padding:0 2px 10px; }
+#replay-screen .replay-board-heading > div:first-child { display:flex; flex-wrap:wrap; align-items:baseline; gap:9px; }
+#replay-screen #replay-position-title { font-size:14px; letter-spacing:.02em; }
+#replay-screen #replay-position-meta { color:var(--tg-color-text-muted); font-size:10px; }
+#replay-screen .replay-playback-status { padding:3px 7px; border:1px solid var(--replay-line); border-radius:4px; color:var(--tg-color-text-muted); font-size:9px; }
+#replay-screen .replay-playback-status[data-state="playing"] { color:var(--replay-blue); border-color:color-mix(in srgb,var(--replay-blue) 38%,transparent); }
+#replay-screen .replay-readonly-tag { padding:4px 7px; border-radius:4px; color:var(--tg-color-text-muted); background:rgba(255,255,255,.045); font-size:9px; letter-spacing:.08em; }
+#replay-screen .replay-canvas-container { flex:1 1 auto; min-height:160px; border:1px solid var(--replay-line); border-radius:8px; background:var(--tg-map-surface,rgba(10,18,22,.4)); }
+#replay-screen .replay-control-panel { gap:12px; padding:13px 2px 2px; }
+#replay-screen .replay-transport { gap:6px; }
+#replay-screen .replay-transport .toolbar-button { min-width:38px; min-height:36px; border-radius:6px; }
+#replay-screen #replay-play-btn { min-width:66px; }
+#replay-screen .replay-speed-label,#replay-screen .audio-volume-label { color:var(--tg-color-text-muted); font-size:9px; }
+#replay-screen .replay-speed-select { min-height:34px; border-radius:6px; }
+#replay-screen .replay-audio-controls { gap:6px; }
+#replay-screen .replay-time-branch { display:grid; gap:7px; padding:9px 10px 8px; border:1px solid var(--replay-line); border-radius:8px; background:rgba(0,0,0,.09); }
+#replay-screen .replay-time-branch-heading { display:flex; align-items:center; justify-content:space-between; color:var(--tg-color-text-primary); font-size:10px; letter-spacing:.06em; }
+#replay-screen #replay-time-branch-summary { color:var(--tg-color-text-muted); font-size:9px; letter-spacing:0; }
+#replay-screen .replay-time-branch-canvas { display:block; width:100%; height:36px; cursor:crosshair; touch-action:pan-y; }
+#replay-screen .replay-time-branch-legend { display:flex; flex-wrap:wrap; gap:12px; color:var(--tg-color-text-muted); font-size:9px; }
+#replay-screen .replay-time-branch-legend span { display:inline-flex; align-items:center; gap:5px; }
+#replay-screen .replay-time-branch-legend i { display:inline-block; width:6px; height:6px; border-radius:50%; background:currentColor; }
+#replay-screen .replay-time-branch-legend .red { color:var(--replay-red); }
+#replay-screen .replay-time-branch-legend .blue { color:var(--replay-blue); }
+#replay-screen .replay-time-branch-legend .played { color:var(--tg-color-accent-primary); }
+#replay-screen .replay-time-branch-legend .played i { width:13px; height:2px; border-radius:0; }
+#replay-screen .replay-progress-row { grid-template-columns:34px minmax(0,1fr) 34px; gap:9px; }
+#replay-screen #replay-progress { accent-color:var(--tg-color-accent-primary); }
+#replay-screen .replay-action-list { gap:3px; padding:2px; }
+#replay-screen .replay-action-item { grid-template-columns:42px minmax(0,1fr); gap:9px; padding:5px 9px; border:1px solid transparent; border-radius:6px; background:transparent; }
+#replay-screen .replay-action-index { color:var(--tg-color-text-muted); font-size:9px; font-variant-numeric:tabular-nums; }
+#replay-screen .replay-action-copy strong { color:var(--tg-color-text-primary); font-size:10px; }
+#replay-screen .replay-action-copy small { color:var(--tg-color-text-muted); font-size:9px; }
+#replay-screen .replay-action-item[data-side="red"] .replay-action-index { color:var(--replay-red); }
+#replay-screen .replay-action-item[data-side="blue"] .replay-action-index { color:var(--replay-blue); }
+#replay-screen .replay-action-item.active { border-color:color-mix(in srgb,var(--tg-color-accent-primary) 48%,transparent); background:color-mix(in srgb,var(--tg-color-accent-primary) 12%,transparent); }
+#replay-screen .replay-action-item.active .replay-action-index { color:var(--tg-color-accent-primary); }
+#replay-screen .replay-detail-title { color:var(--tg-color-text-primary); font-size:12px; }
+#replay-screen .replay-detail-subtitle { color:var(--tg-color-text-muted); font-size:10px; line-height:1.65; }
+:root[data-theme="light"] #replay-screen .replay-time-branch { background:rgba(40,70,60,.035); }
+:root[data-theme="light"] #replay-screen .replay-panel { background:rgba(255,255,255,.72); }
+:root[data-theme="light"] #replay-screen .replay-sidebar { background:rgba(250,252,249,.94); }
+@media (max-width:900px) {
+    #replay-screen .replay-content { gap:9px; }
+    #replay-screen .replay-board-column { height:64vh; min-height:360px; }
+    #replay-screen .replay-sidebar { display:flex; }
+    #replay-screen .replay-sidebar[open] { max-height:340px; }
+    #replay-screen .replay-sidebar-content { min-height:0; }
+    #replay-screen .replay-action-list { max-height:250px; }
+}
+@media (max-width:560px) {
+    #replay-screen .replay-header { gap:9px; }
+    #replay-screen .replay-header-actions { gap:7px; }
+    #replay-screen .replay-board-column { height:62vh; min-height:330px; }
+    #replay-screen .replay-board-heading { gap:8px; }
+    #replay-screen .replay-board-tools { flex-wrap:wrap; }
+    #replay-screen .replay-transport { flex-wrap:wrap; }
+    #replay-screen .replay-audio-controls { margin-left:auto; }
+    #replay-screen .replay-time-branch { padding:8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #replay-screen *,#replay-screen *::before,#replay-screen *::after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; }
+}

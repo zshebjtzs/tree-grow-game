@@ -2561,7 +2561,7 @@ function renderReplayTimelineWindow() {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'replay-action-item' + (entry.step === (replayPreviewStep ?? replaySession.currentStep) ? ' active' : '');
-        button.dataset.step = String(entry.step);
+        button.dataset.step = String(entry.step);\n        button.dataset.side = entry.side || 'neutral';
         const stepLabel = document.createElement('span');
         stepLabel.className = 'replay-action-index';
         stepLabel.textContent = entry.step === 0 ? 'START' : String(entry.step).padStart(3, '0');
@@ -2597,12 +2597,20 @@ function renderReplayTimeline() {
         const entry = replaySession.getTimelineEntryAt(step);
         const formatted = formatReplayAction({ side: entry.side, action: entry.action }, replayMetadata);
         replayTimelineEntries.push({
-            step, title: formatted.title,
+            step, side: entry.side, title: formatted.title,
             detail: [formatted.detail, summarizeReplayEvents(entry.events)].filter(Boolean).join(' · ')
         });
     }
     replayActionList.scrollTop = 0;
     renderReplayTimelineWindow();
+    const sideCodes = new Uint8Array(replayTimelineEntries.length);
+    for (let index = 1; index < replayTimelineEntries.length; index++) {
+        sideCodes[index] = replayTimelineEntries[index].side === 'red' ? 1
+            : replayTimelineEntries[index].side === 'blue' ? 2 : 0;
+    }
+    window.dispatchEvent(new CustomEvent('treegrow:replay-timeline-data', {
+        detail: { totalSteps: replaySession.totalSteps, sideCodes }
+    }));
 }
 function renderReplayStats(gameState, snapshot) {
     const redNodes = gameState.getAliveNodesByOwner('red');

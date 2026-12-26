@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta id="browser-theme-color" name="theme-color" content="#171B16"><title>生长树：图论</title>
 <script>try{const saved=JSON.parse(localStorage.getItem("treeGrow:settings")||"null");const preference=saved?.version===1&&["system","dark","light"].includes(saved?.settings?.theme)?saved.settings.theme:(["dark","light"].includes(localStorage.getItem("treeGrow:theme"))?localStorage.getItem("treeGrow:theme"):"dark");const resolved=preference==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):preference;document.documentElement.dataset.theme=resolved;document.documentElement.dataset.themePreference=preference;document.getElementById("browser-theme-color").content=resolved==="light"?"#ECE9DD":"#171B16"}catch{}</script>
-<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css"><link rel="stylesheet" href="./css/campaign-mode.css"><link rel="stylesheet" href="./css/menu-experience.css"><link rel="stylesheet" href="./css/menu-visual-system.css"><link rel="stylesheet" href="./css/lobby.css"><link rel="stylesheet" href="./css/match.css">
+<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css"><link rel="stylesheet" href="./css/campaign-mode.css"><link rel="stylesheet" href="./css/menu-experience.css"><link rel="stylesheet" href="./css/menu-visual-system.css"><link rel="stylesheet" href="./css/lobby.css"><link rel="stylesheet" href="./css/match.css"><link rel="stylesheet" href="./css/replay.css">
 </head>
 <body>
 <main id="app">
@@ -313,7 +313,7 @@
                 <label class="replay-speed-label" for="replay-speed-select">速度</label><select id="replay-speed-select" class="replay-speed-select"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
                 <div class="audio-controls replay-audio-controls" aria-label="回放音效设置"><button id="replay-audio-mute-btn" class="toolbar-button audio-mute-button" type="button" aria-pressed="false">音效：开</button><label class="audio-volume-label" for="replay-audio-volume">音量</label><input id="replay-audio-volume" class="audio-volume" type="range" min="0" max="1" step="0.05" value="0.32" aria-label="回放音效音量"></div>
             </div>
-            <div class="replay-progress-row"><span id="replay-current-step">0</span><input id="replay-progress" type="range" min="0" max="0" value="0" step="1" aria-label="回放进度"><span id="replay-total-steps">0</span></div>
+            <div class="replay-time-branch"><div class="replay-time-branch-heading"><span>行动时间枝</span><span id="replay-time-branch-summary">等待棋谱</span></div><canvas id="replay-time-branch-canvas" class="replay-time-branch-canvas" aria-hidden="true"></canvas><div class="replay-time-branch-legend"><span class="red"><i></i>红方行动</span><span class="blue"><i></i>蓝方行动</span><span class="played"><i></i>已回放</span></div></div><div class="replay-progress-row"><span id="replay-current-step">0</span><input id="replay-progress" type="range" min="0" max="0" value="0" step="1" aria-label="回放进度"><span id="replay-total-steps">0</span></div>
         </div>
     </section>
     <div class="sidebar-resize-handle" data-resize-handle="right" role="separator" aria-orientation="vertical" aria-label="调整右侧面板宽度" aria-valuemin="180" aria-valuemax="420" aria-valuenow="280" tabindex="0"></div>
@@ -327,7 +327,7 @@
 </section>
 
 </main>
-<script type="module" src="./js/main.js"></script>
+<script type="module" src="./js/main.js"></script>\n<script type="module" src="./js/replay/ReplayVisualTimeline.js"></script>
 <script type="module" src="./js/menu/MenuExperience.js"></script>
 <script type="module" src="./js/menu/LobbyBootstrap.js"></script>
 </body></html>
