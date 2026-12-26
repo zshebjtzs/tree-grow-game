@@ -4192,7 +4192,13 @@ window.TreeGrowApp = Object.freeze({
     openGuide: () => { appState.openGuide(); showAppScreen('guide'); },
     openAbout: () => { appState.openAbout(); showAppScreen('about'); },
     openSettings,
-    openTutorial: () => document.getElementById('tutorial-menu-btn')?.click(),
+    openTutorial: () => {
+        tutorialReturnScreen = appState.screen === 'guide' ? 'guide' : 'menu';
+        rulesPanel.hidden = true;
+        showAppScreen('menu');
+        menuScreen.hidden = true;
+        tutorialController.open();
+    },
     getAudioController: () => audio,
     getGlobalSettings: () => settingsManager.getAll(),
     subscribeSettings: listener => settingsManager.subscribe(listener)
