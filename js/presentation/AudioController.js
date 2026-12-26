@@ -98,6 +98,12 @@ export class AudioController {
         } catch { return false; }
     }
 
+    disconnectBus(bus) {
+        if (!bus) return false;
+        try { bus.disconnect(); } catch {}
+        return this.buses.delete(bus);
+    }
+
     play(name) {
         const preset = SOUND_PRESETS[name];
         if (!preset) return false;
