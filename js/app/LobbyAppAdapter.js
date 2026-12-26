@@ -13,6 +13,7 @@ export class LobbyAppAdapter {
     validateNewMatch(){return this.api.validateNewMatch();}
     startNewMatch(config){return this.api.startNewMatch(config);}
     enterGame(){return this.api.enterGame();}
+    cancelPreparedMatch(){return this.api.cancelPreparedMatch?.();}
     resumeMatch(){return this.api.resumeMatch();}
     openRecentReplay(){return this.api.openRecentReplay();}
     getRecentSaveSummary(){return this.api.getRecentSaveSummary();}
