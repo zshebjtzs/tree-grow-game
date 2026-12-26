@@ -201,3 +201,8 @@
 #menu-screen.home-hub .home-resume-actions button+button{border-bottom-color:var(--lobby-border)}
 #menu-screen.home-hub .lobby-scene-access button{min-height:44px;padding:8px 12px;border:1px solid var(--lobby-border);background:var(--lobby-surface);color:var(--lobby-text)}
 @media(max-width:760px){#menu-screen.home-hub .home-resume-actions{flex-direction:row;gap:5px}#menu-screen.home-hub .home-resume-actions button{min-height:44px;padding:5px 6px}}
+
+@media(max-width:760px){
+ #menu-screen.home-hub .lobby-config-drawer{bottom:calc(var(--lobby-layout-height,100dvh) - var(--lobby-viewport-offset,0px) - var(--lobby-viewport-height,100dvh));height:min(88dvh,var(--lobby-viewport-height,88dvh));max-height:var(--lobby-viewport-height,calc(100dvh - env(safe-area-inset-top)))}
+ #menu-screen.home-hub .lobby-config-control{scroll-margin-block:120px}
+}
