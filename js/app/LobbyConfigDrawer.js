@@ -136,7 +136,7 @@ export class LobbyConfigDrawer {
         this.#setError('');
     }
     #render() {
-        const selected=this.adapter.getAvailableModes().find(mode=>mode.id===this.selectedModeId)||this.modes[0];
+        const selected=this.modes.find(mode=>mode.id===this.selectedModeId)||this.modes[0];
         if(!selected)return;
         this.selectedModeId=selected.id;
         this.modeList.replaceChildren();
@@ -170,7 +170,7 @@ export class LobbyConfigDrawer {
     }
     #selectMode(modeId) {
         this.adapter.setMode(modeId);this.selectedModeId=modeId;
-        this.adapter.syncModeFields();this.#render();this.audio?.play('mode-change');
+        this.#render();this.audio?.play('mode-change');
     }
     #renderField(field) {
         const wrapper=make(field.type==='segmented'?'div':'label','lobby-config-field');wrapper.dataset.fieldId=field.id;
