@@ -17,13 +17,11 @@ export class LobbyAppAdapter {
     resumeMatch(){return this.api.resumeMatch();}
     openRecentReplay(){return this.api.openRecentReplay();}
     getRecentSaveSummary(){return this.api.getRecentSaveSummary();}
-    openReplayCenter(){return this.api.openReplayCenter();}
     openLibrary(){return this.api.openLibrary();}
     openGuide(){return this.api.openGuide();}
     openAbout(){return this.api.openAbout();}
     openSettings(){return this.api.openSettings();}
     openTutorial(){return this.api.openTutorial();}
     getAudioController(){return this.api.getAudioController();}
-    getGlobalSettings(){return this.api.getGlobalSettings();}
     subscribeSettings(listener){return this.api.subscribeSettings(listener);}
 }
