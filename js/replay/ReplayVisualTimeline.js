@@ -20,7 +20,7 @@ export function buildReplayDensity(sideCodes, width) {
 
 const canvas = globalThis.document?.getElementById('replay-time-branch-canvas');
 const progress = globalThis.document?.getElementById('replay-progress');
-const summary = document.getElementById('replay-time-branch-summary');
+const summary = globalThis.document?.getElementById('replay-time-branch-summary');
 if (canvas && progress) {
     const context = canvas.getContext('2d');
     let sideCodes = new Uint8Array();

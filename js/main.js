@@ -2561,7 +2561,8 @@ function renderReplayTimelineWindow() {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'replay-action-item' + (entry.step === (replayPreviewStep ?? replaySession.currentStep) ? ' active' : '');
-        button.dataset.step = String(entry.step);\n        button.dataset.side = entry.side || 'neutral';
+        button.dataset.step = String(entry.step);
+        button.dataset.side = entry.side || 'neutral';
         const stepLabel = document.createElement('span');
         stepLabel.className = 'replay-action-index';
         stepLabel.textContent = entry.step === 0 ? 'START' : String(entry.step).padStart(3, '0');
