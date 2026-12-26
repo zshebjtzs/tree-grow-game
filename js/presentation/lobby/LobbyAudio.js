@@ -15,7 +15,7 @@ export class LobbyAudio {
         if(storage===null){try{storage=globalThis.localStorage;}catch{storage=null;}}
         if(!audio||typeof audio.unlock!=='function'||typeof audio.playSequence!=='function')throw new TypeError('LobbyAudio 需要共享 AudioController');
         this.audio=audio;this.storage=storage;this.button=button;this.muted=readMuted(storage);
-        this.bus=null;this.ambient=null;this.unlocked=false;this.unlocking=null;this.nextGrainAt=0;this.disposed=false;
+        this.bus=null;this.ambient=null;this.unlocked=false;this.unlocking=null;this.active=true;this.nextGrainAt=0;this.disposed=false;
         this.toggle=()=>this.setMuted(!this.muted);
         this.gesture=()=>this.#unlock();
         this.click=e=>{const target=e.target.closest?.('button');if(!target||target===this.button)return;this.play('button-hover');};
@@ -28,7 +28,8 @@ export class LobbyAudio {
         this.#syncButton();
     }
     async #unlock() {
-        if(this.disposed||this.unlocked)return;
+        if(this.disposed)return;
+        if(this.unlocked){this.#startAmbient();return;}
         if(this.unlocking)return this.unlocking;
         this.unlocking=(async()=>{
             const ok=await this.audio.unlock();
@@ -42,7 +43,7 @@ export class LobbyAudio {
         try{await this.unlocking;}finally{this.unlocking=null;}
     }
     #startAmbient() {
-        if(this.disposed||this.muted||this.audio.muted||this.ambient||!this.bus||this.audio.context?.state!=='running')return;
+        if(this.disposed||!this.active||this.muted||this.audio.muted||this.ambient||!this.bus||this.audio.context?.state!=='running')return;
         this.ambient=this.audio.startAmbient({destination:this.bus,frequencies:[110,110.5],gain:.022});
         this.nextGrainAt=(globalThis.performance?.now?.()??Date.now())+8000+Math.random()*4000;
     }
@@ -63,6 +64,10 @@ export class LobbyAudio {
         else if(!this.muted)this.#startAmbient();
         this.audio.setBusGain(this.bus,this.muted?0:1);
         this.#syncButton();
+    }
+    setLobbyActive(active) {
+        this.active=Boolean(active);
+        if(!this.active&&this.ambient){this.audio.stopAmbient(this.ambient);this.ambient=null;}
     }
     setGlobalEnabled(enabled) {
         if(!enabled&&this.ambient){this.audio.stopAmbient(this.ambient);this.ambient=null;}
