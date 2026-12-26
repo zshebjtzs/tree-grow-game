@@ -156,26 +156,27 @@ export class LobbyConfigDrawer {
         }
         const control=field.type==='select'?make('select','lobby-config-control')
             :make('input','lobby-config-control');
-        control.dataset.lobbyTarget=field.targetId;control.dataset.lobbyType=field.type;
+        const normalizedType=field.type==='slider'?'range':field.type==='segmented'?'select':field.type==='toggle'?'checkbox':field.type==='seed'?'number':field.type;
+        control.dataset.lobbyTarget=field.targetId;control.dataset.lobbyType=normalizedType;
         control.id='lobby-field-'+field.id;
-        if(field.type==='select') {
+        if(normalizedType==='select') {
             let options=field.options||[];
             if(field.optionsFromTarget) {
                 const source=document.getElementById(field.targetId);
                 options=source?[...source.options].map(o=>({value:o.value,label:o.textContent})):options;
             }
             for(const option of options){const item=make('option','',option.label);item.value=option.value;control.append(item);}
-        } else if(field.type==='range') {
+        } else if(normalizedType==='range') {
             control.type='range';control.min='0';control.max=String((field.options||AI_LEVELS).length-1);control.step='1';
             control.dataset.lobbyOptions=JSON.stringify(field.options||AI_LEVELS);
-        } else if(field.type==='checkbox') {
+        } else if(normalizedType==='checkbox') {
             control.type='checkbox';control.className='lobby-config-checkbox';
         } else {
             control.type='number';for(const key of ['min','max','step','placeholder'])if(field[key]!==undefined)control[key]=String(field[key]);
         }
         if(field.disabled)control.disabled=true;
         wrapper.htmlFor=control.id;wrapper.append(control);
-        if(field.type==='range') {
+        if(normalizedType==='range') {
             const value=make('strong','lobby-config-range-value');value.dataset.rangeValue=field.id;wrapper.append(value);
         }
         if(field.hint)wrapper.append(make('small','lobby-config-field-hint',field.hint));
@@ -204,8 +205,8 @@ export class LobbyConfigDrawer {
             const mode=getLobbyModeSchema(this.modes.find(m=>m.id===this.selectedModeId));
             const field=mode.groups.flatMap(g=>g.fields).find(f=>f.id===wrapper.dataset.fieldId);
             if(!field?.visibleWhen){wrapper.hidden=false;continue;}
-            const target=document.getElementById(field.visibleWhen.targetId);
-            const visible=field.visibleWhen.checked!==undefined?Boolean(target?.checked)===field.visibleWhen.checked:target?.value===field.visibleWhen.value;
+            const rules=field.visibleWhen.all||[field.visibleWhen];
+            const visible=rules.every(rule=>{const target=document.getElementById(rule.targetId);return rule.checked!==undefined?Boolean(target?.checked)===rule.checked:target?.value===rule.value;});
             wrapper.hidden=!visible;
         }
     }
