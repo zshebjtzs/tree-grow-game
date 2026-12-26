@@ -9,6 +9,7 @@ export class LobbyScene{
  resume(){if(this.disposed)return;this.userPaused=false;this.#syncLoop();}
  reset(){if(this.disposed)return;this.model.reset();this.#renderStatic();this.onModelUpdate(this.model.getStats());}
  setSpeed(v){if(Number.isFinite(v))this.speed=Math.max(0,Math.min(1,v));}
+ setSafeBounds(bounds){this.renderer.layout.setSafeBounds(bounds);this.renderer.curvesDirty=true;this.#renderStatic();}
  setDimmed(v){this.dimmed=Boolean(v);this.#renderStatic();}
  setReducedMotion(v){this.reducedMotion=Boolean(v);this.#syncLoop();this.#renderStatic();}
  setTheme(v){this.renderer.setTheme(v);this.#renderStatic();}

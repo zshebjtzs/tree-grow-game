@@ -47,6 +47,8 @@ test('drag preview is transient presentation state and never mutates topology', 
   }
 });
 
+test('touch tap creates a transient preview without entering drag state',()=>{const previousWindow=globalThis.window;globalThis.window=new EventTarget();const model=new LobbyTopologyModel(),layout=new LobbyLayout(390,844),canvas=new FakeCanvas(390,844),interaction=new LobbyInteraction(canvas,model,()=>{},layout);try{const p=layout.point(model.nodes[0]);canvas.dispatchEvent(pointer('pointerdown',p,{pointerType:'touch'}));assert.equal(interaction.getState().dragging,false);assert.equal(interaction.getState().preview.from,0);assert.ok(interaction.getState().preview.expiresAt>performance.now());}finally{interaction.dispose();if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;}});
+
 test('pointer cancellation clears an unfinished drag without creating a branch', () => {
   const previousWindow = globalThis.window;
   const windowTarget = new EventTarget();
