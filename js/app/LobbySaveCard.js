@@ -14,7 +14,7 @@ function drawPreview(canvas,summary) {
     ctx.lineWidth=1;ctx.globalAlpha=.62;
     for(const node of nodes){const parent=byId.get(node.parentId);if(!parent)continue;ctx.strokeStyle=factionColor(node.owner);ctx.beginPath();ctx.moveTo(offsetX+parent.x*scale,offsetY+parent.y*scale);ctx.lineTo(offsetX+node.x*scale,offsetY+node.y*scale);ctx.stroke();}
     ctx.globalAlpha=1;
-    for(const node of nodes){ctx.fillStyle=node.owner==='red'?'#D98A62':'#9DBF72';ctx.beginPath();ctx.arc(offsetX+node.x*scale,offsetY+node.y*scale,node.isRoot?2.7:1.65,0,Math.PI*2);ctx.fill();}
+    for(const node of nodes){ctx.fillStyle=factionColor(node.owner);ctx.beginPath();ctx.arc(offsetX+node.x*scale,offsetY+node.y*scale,node.isRoot?2.7:1.65,0,Math.PI*2);ctx.fill();}
 }
 export class LobbySaveCard {
     constructor(root,{adapter}={}) {
