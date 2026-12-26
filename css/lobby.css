@@ -258,3 +258,12 @@
 :root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-returning .home-stage,
 :root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-returning .home-footer,
 :root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-returning .home-header{animation:none!important;opacity:1!important}
+
+#menu-screen.home-hub.lobby-match-transition .home-copy,
+#menu-screen.home-hub.lobby-match-transition .home-header,
+#menu-screen.home-hub.lobby-match-transition .home-footer{opacity:0;transition:opacity .58s ease}
+#menu-screen.home-hub.lobby-match-transition .lobby-transition-flux{transform-origin:36vw 54vh}
+@media(prefers-reduced-motion:reduce){#menu-screen.home-hub.lobby-match-transition .home-copy,#menu-screen.home-hub.lobby-match-transition .home-header,#menu-screen.home-hub.lobby-match-transition .home-footer{opacity:1!important;transition:none!important}}
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-match-transition .home-copy,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-match-transition .home-header,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-match-transition .home-footer{opacity:1!important;transition:none!important}

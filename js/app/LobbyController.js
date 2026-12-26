@@ -15,7 +15,7 @@ export class LobbyController{
   this.lastNodeCount=null;this.lastEdgeCount=null;this.lastTurn=null;this.lastHoverNodeId=-1;
   this.scene=new LobbyScene(this.canvas,{onInteraction:s=>this.#tooltip(s),onModelUpdate:s=>this.#stats(s)});
   this.#buildAccessibleTopology();if(returning)this.root.classList.add('lobby-returning');
-  this.audio=new LobbyAudio(this.adapter.getAudioController(),{button:root.querySelector('#lobby-audio-toggle')});
+  this.audio=new LobbyAudio(this.adapter.getAudioController(),{button:root.querySelector('#lobby-audio-toggle')});this.audio.setGlobalEnabled(this.adapter.getSetting('soundEnabled')!==false);
   this.drawer=new LobbyConfigDrawer(root,{adapter:this.adapter,scene:this.scene,onStart:config=>this.#startMatch(config),audio:this.audio});
   this.saveCard=new LobbySaveCard(root,{adapter:this.adapter});
   this.pause=()=>this.#togglePause();this.reset=()=>this.scene.reset();
@@ -73,7 +73,7 @@ export class LobbyController{
    try{await transition.finished;}catch(error){if(error?.name!=='AbortError')throw error;}
    return;
   }
-  action();
+  action();if(reduced)await new Promise(resolve=>setTimeout(resolve,100));
  }
  async #startMatch(config){
   if(this.transitioning)throw new Error('正在准备对局，请稍候。');

@@ -4222,6 +4222,7 @@ window.TreeGrowApp = Object.freeze({
         tutorialController.open();
     },
     getAudioController: () => audio,
+    getSetting: key => settingsManager.get(key),
     subscribeSettings: listener => settingsManager.subscribe(listener)
 });
 

@@ -23,5 +23,6 @@ export class LobbyAppAdapter {
     openSettings(){return this.api.openSettings();}
     openTutorial(){return this.api.openTutorial();}
     getAudioController(){return this.api.getAudioController();}
+    getSetting(key){return this.api.getSetting(key);}
     subscribeSettings(listener){return this.api.subscribeSettings(listener);}
 }
