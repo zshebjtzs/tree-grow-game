@@ -28,7 +28,7 @@ export class LobbyController{
   this.settingsUnsubscribe=this.adapter.subscribeSettings((key,value)=>{if(key==='soundEnabled')this.audio.setGlobalEnabled(Boolean(value));});
   this.saveChange=()=>this.saveCard.refresh();this.screenChange=e=>{if(e.detail?.screen==='menu')this.saveCard.refresh();};
   window.addEventListener('treegrow:savechange',this.saveChange);window.addEventListener('treegrow:screenchange',this.screenChange);
-  this.#preferences();this.#visibility();this.#stats(this.scene.model.getStats());this.saveCard.refresh();
+  this.#preferences();this.#visibility();this.#stats(this.scene.model.getStats());
  }
  async #navigate(event){
   const button=event.target.closest?.('button,[role="button"]');if(!button||!this.root.contains(button))return;
@@ -109,7 +109,7 @@ export class LobbyController{
   this.settingsUnsubscribe?.();window.removeEventListener('treegrow:savechange',this.saveChange);window.removeEventListener('treegrow:screenchange',this.screenChange);
   this.root.removeEventListener('click',this.navigationCapture,true);
   this.pauseButton?.removeEventListener('click',this.pause);this.resetButton?.removeEventListener('click',this.reset);
-  this.drawer.dispose();this.saveCard.dispose();this.audio.dispose();this.scene.dispose();
+  this.drawer.dispose();this.audio.dispose();this.scene.dispose();
   this.root.classList.remove('lobby-camera-push','lobby-entering','lobby-config-open');
   if(this.tooltip)this.tooltip.hidden=true;
  }
