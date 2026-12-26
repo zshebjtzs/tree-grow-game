@@ -4116,6 +4116,9 @@ function getLobbyRecentSaveSummary() {
                 blue: alive.filter(node => node.owner === 'blue').length
             },
             capabilities: { replay: mode.capabilities.replay === true },
+            territorySummary: data.rulesetConfig?.territories
+                ? `领土 红 ${data.rulesetConfig.territories.redTerritory?.length || 0} / 蓝 ${data.rulesetConfig.territories.blueTerritory?.length || 0}`
+                : '',
             preview: {
                 dimensions: data.mapDimensions || { width: 1800, height: 1200 },
                 nodes: nodes.map(node => ({
