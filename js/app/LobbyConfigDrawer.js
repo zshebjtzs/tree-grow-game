@@ -38,6 +38,7 @@ export class LobbyConfigDrawer {
         this.closeButton?.addEventListener('click',this.cancel);
         this.startButton?.addEventListener('click',this.start);
         this.#render();
+        this.#updateValidity();
     }
     open() {
         if(this.busy||this.opened)return;
@@ -119,7 +120,7 @@ export class LobbyConfigDrawer {
         this.#syncControlValues();
         this.#syncVisibility();
         if(targetId==='mode-select')this.#render();
-        this.#setError('');
+        this.#setError('');this.#updateValidity();
     }
     #render() {
         const selected=this.adapter.getAvailableModes().find(mode=>mode.id===this.selectedModeId)||this.modes[0];
@@ -150,11 +151,11 @@ export class LobbyConfigDrawer {
             for(const field of group.fields)grid.append(this.#renderField(field));
             section.append(heading,grid);this.fieldsHost.append(section);
         }
-        this.#syncControlValues();this.#syncVisibility();
+        this.#syncControlValues();this.#syncVisibility();this.#updateValidity();
     }
     #selectMode(modeId) {
         this.adapter.setMode(modeId);this.selectedModeId=modeId;
-        this.adapter.syncModeFields();this.#render();this.audio?.play('mode-change');
+        this.adapter.syncModeFields();this.#render();this.#updateValidity();this.audio?.play('mode-change');
     }
     #renderField(field) {
         const wrapper=make(field.type==='segmented'?'div':'label','lobby-config-field');wrapper.dataset.fieldId=field.id;
@@ -234,6 +235,11 @@ export class LobbyConfigDrawer {
             const visible=rules.every(rule=>{const target=document.getElementById(rule.targetId);return rule.checked!==undefined?Boolean(target?.checked)===rule.checked:target?.value===rule.value;});
             wrapper.hidden=!visible;
         }
+    }
+    #updateValidity() {
+        if(!this.startButton||this.busy)return;
+        try{this.adapter.validateNewMatch();this.startButton.disabled=false;}
+        catch{this.startButton.disabled=true;}
     }
     async #start() {
         if(this.busy)return;
