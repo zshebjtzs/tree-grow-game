@@ -19,10 +19,6 @@ export class AudioController {
         return Context ? new Context() : null;
     } } = {}) {
         this.contextFactory = contextFactory;
-        for (const bus of this.buses) { try { bus.disconnect(); } catch {} }
-        this.buses.clear();
-        this.activeSources.clear();
-        this.ambientHandles.clear();
         this.context = null;
         this.masterGain = null;
         this.muted = false;
@@ -224,6 +220,10 @@ export class AudioController {
     destroy() {
         this.stopAll();
         this.destroyed = true;
+        for (const bus of this.buses) { try { bus.disconnect(); } catch {} }
+        this.buses.clear();
+        this.activeSources.clear();
+        this.ambientHandles.clear();
         if (this.context && typeof this.context.close === 'function') {
             try { this.context.close(); } catch { /* Audio is optional. */ }
         }
