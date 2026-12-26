@@ -78,7 +78,7 @@ export class LobbyAudio {
         document.removeEventListener('click',this.click,true);
         if(this.ambient)this.audio.stopAmbient(this.ambient);
         this.ambient=null;
-        if(this.bus){this.audio.setBusGain(this.bus,0);try{this.bus.disconnect();}catch{}}
+        if(this.bus){this.audio.setBusGain(this.bus,0);this.audio.disconnectBus?.(this.bus);}
         this.bus=null;
     }
 }
