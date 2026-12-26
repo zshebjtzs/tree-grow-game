@@ -42,6 +42,7 @@ test('Frontier clock is fixed and Campaign remains local-only without persistenc
     assert.equal(group(campaign,'clock'),undefined);
     assert.equal(group(campaign,'campaign-rules').fields.length,11);
     assert.deepEqual(campaign.playerModes,['human']);
+    assert.deepEqual(field(campaign,'red-control').options,[{value:'human',label:'人工'}]);
     assert.equal(field(campaign,'area-count').min,100);
     assert.equal(field(campaign,'area-count').disabled,true);
 });
