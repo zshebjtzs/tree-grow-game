@@ -190,3 +190,8 @@
 #menu-screen.home-hub .lobby-config-control{min-height:44px}
 #menu-screen.home-hub .lobby-config-checkbox{width:24px;height:24px}
 @media(max-width:390px){#menu-screen.home-hub .home-resume{grid-template-columns:56px minmax(0,1fr) auto}#menu-screen.home-hub .home-resume canvas{width:56px;height:44px}}
+
+#menu-screen.home-hub .home-resume[hidden]{display:none!important}
+#menu-screen.home-hub .home-resume-copy{min-width:0}
+#menu-screen.home-hub .home-resume-copy span{overflow-wrap:anywhere}
+#menu-screen.home-hub .home-resume-actions button[hidden]{display:none!important}
