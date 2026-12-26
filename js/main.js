@@ -2678,6 +2678,7 @@ function renderReplayPosition(snapshot, step) {
     replayTotalSteps.textContent = String(replaySession.totalSteps);
     replayProgress.max = String(replaySession.totalSteps);
     replayProgress.value = String(step);
+    window.dispatchEvent(new CustomEvent('treegrow:replay-position', { detail: { step, totalSteps: replaySession.totalSteps } }));
     replayFirstBtn.disabled = step === 0;
     replayPrevBtn.disabled = step === 0;
     replayNextBtn.disabled = step >= replaySession.totalSteps;

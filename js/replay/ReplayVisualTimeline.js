@@ -26,6 +26,8 @@ if (canvas && progress) {
     let sideCodes = new Uint8Array();
     let totalSteps = 0;
     let currentStep = 0;
+    let densityCache = null;
+    let densityWidth = 0;
     let frame = 0;
     let observer = null;
 
@@ -51,7 +53,12 @@ if (canvas && progress) {
         context.lineWidth = 2;
         context.beginPath(); context.moveTo(1, center); context.lineTo(w - 1, center); context.stroke();
         if (totalSteps > 0) {
-            const density = buildReplayDensity(sideCodes, Math.max(1, Math.floor(w)));
+            const nextDensityWidth = Math.max(1, Math.floor(w));
+            if (!densityCache || densityWidth !== nextDensityWidth) {
+                densityCache = buildReplayDensity(sideCodes, nextDensityWidth);
+                densityWidth = nextDensityWidth;
+            }
+            const density = densityCache;
             for (let x = 0; x < density.length; x++) {
                 const flags = density[x];
                 if (!flags) continue;
@@ -95,10 +102,16 @@ if (canvas && progress) {
     });
     progress.addEventListener('input', syncFromProgress);
     progress.addEventListener('change', syncFromProgress);
+    window.addEventListener('treegrow:replay-position', event => {
+        currentStep = Number(event.detail?.step) || 0;
+        requestDraw();
+    });
     window.addEventListener('treegrow:replay-timeline-data', event => {
         const detail = event.detail || {};
         sideCodes = detail.sideCodes instanceof Uint8Array ? detail.sideCodes : new Uint8Array();
         totalSteps = Number(detail.totalSteps) || 0;
+        densityCache = null;
+        densityWidth = 0;
         syncFromProgress();
     });
     window.addEventListener('resize', requestDraw, { passive: true });
