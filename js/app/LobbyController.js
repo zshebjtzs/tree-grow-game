@@ -18,14 +18,8 @@ export class LobbyController{
   this.drawer=new LobbyConfigDrawer(root,{adapter:this.adapter,scene:this.scene,onStart:config=>this.#startMatch(config),audio:this.audio});
   this.saveCard=new LobbySaveCard(root,{adapter:this.adapter});
   this.pause=()=>this.#togglePause();this.reset=()=>this.scene.reset();
-  this.openConfig=e=>{e.preventDefault();e.stopImmediatePropagation();this.drawer.open();};
-  this.openLibrary=e=>{e.preventDefault();e.stopImmediatePropagation();this.adapter.openLibrary();};
-  this.resumeRecent=e=>{e.preventDefault();e.stopImmediatePropagation();this.#resumeMatch();};
-  this.replayRecent=e=>{e.preventDefault();e.stopImmediatePropagation();this.#replayRecent();};
-  root.querySelector('#new-game-btn')?.addEventListener('click',this.openConfig,true);
-  root.querySelector('#replay-menu-btn')?.addEventListener('click',this.openLibrary,true);
-  root.querySelector('#hub-resume-action')?.addEventListener('click',this.resumeRecent,true);
-  root.querySelector('#hub-replay-action')?.addEventListener('click',this.replayRecent,true);
+  this.navigationCapture=e=>this.#navigate(e);
+  root.addEventListener('click',this.navigationCapture,true);
   this.pauseButton?.addEventListener('click',this.pause);this.resetButton?.addEventListener('click',this.reset);
   this.rootObserver=new MutationObserver(()=>this.#visibility());this.rootObserver.observe(root,{attributes:true,attributeFilter:['hidden']});
   this.themeObserver=new MutationObserver(()=>this.#preferences());this.themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-reduce-motion']});
@@ -35,6 +29,23 @@ export class LobbyController{
   this.saveChange=()=>this.saveCard.refresh();this.screenChange=e=>{if(e.detail?.screen==='menu')this.saveCard.refresh();};
   window.addEventListener('treegrow:savechange',this.saveChange);window.addEventListener('treegrow:screenchange',this.screenChange);
   this.#preferences();this.#visibility();this.#stats(this.scene.model.getStats());this.saveCard.refresh();
+ }
+ async #navigate(event){
+  const button=event.target.closest?.('button,[role="button"]');if(!button||!this.root.contains(button))return;
+  const id=button.id;
+  let action=null,transition=true;
+  if(id==='new-game-btn'){action=()=>this.drawer.open();transition=false;}
+  else if(id==='replay-menu-btn'||id==='hub-library-shortcut')action=()=>this.adapter.openLibrary();
+  else if(id==='rules-menu-btn'||id==='hub-guide-shortcut')action=()=>this.adapter.openGuide();
+  else if(id==='hub-resume-action')action=()=>this.#resumeMatch();
+  else if(id==='hub-replay-action')action=()=>this.#replayRecent();
+  else if(id==='tutorial-menu-btn')action=()=>this.adapter.openTutorial();
+  else if(button.hasAttribute('data-open-about'))action=()=>this.adapter.openAbout();
+  else if(button.hasAttribute('data-open-settings'))action=()=>this.adapter.openSettings();
+  if(!action)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  try{if(transition)await this.#withViewTransition(action);else action();}
+  catch(error){if(id==='hub-resume-action'||id==='hub-replay-action')this.saveCard.showError(error);else console.error('大厅导航失败：',error);}
  }
  #togglePause(){if(this.drawer.opened||this.transitioning)return;this.userPaused=!this.userPaused;if(this.userPaused)this.scene.pause();else this.scene.resume();if(this.pauseButton){this.pauseButton.setAttribute('aria-pressed',String(this.userPaused));this.pauseButton.textContent=this.userPaused?'继续演示':'暂停演示';}}
  #tooltip(s){if(!this.tooltip)return;const n=s.hoverNodeId>=0?this.scene.model.nodes[s.hoverNodeId]:null;if(!n||!s.pointer){this.tooltip.hidden=true;return;}const side=n.side==='growth'?'生长方':'对方',kind=n.type==='root'?'根节点':n.type==='branch'?'分叉节点':n.type==='boundary'?'边界节点':'普通节点';this.tooltip.textContent=side+' · '+kind;this.tooltip.style.left=s.pointer.x+'px';this.tooltip.style.top=s.pointer.y+'px';this.tooltip.hidden=false;}
@@ -95,10 +106,7 @@ export class LobbyController{
   if(this.disposed)return;this.disposed=true;
   this.rootObserver?.disconnect();this.themeObserver?.disconnect();this.motion?.removeEventListener?.('change',this.motionChange);
   this.settingsUnsubscribe?.();window.removeEventListener('treegrow:savechange',this.saveChange);window.removeEventListener('treegrow:screenchange',this.screenChange);
-  this.root.querySelector('#new-game-btn')?.removeEventListener('click',this.openConfig,true);
-  this.root.querySelector('#replay-menu-btn')?.removeEventListener('click',this.openLibrary,true);
-  this.root.querySelector('#hub-resume-action')?.removeEventListener('click',this.resumeRecent,true);
-  this.root.querySelector('#hub-replay-action')?.removeEventListener('click',this.replayRecent,true);
+  this.root.removeEventListener('click',this.navigationCapture,true);
   this.pauseButton?.removeEventListener('click',this.pause);this.resetButton?.removeEventListener('click',this.reset);
   this.drawer.dispose();this.saveCard.dispose();this.audio.dispose();this.scene.dispose();
   this.root.classList.remove('lobby-camera-push','lobby-entering','lobby-config-open');
