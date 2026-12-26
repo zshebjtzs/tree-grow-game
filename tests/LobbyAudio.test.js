@@ -18,6 +18,7 @@ test('LobbyAudio prepares its bus from the shared unlock event and stays silent 
         muted: false,
         volume: 0.32,
         context: { state: 'running' },
+        async unlock() { return true; },
         createBus() { busCount++; return {}; },
         setBusGain() {},
         startAmbient() { ambientCount++; return {}; },
