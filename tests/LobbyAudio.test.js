@@ -17,7 +17,7 @@ test('LobbyAudio prepares its bus from the shared unlock event and stays silent 
     const audio = {
         muted: false,
         volume: 0.32,
-        context: { state: 'running' },
+        context: { state: 'suspended' },
         async unlock() { return true; },
         createBus() { busCount++; return {}; },
         setBusGain() {},
@@ -31,6 +31,7 @@ test('LobbyAudio prepares its bus from the shared unlock event and stays silent 
     try {
         const lobby = new LobbyAudio(audio, { storage: null });
         assert.equal(busCount, 0);
+        audio.context.state = 'running';
         windowTarget.dispatchEvent(new Event('treegrow:audio-unlocked'));
         assert.equal(busCount, 1);
         assert.equal(ambientCount, 1);
