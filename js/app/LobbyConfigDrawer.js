@@ -82,7 +82,7 @@ export class LobbyConfigDrawer {
         this.error.hidden=!message;
     }
     #click(event) {
-        if(event.target===this.layer)this.close();
+        if(event.target===this.layer||event.target.classList?.contains('lobby-config-backdrop'))this.close();
     }
     #keydown(event) {
         if(event.key==='Escape'){event.preventDefault();event.stopPropagation();if(!this.busy)this.close();return;}
