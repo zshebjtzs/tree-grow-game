@@ -96,7 +96,7 @@ export class LobbyController{
  async #resumeMatch(){
   if(this.transitioning)return;this.transitioning=true;
   try{await this.#withViewTransition(()=>this.adapter.resumeMatch());this.dispose();}
-  catch(error){this.transitioning=false;this.saveCard.showError(error);this.saveCard.refresh();}
+  catch(error){this.transitioning=false;this.saveCard.showError(error);}
  }
  async #replayRecent(){
   if(this.transitioning)return;this.transitioning=true;
