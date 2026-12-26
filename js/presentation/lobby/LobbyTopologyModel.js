@@ -19,8 +19,8 @@ const EDGES=Object.freeze([
 const PHASES=Object.freeze([{name:'seed',duration:3000},{name:'grow',duration:6500},{name:'contest',duration:6000},{name:'prune',duration:5000},{name:'reset',duration:1800}]);
 /** Presentation-only topology. It never reads or mutates real match state. */
 export class LobbyTopologyModel{
- constructor(){this.nodes=NODES;this.edges=EDGES;this.reset();}
- reset(){this.phaseIndex=0;this.phaseElapsed=0;this.turn=1;this.elapsed=0;this.phase='seed';this.phaseProgress=0;this.activeEdgeIndex=-1;}
+ constructor(){this.nodes=NODES;this.edges=EDGES;this.stats={nodeCount:NODES.length,edgeCount:EDGES.length,turn:1,phase:'seed'};this.reset();}
+ reset(){this.phaseIndex=0;this.phaseElapsed=0;this.turn=1;this.elapsed=0;this.phase='seed';this.phaseProgress=0;this.activeEdgeIndex=-1;this.stats.turn=1;this.stats.phase='seed';}
  update(deltaMs){
   if(!Number.isFinite(deltaMs)||deltaMs<=0)return;
   let remaining=deltaMs;this.elapsed+=remaining;
@@ -30,8 +30,8 @@ export class LobbyTopologyModel{
    if(this.phaseElapsed>=phase.duration){this.phaseIndex=(this.phaseIndex+1)%PHASES.length;this.phaseElapsed=0;if(PHASES[this.phaseIndex].name==='grow')this.turn++;}
   }
   const phase=PHASES[this.phaseIndex];this.phase=phase.name;this.phaseProgress=this.phaseElapsed/phase.duration;
-  this.activeEdgeIndex=this.phase==='grow'?Math.min(this.edges.length-1,Math.floor(this.phaseProgress*this.edges.length)):this.phase==='contest'?Math.floor((this.phaseProgress*.6+.2)*this.edges.length):-1;
+  this.activeEdgeIndex=this.phase==='grow'?Math.min(this.edges.length-1,Math.floor(this.phaseProgress*this.edges.length)):this.phase==='contest'?Math.floor((this.phaseProgress*.6+.2)*this.edges.length):-1;this.stats.turn=this.turn;this.stats.phase=this.phase;
  }
- getStats(){return {nodeCount:this.nodes.length,edgeCount:this.edges.length,turn:this.turn,phase:this.phase};}
+ getStats(){return this.stats;}
 }
 export {NODES as LOBBY_NODES,EDGES as LOBBY_EDGES};
