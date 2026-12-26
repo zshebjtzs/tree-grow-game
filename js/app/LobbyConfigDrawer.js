@@ -10,6 +10,14 @@ function dispatch(target, type='change') {
     if(!target)return;
     target.dispatchEvent(new Event(type,{bubbles:true}));
 }
+
+export function syncLobbyDrawerBusyState({startButton,cancelButton,closeButton,dialog},busy) {
+    const isBusy=Boolean(busy);
+    if(startButton){startButton.disabled=isBusy;startButton.textContent=isBusy?'正在准备对局…':'开始生长';}
+    if(cancelButton)cancelButton.disabled=isBusy;
+    if(closeButton)closeButton.disabled=isBusy;
+    dialog?.setAttribute('aria-busy',String(isBusy));
+}
 export class LobbyConfigDrawer {
     constructor(root,{adapter,scene,onStart=()=>{},audio=null}={}) {
         if(!root||!adapter||!scene)throw new TypeError('LobbyConfigDrawer 缺少依赖');
@@ -42,6 +50,9 @@ export class LobbyConfigDrawer {
         this.closeButton?.addEventListener('click',this.cancel);
         this.startButton?.addEventListener('click',this.start);
         this.#render();
+        // The lobby root survives controller disposal, so never trust stale DOM state.
+        this.setBusy(false);
+        this.#updateValidity();
     }
     open() {
         if(this.busy||this.opened)return;
@@ -75,10 +86,7 @@ export class LobbyConfigDrawer {
     commit(){this.confirmedState=this.adapter.getFormState();}
     setBusy(value) {
         this.busy=Boolean(value);
-        if(this.startButton){this.startButton.disabled=this.busy;this.startButton.textContent=this.busy?'正在准备对局…':'开始生长';}
-        if(this.cancelButton)this.cancelButton.disabled=this.busy;
-        if(this.closeButton)this.closeButton.disabled=this.busy;
-        this.dialog.setAttribute('aria-busy',String(this.busy));
+        syncLobbyDrawerBusyState(this,this.busy);
     }
     setError(message) {
         this.#setError(message);
@@ -271,6 +279,8 @@ export class LobbyConfigDrawer {
         this.confirmedState=this.adapter.getFormState();
     }
     dispose() {
+        // Reset persistent DOM even when close() is a no-op because the layer is hidden.
+        this.setBusy(false);
         this.close({restoreFocus:false});
         this.layer.removeEventListener('click',this.click);
         this.viewport?.removeEventListener('resize',this.viewportUpdate);
