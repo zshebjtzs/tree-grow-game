@@ -37,8 +37,8 @@ export class LobbyController{
   if(id==='new-game-btn'){action=()=>this.drawer.open();transition=false;}
   else if(id==='replay-menu-btn'||id==='hub-library-shortcut')action=()=>this.adapter.openLibrary();
   else if(id==='rules-menu-btn'||id==='hub-guide-shortcut')action=()=>this.adapter.openGuide();
-  else if(id==='hub-resume-action')action=()=>this.#resumeMatch();
-  else if(id==='hub-replay-action')action=()=>this.#replayRecent();
+  else if(id==='hub-resume-action'){action=()=>this.#resumeMatch();transition=false;}
+  else if(id==='hub-replay-action'){action=()=>this.#replayRecent();transition=false;}
   else if(id==='tutorial-menu-btn')action=()=>this.adapter.openTutorial();
   else if(button.hasAttribute('data-open-about'))action=()=>this.adapter.openAbout();
   else if(button.hasAttribute('data-open-settings'))action=()=>this.adapter.openSettings();
