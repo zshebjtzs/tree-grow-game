@@ -12,6 +12,7 @@
 <header class="home-header">
 <a class="home-wordmark" href="#" aria-label="生长树主页"><img class="brand-logo" alt=""><span>生长树：图论<small>TreeGrow · Graph Theory</small></span></a>
 <nav class="home-nav" aria-label="主导航">
+<button id="lobby-audio-toggle" type="button" aria-pressed="false" aria-label="关闭大厅音效" title="关闭大厅音效">♫</button>
 <button id="replay-menu-btn" type="button" title="存档与回放"><span aria-hidden="true">↗</span><span class="lobby-sr-only">存档与回放</span></button>
 <button id="rules-menu-btn" type="button" title="游戏指南"><span aria-hidden="true">⌘</span><span class="lobby-sr-only">游戏指南</span></button>
 <button type="button" data-open-about title="关于项目"><span aria-hidden="true">ⓘ</span><span class="lobby-sr-only">关于项目</span></button>
@@ -30,9 +31,21 @@
 <div class="home-footnote"><span>本地运行</span><span>无需联网</span><span>图结构策略</span></div>
 </div></div>
 <footer class="home-footer">
-<div class="home-resume"><span class="home-footer-index">最近对局</span><div class="home-resume-copy"><strong id="hub-resume-title">尚无可恢复对局</strong><span id="hub-resume-description">从本地自动存档恢复上一场对局，或导入已有记录。</span></div><button id="hub-resume-action" type="button" disabled>继续生长 <b>→</b></button><button id="continue-game-btn" class="home-continue-proxy" type="button" disabled>继续游戏</button></div>
+<div id="lobby-save-card" class="home-resume" hidden><canvas id="lobby-save-preview" width="176" height="72" aria-hidden="true"></canvas><div class="home-resume-copy"><strong id="hub-resume-title">尚无可恢复对局</strong><span id="hub-resume-description">从本地自动存档恢复上一场对局，或导入已有记录。</span></div><div class="home-resume-actions"><button id="hub-resume-action" type="button">继续生长 <b>→</b></button><button id="hub-replay-action" type="button" hidden>回放 ↗</button></div><button id="continue-game-btn" class="home-continue-proxy" type="button" disabled>继续游戏</button><p id="lobby-save-error" role="status" hidden></p></div>
 <div class="home-footer-links"><button id="hub-library-shortcut" type="button">存档与回放 ↗</button><button id="hub-guide-shortcut" type="button">游戏指南 ↗</button><button id="tutorial-menu-btn" type="button">交互教程 ↗</button></div>
 </footer>
+<div id="lobby-config-layer" class="lobby-config-layer" hidden>
+<div class="lobby-config-backdrop" aria-hidden="true"></div>
+<aside id="lobby-config-drawer" class="lobby-config-drawer" role="dialog" aria-modal="true" aria-labelledby="lobby-config-title" tabindex="-1">
+<header class="lobby-config-header"><div><p class="lobby-config-eyebrow">MATCH INITIALIZATION</p><h2 id="lobby-config-title">配置生长条件</h2><p>选择模式，再调整本局地图、双方控制与规则参数。</p></div><button id="lobby-config-close" type="button" aria-label="关闭配置抽屉">×</button></header>
+<div class="lobby-config-scroll">
+<section class="lobby-mode-section" aria-labelledby="lobby-mode-heading"><div class="lobby-config-section-heading"><h3 id="lobby-mode-heading">选择游戏模式</h3><span>MODE</span></div><div id="lobby-mode-list" class="lobby-mode-list"></div></section>
+<div class="lobby-config-selected-mode"><div><span>当前模式</span><h3 id="lobby-config-mode-title">经典模式</h3></div><p id="lobby-config-mode-description"></p></div>
+<div id="lobby-config-fields" class="lobby-config-fields"></div>
+<p id="lobby-config-error" class="lobby-config-error" role="alert" hidden></p>
+</div>
+<footer class="lobby-config-footer"><button id="lobby-config-cancel" type="button">取消</button><button id="lobby-config-start" type="button">开始生长</button></footer>
+</aside></div>
 <div id="lobby-tooltip" class="lobby-tooltip" role="status" hidden></div>
 <div class="lobby-scene-access"><button id="lobby-scene-pause" type="button" aria-pressed="false">暂停演示</button><button id="lobby-scene-reset" type="button">重置演示</button></div>
 </section>
