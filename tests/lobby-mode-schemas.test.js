@@ -49,8 +49,17 @@ test('Frontier clock is fixed and Campaign remains local-only without persistenc
 
 test('clock custom controls depend on both the clock toggle and custom preset',()=>{
     const schema=getLobbyModeSchema(mode('classic',{clock:true}));
-    assert.deepEqual(field(schema,'clock-minutes').visibleWhen.all,[
+    const expected=[
         {targetId:'clock-enabled-input',checked:true},
         {targetId:'clock-preset-select',value:'custom'}
-    ]);
+    ];
+    for(const id of ['clock-minutes','clock-seconds','clock-increment']){
+        assert.deepEqual(field(schema,id).visibleWhen.all,expected,`${id} must require an enabled custom clock`);
+    }
+    const campaign=getLobbyModeSchema(mode('campaign',{clock:false},null));
+    for(const id of ['red-control','blue-control']){
+        assert.deepEqual(field(campaign,id).options,[{value:'human',label:'人工'}]);
+    }
+    const aiMode=getLobbyModeSchema(mode('classic',{clock:true}));
+    assert.deepEqual(field(aiMode,'blue-control').options,field(aiMode,'red-control').options);
 });
