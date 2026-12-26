@@ -1,0 +1,232 @@
+import { getLobbyModeSchema, AI_LEVELS } from '../presentation/lobby/LobbyModeSchemas.js';
+
+function make(tag, className, text) {
+    const element=document.createElement(tag);
+    if(className)element.className=className;
+    if(text!==undefined)element.textContent=String(text);
+    return element;
+}
+function dispatch(target, type='change') {
+    if(!target)return;
+    target.dispatchEvent(new Event(type,{bubbles:true}));
+}
+export class LobbyConfigDrawer {
+    constructor(root,{adapter,scene,onStart=()=>{},audio=null}={}) {
+        if(!root||!adapter||!scene)throw new TypeError('LobbyConfigDrawer 缺少依赖');
+        this.root=root;this.adapter=adapter;this.scene=scene;this.onStart=onStart;this.audio=audio;
+        this.layer=root.querySelector('#lobby-config-layer');
+        this.dialog=root.querySelector('#lobby-config-drawer');
+        this.modeList=root.querySelector('#lobby-mode-list');
+        this.fieldsHost=root.querySelector('#lobby-config-fields');
+        this.error=root.querySelector('#lobby-config-error');
+        this.startButton=root.querySelector('#lobby-config-start');
+        this.cancelButton=root.querySelector('#lobby-config-cancel');
+        this.closeButton=root.querySelector('#lobby-config-close');
+        if(!this.layer||!this.dialog||!this.modeList||!this.fieldsHost)throw new Error('大厅配置抽屉缺少必要 DOM');
+        this.modes=adapter.getAvailableModes();
+        this.selectedModeId=adapter.getFormState()['mode-select']||this.modes[0]?.id||'classic';
+        this.confirmedState=adapter.getFormState();
+        this.returnFocus=null;this.busy=false;this.opened=false;
+        this.click=e=>this.#click(e);this.keydown=e=>this.#keydown(e);
+        this.change=e=>this.#change(e);
+        this.cancel=()=>this.close();
+        this.start=()=>this.#start();
+        this.layer.addEventListener('click',this.click);
+        this.dialog.addEventListener('change',this.change);
+        this.dialog.addEventListener('input',this.change);
+        this.cancelButton?.addEventListener('click',this.cancel);
+        this.closeButton?.addEventListener('click',this.cancel);
+        this.startButton?.addEventListener('click',this.start);
+        this.#render();
+    }
+    open() {
+        if(this.busy||this.opened)return;
+        this.returnFocus=document.activeElement;
+        this.adapter.applyFormState(this.confirmedState);
+        this.selectedModeId=this.adapter.getFormState()['mode-select']||this.selectedModeId;
+        this.#render();
+        this.layer.hidden=false;this.opened=true;
+        this.root.classList.add('lobby-config-open');
+        this.scene.setSpeed(.25);this.scene.setDimmed(true);
+        document.addEventListener('keydown',this.keydown,true);
+        this.dialog.focus();
+        this.audio?.play('drawer-open');
+    }
+    close({commit=false,restoreFocus=true}={}) {
+        if(!this.opened)return;
+        if(commit)this.confirmedState=this.adapter.getFormState();
+        else this.adapter.applyFormState(this.confirmedState);
+        this.opened=false;this.layer.hidden=true;this.root.classList.remove('lobby-config-open');
+        this.scene.setSpeed(1);this.scene.setDimmed(false);
+        document.removeEventListener('keydown',this.keydown,true);
+        this.#setError('');
+        if(restoreFocus)this.returnFocus?.focus?.();
+        this.audio?.play('drawer-close');
+    }
+    commit(){this.confirmedState=this.adapter.getFormState();}
+    setBusy(value) {
+        this.busy=Boolean(value);
+        if(this.startButton){this.startButton.disabled=this.busy;this.startButton.textContent=this.busy?'正在准备对局…':'开始生长';}
+        if(this.cancelButton)this.cancelButton.disabled=this.busy;
+        if(this.closeButton)this.closeButton.disabled=this.busy;
+        this.dialog.setAttribute('aria-busy',String(this.busy));
+    }
+    setError(message) {
+        this.#setError(message);
+        if(message)this.error?.scrollIntoView?.({block:'nearest'});
+    }
+    #setError(message) {
+        if(!this.error)return;
+        this.error.textContent=message||'';
+        this.error.hidden=!message;
+    }
+    #click(event) {
+        if(event.target===this.layer)this.close();
+    }
+    #keydown(event) {
+        if(event.key==='Escape'){event.preventDefault();event.stopPropagation();if(!this.busy)this.close();return;}
+        if(event.key!=='Tab')return;
+        const focusable=[...this.dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(el=>!el.closest('[hidden]'));
+        if(!focusable.length){event.preventDefault();this.dialog.focus();return;}
+        const first=focusable[0],last=focusable[focusable.length-1];
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    }
+    #change(event) {
+        const control=event.target.closest('[data-lobby-target]');
+        if(!control)return;
+        const targetId=control.dataset.lobbyTarget,target=document.getElementById(targetId);
+        if(!target)return;
+        if(control.dataset.lobbyType==='range') {
+            const options=JSON.parse(control.dataset.lobbyOptions||'[]');
+            const option=options[Number(control.value)];
+            if(option)target.value=option.value;
+        } else if(target.type==='checkbox') target.checked=control.checked;
+        else target.value=control.value;
+        dispatch(target,event.type==='input'?'input':'change');
+        if(targetId==='mode-select')this.selectedModeId=target.value;
+        if(targetId==='area-count-input')this.adapter.syncModeFields();
+        if(targetId==='red-control-select'||targetId==='blue-control-select')this.adapter.syncPlayerFields();
+        if(targetId==='clock-enabled-input'||targetId==='clock-preset-select')this.adapter.syncClockFields();
+        this.#syncControlValues();
+        this.#syncVisibility();
+        if(targetId==='mode-select')this.#render();
+        this.#setError('');
+    }
+    #render() {
+        const selected=this.adapter.getAvailableModes().find(mode=>mode.id===this.selectedModeId)||this.modes[0];
+        if(!selected)return;
+        this.selectedModeId=selected.id;
+        this.modeList.replaceChildren();
+        for(const mode of this.modes) {
+            const button=make('button','lobby-mode-choice');
+            button.type='button';button.dataset.modeId=mode.id;button.setAttribute('aria-pressed',String(mode.id===selected.id));
+            const name=make('strong','',mode.name),description=make('small','',mode.description);
+            const tags=make('span','lobby-mode-tags');
+            tags.textContent=[mode.aiProviderId?'人机':'本地双人',mode.capabilities.clock?'棋钟':null,mode.capabilities.persistence?'存档':null,mode.capabilities.replay?'回放':null].filter(Boolean).join(' · ');
+            button.append(name,description,tags);
+            button.addEventListener('click',()=>this.#selectMode(mode.id));
+            this.modeList.append(button);
+        }
+        const schema=getLobbyModeSchema(selected);
+        const title=this.dialog.querySelector('#lobby-config-mode-title');
+        const description=this.dialog.querySelector('#lobby-config-mode-description');
+        if(title)title.textContent=schema.title;
+        if(description)description.textContent=schema.description;
+        this.fieldsHost.replaceChildren();
+        for(const group of schema.groups) {
+            const section=make('section','lobby-config-group');section.dataset.groupId=group.id;
+            const heading=make('div','lobby-config-group-heading');
+            heading.append(make('h3','',group.title),make('p','',group.description));
+            const grid=make('div','lobby-config-field-grid');
+            for(const field of group.fields)grid.append(this.#renderField(field));
+            section.append(heading,grid);this.fieldsHost.append(section);
+        }
+        this.#syncControlValues();this.#syncVisibility();
+    }
+    #selectMode(modeId) {
+        this.adapter.setMode(modeId);this.selectedModeId=modeId;
+        this.adapter.syncModeFields();this.#render();this.audio?.play('mode-change');
+    }
+    #renderField(field) {
+        const wrapper=make('label','lobby-config-field');wrapper.dataset.fieldId=field.id;
+        const caption=make('span','lobby-config-field-label',field.label);wrapper.append(caption);
+        if(field.type==='note') {
+            wrapper.classList.add('lobby-config-note');wrapper.append(make('strong','',field.text));return wrapper;
+        }
+        const control=field.type==='select'?make('select','lobby-config-control')
+            :make('input','lobby-config-control');
+        control.dataset.lobbyTarget=field.targetId;control.dataset.lobbyType=field.type;
+        control.id='lobby-field-'+field.id;
+        if(field.type==='select') {
+            let options=field.options||[];
+            if(field.optionsFromTarget) {
+                const source=document.getElementById(field.targetId);
+                options=source?[...source.options].map(o=>({value:o.value,label:o.textContent})):options;
+            }
+            for(const option of options){const item=make('option','',option.label);item.value=option.value;control.append(item);}
+        } else if(field.type==='range') {
+            control.type='range';control.min='0';control.max=String((field.options||AI_LEVELS).length-1);control.step='1';
+            control.dataset.lobbyOptions=JSON.stringify(field.options||AI_LEVELS);
+        } else if(field.type==='checkbox') {
+            control.type='checkbox';control.className='lobby-config-checkbox';
+        } else {
+            control.type='number';for(const key of ['min','max','step','placeholder'])if(field[key]!==undefined)control[key]=String(field[key]);
+        }
+        if(field.disabled)control.disabled=true;
+        wrapper.htmlFor=control.id;wrapper.append(control);
+        if(field.type==='range') {
+            const value=make('strong','lobby-config-range-value');value.dataset.rangeValue=field.id;wrapper.append(value);
+        }
+        if(field.hint)wrapper.append(make('small','lobby-config-field-hint',field.hint));
+        return wrapper;
+    }
+    #syncControlValues() {
+        for(const control of this.fieldsHost.querySelectorAll('[data-lobby-target]')) {
+            const target=document.getElementById(control.dataset.lobbyTarget);if(!target)continue;
+            if(control.dataset.lobbyType==='range') {
+                const options=JSON.parse(control.dataset.lobbyOptions||'[]');
+                const index=Math.max(0,options.findIndex(o=>o.value===target.value));
+                control.value=String(index);
+                const value=this.fieldsHost.querySelector('[data-range-value="'+control.closest('[data-field-id]')?.dataset.fieldId+'"]');
+                if(value){const option=options[index];value.textContent=option?option.label+' · 搜索深度 '+option.depth:'—';}
+            } else if(target.type==='checkbox')control.checked=target.checked;
+            else {
+                if(control.tagName==='SELECT'&&control.optionsFromTarget!==false&&control.value!==target.value&&![...control.options].some(o=>o.value===target.value)){
+                    const option=make('option','',target.value);option.value=target.value;control.append(option);
+                }
+                control.value=target.value;
+            }
+        }
+    }
+    #syncVisibility() {
+        for(const wrapper of this.fieldsHost.querySelectorAll('[data-field-id]')) {
+            const mode=getLobbyModeSchema(this.modes.find(m=>m.id===this.selectedModeId));
+            const field=mode.groups.flatMap(g=>g.fields).find(f=>f.id===wrapper.dataset.fieldId);
+            if(!field?.visibleWhen){wrapper.hidden=false;continue;}
+            const target=document.getElementById(field.visibleWhen.targetId);
+            const visible=field.visibleWhen.checked!==undefined?Boolean(target?.checked)===field.visibleWhen.checked:target?.value===field.visibleWhen.value;
+            wrapper.hidden=!visible;
+        }
+    }
+    async #start() {
+        if(this.busy)return;
+        this.#setError('');
+        let config;
+        try{config=this.adapter.validateNewMatch();}
+        catch(error){this.#setError(error?.message||'配置无效，请检查输入。');return;}
+        this.setBusy(true);this.audio?.play('start-confirm');
+        try{await this.onStart(config);}
+        catch(error){this.setBusy(false);this.#setError(error?.message||'无法启动对局，请检查配置。');return;}
+        this.confirmedState=this.adapter.getFormState();
+    }
+    dispose() {
+        this.close({restoreFocus:false});
+        this.layer.removeEventListener('click',this.click);
+        this.dialog.removeEventListener('change',this.change);
+        this.dialog.removeEventListener('input',this.change);
+        this.cancelButton?.removeEventListener('click',this.cancel);
+        this.closeButton?.removeEventListener('click',this.cancel);
+        this.startButton?.removeEventListener('click',this.start);
+    }
+}
