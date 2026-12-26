@@ -27,6 +27,10 @@ export class LobbyConfigDrawer {
         this.selectedModeId=adapter.getFormState()['mode-select']||this.modes[0]?.id||'classic';
         this.confirmedState=adapter.getFormState();
         this.returnFocus=null;this.busy=false;this.opened=false;
+        this.viewport=globalThis.visualViewport||null;
+        this.viewportUpdate=()=>this.#updateViewport();
+        this.viewport?.addEventListener('resize',this.viewportUpdate);
+        this.viewport?.addEventListener('scroll',this.viewportUpdate);
         this.click=e=>this.#click(e);this.keydown=e=>this.#keydown(e);
         this.change=e=>this.#change(e);
         this.cancel=()=>this.close();
@@ -47,6 +51,7 @@ export class LobbyConfigDrawer {
         this.selectedModeId=this.adapter.getFormState()['mode-select']||this.selectedModeId;
         this.#render();
         this.layer.hidden=false;this.opened=true;
+        this.#updateViewport();
         this.dialog.getBoundingClientRect();
         this.root.classList.add('lobby-config-open');
         this.scene.setSpeed(.25);this.scene.setDimmed(true);
@@ -82,6 +87,13 @@ export class LobbyConfigDrawer {
         if(!this.error)return;
         this.error.textContent=message||'';
         this.error.hidden=!message;
+    }
+    #updateViewport() {
+        if(!this.viewport)return;
+        const layoutHeight=globalThis.innerHeight||document.documentElement.clientHeight;
+        this.root.style.setProperty('--lobby-layout-height',layoutHeight+'px');
+        this.root.style.setProperty('--lobby-viewport-height',Math.max(240,this.viewport.height)+'px');
+        this.root.style.setProperty('--lobby-viewport-offset',Math.max(0,this.viewport.offsetTop)+'px');
     }
     #click(event) {
         if(event.target===this.layer||event.target.classList?.contains('lobby-config-backdrop')){this.close();return;}
@@ -256,6 +268,8 @@ export class LobbyConfigDrawer {
     dispose() {
         this.close({restoreFocus:false});
         this.layer.removeEventListener('click',this.click);
+        this.viewport?.removeEventListener('resize',this.viewportUpdate);
+        this.viewport?.removeEventListener('scroll',this.viewportUpdate);
         this.dialog.removeEventListener('change',this.change);
         this.dialog.removeEventListener('input',this.change);
         this.cancelButton?.removeEventListener('click',this.cancel);
