@@ -14,7 +14,7 @@ export class LobbyAppAdapter {
     startNewMatch(config){return this.api.startNewMatch(config);}
     enterGame(){return this.api.enterGame();}
     cancelPreparedMatch(){return this.api.cancelPreparedMatch?.();}
-    resumeMatch(){return this.api.resumeMatch();}
+    resumeMatch(cameraTarget=null){return this.api.resumeMatch(cameraTarget);}
     openRecentReplay(){return this.api.openRecentReplay();}
     getRecentSaveSummary(){return this.api.getRecentSaveSummary();}
     openLibrary(){return this.api.openLibrary();}

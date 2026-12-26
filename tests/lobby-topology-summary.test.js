@@ -1,0 +1,3 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { getTopologyBoundsCenter } from '../js/presentation/lobby/TopologySummary.js';
+test('camera target is the bounds center of live nodes only',()=>{assert.deepEqual(getTopologyBoundsCenter([{x:10,y:20,isDestroyed:false},{x:90,y:80,isDestroyed:false},{x:1000,y:1000,isDestroyed:true}]),{x:50,y:50});});
+test('empty topology falls back to map center',()=>{assert.deepEqual(getTopologyBoundsCenter([],{width:2000,height:1000}),{x:1000,y:500});});

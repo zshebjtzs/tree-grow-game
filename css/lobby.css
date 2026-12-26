@@ -228,3 +228,33 @@
 #menu-screen.home-hub .home-primary-action b{transition:transform .24s ease}
 @media(prefers-reduced-motion:reduce){#menu-screen.home-hub .home-primary-action b{transition:none!important}}
 :root[data-reduce-motion="true"] #menu-screen.home-hub .home-primary-action b{transition:none!important}
+
+/* Stage 2: compact advanced settings, resilient transitions and accessible topology controls. */
+#menu-screen.home-hub .lobby-config-drawer{width:min(440px,100%)}
+#menu-screen.home-hub .lobby-config-group-advanced{border:1px solid var(--lobby-border);margin:0 0 12px;background:color-mix(in srgb,var(--lobby-bg) 48%,transparent)}
+#menu-screen.home-hub .lobby-config-group-advanced>.lobby-config-group-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;margin:0;padding:10px 12px;cursor:pointer;list-style:none}
+#menu-screen.home-hub .lobby-config-group-advanced>.lobby-config-group-heading::-webkit-details-marker{display:none}
+#menu-screen.home-hub .lobby-config-group-advanced>.lobby-config-group-heading:after{content:"＋";color:var(--lobby-growth);font:16px var(--home-data)}
+#menu-screen.home-hub .lobby-config-group-advanced[open]>.lobby-config-group-heading:after{content:"−"}
+#menu-screen.home-hub .lobby-config-group-advanced>.lobby-config-group-heading h3{margin:0;font:600 13px var(--home-display)}
+#menu-screen.home-hub .lobby-config-group-advanced>.lobby-config-group-heading p{margin:0;max-width:58%;text-align:right;font-size:9px}
+#menu-screen.home-hub .lobby-config-group-advanced>.lobby-config-field-grid{padding:0 12px 14px}
+#menu-screen.home-hub .lobby-config-group-advanced>.lobby-config-group-heading:focus-visible{outline:2px solid var(--lobby-frontier);outline-offset:2px}
+#menu-screen.home-hub .lobby-scene-access .lobby-topology-keyboard{margin-top:6px}
+#menu-screen.home-hub .lobby-topology-keyboard>summary{cursor:pointer;padding:8px 10px}
+#menu-screen.home-hub .lobby-topology-keyboard #lobby-topology-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:220px;overflow:auto;padding:4px}
+#menu-screen.home-hub .lobby-topology-keyboard button{min-height:44px;padding:7px;border:1px solid var(--lobby-border);background:var(--lobby-bg);color:var(--lobby-text);font:10px var(--home-text);text-align:left}
+#menu-screen.home-hub .lobby-topology-keyboard button:focus-visible{outline:2px solid var(--lobby-frontier);outline-offset:2px}
+#menu-screen.home-hub .lobby-transition-flux{position:absolute;z-index:3;inset:0;pointer-events:none;opacity:0;background-image:radial-gradient(circle,rgba(222,246,190,.95) 0 1.5px,transparent 2.5px),radial-gradient(circle,rgba(222,246,190,.75) 0 1px,transparent 2px),radial-gradient(circle,rgba(240,190,135,.85) 0 1.3px,transparent 2.4px);background-size:19% 23%,27% 31%,23% 19%;background-position:12% 20%,38% 75%,68% 32%;background-repeat:repeat}
+#menu-screen.home-hub.lobby-match-transition .lobby-transition-flux{animation:lobby-flux-collapse .62s cubic-bezier(.2,.7,.2,1) both}
+@keyframes lobby-flux-collapse{0%{opacity:0;transform:scale(1);filter:blur(0)}24%{opacity:.85}100%{opacity:0;transform:scale(.16);filter:blur(2px)}}
+#menu-screen.home-hub.lobby-returning .home-stage,#menu-screen.home-hub.lobby-returning .home-footer,#menu-screen.home-hub.lobby-returning .home-header{animation:lobby-return-in .3s ease-out both}
+@keyframes lobby-return-in{from{opacity:0}to{opacity:1}}
+#menu-screen.home-hub .lobby-tooltip{background:var(--lobby-surface);color:var(--lobby-text);border-color:var(--lobby-frontier);font-size:12px}
+#menu-screen.home-hub .lobby-scene-access button{min-height:44px}
+@media(max-width:760px){#menu-screen.home-hub .lobby-config-drawer{width:100%;height:88dvh}#menu-screen.home-hub .lobby-topology-keyboard #lobby-topology-controls{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){#menu-screen.home-hub.lobby-match-transition .lobby-transition-flux,#menu-screen.home-hub.lobby-returning .home-stage,#menu-screen.home-hub.lobby-returning .home-footer,#menu-screen.home-hub.lobby-returning .home-header{animation:none!important;opacity:1!important}}
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-match-transition .lobby-transition-flux,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-returning .home-stage,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-returning .home-footer,
+:root[data-reduce-motion="true"] #menu-screen.home-hub.lobby-returning .home-header{animation:none!important;opacity:1!important}

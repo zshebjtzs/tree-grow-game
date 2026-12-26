@@ -1,5 +1,5 @@
 function drawPreview(canvas,summary) {
-    const width=canvas.clientWidth||176,height=canvas.clientHeight||72,dpr=Math.min(2,globalThis.devicePixelRatio||1);
+    const width=canvas.clientWidth||176,height=canvas.clientHeight||72,dpr=Math.min(width<=760?1.5:2,globalThis.devicePixelRatio||1);
     canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
     const ctx=canvas.getContext('2d');if(!ctx)return;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
@@ -21,9 +21,10 @@ export class LobbySaveCard {
         this.title=root.querySelector('#hub-resume-title');this.description=root.querySelector('#hub-resume-description');
         this.resumeButton=root.querySelector('#hub-resume-action');this.replayButton=root.querySelector('#hub-replay-action');
         this.error=root.querySelector('#lobby-save-error');
+        this.resizeObserver=typeof ResizeObserver==='function'&&this.canvas?new ResizeObserver(()=>{if(this.lastSummary)drawPreview(this.canvas,this.lastSummary);}):null;this.resizeObserver?.observe(this.canvas);
     }
     refresh() {
-        const summary=this.adapter.getRecentSaveSummary();
+        const summary=this.adapter.getRecentSaveSummary();this.lastSummary=summary;
         if(!summary){if(this.card)this.card.hidden=true;return null;}
         if(this.card)this.card.hidden=false;
         if(this.title)this.title.textContent=summary.modeName+' · '+(summary.gamePhase==='selectBlue'?'等待蓝方部署':'进行中');
@@ -35,4 +36,5 @@ export class LobbySaveCard {
         return summary;
     }
     showError(error){if(this.error){this.error.textContent=error?.message||'无法打开最近对局。';this.error.hidden=false;}}
+    dispose(){this.resizeObserver?.disconnect();this.resizeObserver=null;this.lastSummary=null;}
 }

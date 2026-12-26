@@ -19,14 +19,14 @@ const playerGroup = (difficultyLevels = AI_LEVELS, supportsAI = true) => {
     });
 };
 const mapGroup = modeId => ({
-    id: 'map', title: '地图生成', description: '区域数量与种子共同决定地图；种子留空时自动生成。',
+    id: 'map', title: '地图生成', advanced: true, description: '区域数量与种子共同决定地图；种子留空时自动生成。',
     fields: [
         { id:'area-count', label:'区域数量', type:'number', targetId:'area-count-input', min: modeId==='campaign'?100:20, max:100, step:1, disabled:modeId==='campaign', hint:modeId==='campaign'?'战役模式使用 100 个区域。': '支持 20–100 个区域。' },
         { id:'map-seed', label:'地图种子', type:'seed', targetId:'generation-seed-input', min:0, max:4294967295, step:1, placeholder:'留空则随机生成', hint:'相同种子与区域数量将复现相同地图。' }
     ]
 });
 const clockGroup = modeId => ({
-    id:'clock', title:'棋钟', description: modeId==='frontier'?'边境争夺使用固定 1 分钟整局棋钟及每回合 4 秒决策时限。':'棋钟可选；AI 思考不消耗玩家时间。',
+    id:'clock', title:'棋钟', advanced:true, description: modeId==='frontier'?'边境争夺使用固定 1 分钟整局棋钟及每回合 4 秒决策时限。':'棋钟可选；AI 思考不消耗玩家时间。',
     fields: modeId==='frontier'
         ? [{id:'frontier-clock-note',label:'固定计时规则',type:'note',text:'整局 1:00 + 0 秒 · 每回合 4 秒决策时限'}]
         : [
@@ -38,7 +38,7 @@ const clockGroup = modeId => ({
         ]
 });
 const campaignGroup = () => ({
-    id:'campaign-rules',title:'战役规则参数',description:'这些数值沿用现有战役模式配置，不在大厅另建规则。',
+    id:'campaign-rules',title:'战役规则参数',advanced:true,description:'这些数值沿用现有战役模式配置，不在大厅另建规则。',
     fields:[
         {id:'campaign-thorn',label:'《荆棘》成本',type:'number',targetId:'campaign-cost-thorn',min:0,max:999,step:1,placeholder:'未配置'},
         {id:'campaign-zone',label:'《禁区》成本',type:'number',targetId:'campaign-cost-forbidden-zone',min:0,max:999,step:1,placeholder:'未配置'},
@@ -55,7 +55,7 @@ const campaignGroup = () => ({
 });
 const modeRuleGroup = modeId => {
     if (modeId==='quick'||modeId==='frontier') return {
-        id:'mode-rules',title:'模式规则',description:'堡垒上限范围由当前地图规模动态计算。',
+        id:'mode-rules',title:'模式规则',advanced:true,description:'堡垒上限范围由当前地图规模动态计算。',
         fields:[{id:'max-fortresses',label:'每方堡垒数量上限',type:'select',targetId:'max-fortresses-select',optionsFromTarget:true}]
     };
     if (modeId==='campaign') return campaignGroup();
