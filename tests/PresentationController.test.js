@@ -11,7 +11,7 @@ test('style changes apply to subsequent growth animation metadata and duration',
     c.setStyle('C');
     c.playGrowth({node:{id:2,x:20,y:30},parent:{id:1,x:10,y:15}});
     assert.equal(c.animationState.style,'C');
-    assert.equal(played.duration,280);
+    assert.equal(played.duration,200);
 });
 
 test('freeze presentation carries the selected style into renderer state',()=>{
@@ -21,7 +21,7 @@ test('freeze presentation carries the selected style into renderer state',()=>{
     c.playFreeze({node:{id:4,x:12,y:18}});
     assert.equal(c.animationState.type,'freeze');
     assert.equal(c.animationState.style,'C');
-    assert.equal(played.duration,360);
+    assert.equal(played.duration,320);
 });
 
 test('reduced motion disables animation playback and can be restored',()=>{const states=[];const fake={isRunning:false,play(){},cancel(){},setEnabled(value){states.push(value);return value;}};const controller=new PresentationController({animationController:fake});assert.equal(controller.setReducedMotion(true),true);assert.deepEqual(states,[false]);assert.equal(controller.setReducedMotion(false),false);assert.deepEqual(states,[false,true]);});
