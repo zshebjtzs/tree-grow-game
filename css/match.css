@@ -444,3 +444,14 @@
  #game-screen .hud-group[data-hud-group="match"] .map-seed-chip { display:none; }
  #game-screen .hud-group[data-hud-group="action"] .threat-chip { max-width:190px; overflow:hidden; text-overflow:ellipsis; }
 }
+
+#game-screen .workspace-empty::before {
+    content:""; display:block; width:64px; height:40px; margin:0 0 7px;
+    background:
+      radial-gradient(circle at 12px 29px, #9ab8aa 0 2px, transparent 3px),
+      radial-gradient(circle at 32px 8px, #9ab8aa 0 2px, transparent 3px),
+      radial-gradient(circle at 52px 29px, #9ab8aa 0 2px, transparent 3px),
+      linear-gradient(151deg, transparent 47%, rgba(139,211,183,.45) 48% 50%, transparent 51%) 0 0/64px 40px,
+      linear-gradient(29deg, transparent 47%, rgba(139,211,183,.45) 48% 50%, transparent 51%) 0 0/64px 40px;
+    opacity:.55;
+}
