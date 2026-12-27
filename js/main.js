@@ -27,7 +27,7 @@ import { PresentationController } from './presentation/PresentationController.js
 import { createCombatEvent } from './presentation/CombatEvent.js';
 import { ClassicCombatEventPresenter } from './presentation/ClassicCombatEventPresenter.js';
 import { RuleEventPresenterRegistry } from './presentation/RuleEventPresenterRegistry.js';
-import { getCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
+import { getMatchCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
 import { normalizeAnimationStyle } from './presentation/AnimationStyle.js';
 import { AudioController } from './presentation/AudioController.js';
 import { MatchTracker } from './game/MatchTracker.js';
@@ -1353,7 +1353,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         updateUI();
         presentation.playCombat({
             event: combatEvent,
-            duration: getCombatAnimationDurationMs(nodesToDelete.length),
+            duration: getMatchCombatAnimationDurationMs(nodesToDelete.length),
             onComplete: finishCombat
         });
     };
