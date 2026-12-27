@@ -99,7 +99,7 @@
     background:radial-gradient(ellipse at 50% 44%,rgba(42,92,82,.22),transparent 58%),linear-gradient(145deg,rgba(13,24,34,.96),rgba(18,31,43,.9));
 }
 #replay-screen .replay-empty::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,transparent 49.9%,rgba(139,211,183,.035) 50%,transparent 50.1%),linear-gradient(transparent 49.9%,rgba(139,211,183,.035) 50%,transparent 50.1%); background-size:64px 64px; mask-image:radial-gradient(ellipse at center,#000 12%,transparent 76%); }
-#replay-screen .replay-empty-topology { position:absolute; inset:4% 4% auto; width:92%; height:92%; color:rgba(139,211,183,.34); opacity:.48; pointer-events:none; mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent); }
+#replay-screen .replay-empty-topology { position:absolute; z-index:-1; inset:4% 4% auto; width:92%; height:92%; color:rgba(139,211,183,.34); opacity:.48; pointer-events:none; mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent); }
 #replay-screen .replay-empty-mark { position:relative; width:58px; height:58px; border-radius:50%; border-color:rgba(139,211,183,.5); background:rgba(94,160,135,.08); box-shadow:0 0 0 8px rgba(139,211,183,.035),0 0 34px rgba(139,211,183,.12); }
 #replay-screen .replay-empty-mark::before,#replay-screen .replay-empty-mark::after { content:""; position:absolute; background:rgba(139,211,183,.65); }
 #replay-screen .replay-empty-mark::before { width:1px;height:78px;top:-10px;left:28px;opacity:.25; }
