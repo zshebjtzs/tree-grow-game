@@ -1894,7 +1894,7 @@ function renderFrontierScoreHUD() {
 }
 
 function updateMatchTopologyMetrics(view) {
- const row=document.querySelector('#game-status-area .status-row');if(!row)return;let metrics=document.getElementById('match-topology-metrics');
+ const row=document.querySelector('#game-status-area [data-hud-group="topology"]') || document.querySelector('#game-status-area .status-row');if(!row)return;let metrics=document.getElementById('match-topology-metrics');
  if(!metrics){metrics=document.createElement('span');metrics.id='match-topology-metrics';metrics.className='match-topology-metrics';metrics.setAttribute('aria-label','当前拓扑统计');metrics.innerHTML='<span>|V| <strong data-metric="vertices">0</strong></span><span>|E| <strong data-metric="edges">0</strong></span><span>TURN <strong data-metric="turn">—</strong></span>';row.appendChild(metrics);}
  const alive=view.aliveNodes||[],values={vertices:alive.length,edges:alive.reduce((n,node)=>n+(node.parentId!==null?1:0),0),turn:view.currentTurn==='red'?'红方':'蓝方'};
  for(const[key,value]of Object.entries(values)){const target=metrics.querySelector('[data-metric="'+key+'"]');if(!target||target.textContent===String(value))continue;target.textContent=String(value);target.classList.remove('metric-value-change');void target.offsetWidth;target.classList.add('metric-value-change');}
