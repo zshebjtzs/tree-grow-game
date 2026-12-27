@@ -1384,6 +1384,7 @@ function performTurnSwitch() {
     }
     audio.play('turn');
     selectedNodeId = null;
+    presentation.playTransition({ nodeIds: game.getAliveNodes().map(node => node.id), duration: 240 });
     flashTurnIndicator();
     updateUI();
     renderGame();
