@@ -1901,7 +1901,7 @@ function updateMatchTopologyMetrics(view) {
 }
 const matchWorkspaceController = createMatchWorkspaceController({
     root: document,
-    onSelectNode: nodeId => { workspacePinnedNodeId = nodeId; updateUI(); },
+    onSelectNode: nodeId => { workspacePinnedNodeId = nodeId; hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); updateUI(); },
     onHoverNode: nodeId => { hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); updateUI(); }
 });
 function updateUI() {
@@ -3963,7 +3963,7 @@ for (const control of [pauseBtn, saveBtn, loadBtn, restartBtn, menuBtn, endTurnB
 
 gameCanvas.addEventListener('mousemove', event => {
     if (!drawer.isLocked || isPaused || isAnimating || isAIThinking || gamePhase !== 'playing') {
-        if (hoverAreaId !== null || hoverNodeId !== null) { hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); renderGame(); }
+        if (hoverAreaId !== null || hoverNodeId !== null) { hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); renderGame(); updateUI(); }
         return;
     }
     const point = drawer.getLogicalPoint(event.clientX, event.clientY);
@@ -3971,7 +3971,7 @@ gameCanvas.addEventListener('mousemove', event => {
     const nextArea = areaId !== null && legalAreaIds.has(areaId) ? areaId : null;
     const nextNode = point ? game.getAliveNodes().find(node => Math.hypot(node.x-point.x,node.y-point.y) <= 20)?.id ?? null : null;
     if (nextArea !== hoverAreaId || nextNode !== hoverNodeId) {
-        hoverAreaId = nextArea; hoverNodeId = nextNode; syncNodeHoverPanels(nextNode); renderGame();
+        hoverAreaId = nextArea; hoverNodeId = nextNode; syncNodeHoverPanels(nextNode); renderGame(); updateUI();
     }
 });
 gameCanvas.addEventListener('mouseleave', () => {
