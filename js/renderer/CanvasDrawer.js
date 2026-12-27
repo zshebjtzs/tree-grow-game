@@ -519,7 +519,7 @@ export class CanvasDrawer {
         return null;
     }
 
-    _drawFrozenEffect(node, animationProgress = null, animationStyle = 'B') {
+    _drawFrozenEffect(node, animationProgress = null, animationStyle = 'B', compactEffects = false) {
         const ctx = this.ctx;
         ctx.save();
         if (Number.isFinite(animationProgress)) {
@@ -542,7 +542,7 @@ export class CanvasDrawer {
         ctx.strokeStyle = 'rgba(128, 223, 255, 0.98)';
         ctx.lineWidth = 2.5;
         ctx.shadowColor = '#80dfff';
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = compactEffects ? 0 : 10;
         ctx.stroke();
 
         // Small vector snowflake badge, independent of platform emoji fonts.
@@ -594,6 +594,7 @@ export class CanvasDrawer {
         applyMapTransform(ctx,this.logicalWidth,this.logicalHeight);
         const alive = nodes.filter(n => !n.isDestroyed);
         const matchPresentation = Boolean(this.canvas?.closest?.('#game-screen'));
+        const factionEncoding = Boolean(this.canvas?.closest?.('#game-screen, #replay-screen'));
         const compactEffects = matchPresentation && ((this.canvas?.clientWidth || globalThis.innerWidth || 0) < 900);
         const activeAnimations = Array.isArray(animationStates) ? animationStates : (animationState ? [animationState] : []);
         const animationByNode = new Map();
@@ -676,7 +677,7 @@ export class CanvasDrawer {
                         ctx.restore();
                     }
                     ctx.strokeStyle = branchGradient;
-                    ctx.setLineDash(matchPresentation && node.owner === 'red' ? [5,4] : []);
+                    ctx.setLineDash(factionEncoding && node.owner === 'red' ? [5,4] : []);
                     ctx.lineWidth = matchPresentation ? (growing ? 2.5 : 1.8) : (growing ? 5 : 4);
                     ctx.shadowColor = ownerColor;
                     ctx.shadowBlur = matchPresentation
@@ -767,13 +768,13 @@ export class CanvasDrawer {
                 ctx.restore();
             }
 
-            if (node.isFrozen) this._drawFrozenEffect(node,nodeAnimation?.type==='freeze'?nodeAnimation.progress:null,nodeAnimation?.style||'B');
+            if (node.isFrozen) this._drawFrozenEffect(node,nodeAnimation?.type==='freeze'?nodeAnimation.progress:null,nodeAnimation?.style||'B',compactEffects);
         });
-        for(const activeCombat of combatAnimations)if(activeCombat?.type==='combat'&&activeCombat.event)this._drawCombatEffect(activeCombat);
+        for(const activeCombat of combatAnimations)if(activeCombat?.type==='combat'&&activeCombat.event)this._drawCombatEffect(activeCombat,compactEffects);
         ctx.restore();
     }
 
-    _drawCombatEffect(combatState) {
+    _drawCombatEffect(combatState, compactEffects = false) {
         const ctx = this.ctx;
         const event = combatState.event;
         const progress = Math.max(0, Math.min(1, combatState.progress));
@@ -785,7 +786,7 @@ export class CanvasDrawer {
         ctx.lineJoin = 'round';
         ctx.globalAlpha = style === 'A' ? 0.72 - progress * 0.2 : 0.92 - progress * 0.42;
         ctx.shadowColor = '#ff624f';
-        ctx.shadowBlur = style === 'A' ? 0 : (style === 'C' ? 22 + pulse * 18 : 12 + pulse * 10);
+        ctx.shadowBlur = compactEffects || style === 'A' ? 0 : (style === 'C' ? 22 + pulse * 18 : 12 + pulse * 10);
         ctx.strokeStyle = '#e84c45';
         ctx.lineWidth = (style === 'A' ? 4 : style === 'C' ? 9 : 7) - progress * 2;
         for (const node of event.affectedNodes) {
@@ -816,7 +817,7 @@ export class CanvasDrawer {
         const drawTarget = (node, color, baseRadius) => {
             if (!node) return;
             ctx.globalAlpha = style === 'A' ? 0.68 : 0.45 + pulse * 0.5;
-            ctx.shadowColor = color; ctx.shadowBlur = style === 'A' ? 0 : (style === 'C' ? 28 : 18);
+            ctx.shadowColor = color; ctx.shadowBlur = compactEffects || style === 'A' ? 0 : (style === 'C' ? 28 : 18);
             ctx.beginPath(); ctx.arc(node.x, node.y, baseRadius + pulse * 5, 0, Math.PI * 2);
             ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
         };
