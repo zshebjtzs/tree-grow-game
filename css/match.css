@@ -428,3 +428,19 @@
     #game-screen .workspace-module-heading { min-height:40px; }
     #game-screen .workspace-situation > div { padding:6px; }
 }
+
+#game-screen .status-row { justify-content:space-between; gap:7px; }
+#game-screen .hud-group { display:flex; align-items:center; flex:0 1 auto; flex-wrap:wrap; gap:5px; min-width:0; }
+#game-screen .hud-group[data-hud-group="action"] { flex:1 1 auto; justify-content:center; }
+#game-screen .hud-group[data-hud-group="topology"] { justify-content:flex-end; }
+#game-screen .hud-group[data-hud-group="topology"] .match-topology-metrics { margin:0; }
+@media (max-width:900px) {
+ #game-screen .status-row { justify-content:flex-start; }
+ #game-screen .hud-group { flex:0 0 auto; }
+ #game-screen .hud-group[data-hud-group="action"] { order:4; flex:1 0 100%; justify-content:flex-start; }
+ #game-screen .hud-group[data-hud-group="topology"] { margin-left:auto; }
+}
+@media (max-width:560px) {
+ #game-screen .hud-group[data-hud-group="match"] .map-seed-chip { display:none; }
+ #game-screen .hud-group[data-hud-group="action"] .threat-chip { max-width:190px; overflow:hidden; text-overflow:ellipsis; }
+}
