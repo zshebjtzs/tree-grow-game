@@ -52,6 +52,16 @@ test('status HUD defaults to 64px and supports the documented 56-220px range', a
     assert.match(html, /id="statusbar-resize-handle"[^>]*aria-valuemax="220"/);
 });
 
+test('status HUD resizing tracks pointer movement outside the narrow separator and persists the final height', async () => {
+    const main = await read('../js/main.js');
+    assert.match(main, /window\.addEventListener\('pointermove', move, \{ passive: false \}\)/);
+    assert.match(main, /window\.addEventListener\('pointerup', finish\)/);
+    assert.match(main, /window\.addEventListener\('pointercancel', finish\)/);
+    assert.match(main, /lostpointercapture', finish/);
+    assert.match(main, /layoutPreferences\.set\('statusbarHeight', appliedHeight\)/);
+    assert.match(main, /applyStatusbarHeight\(startHeight \+ startY - moveEvent\.clientY\)/);
+});
+
 test('match event metadata links map hover, side panels and topology metrics', async () => {
     const main = await read('../js/main.js');
     assert.match(main, /event\.eventId/);
