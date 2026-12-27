@@ -55,7 +55,7 @@ test('status HUD defaults to 64px and supports the documented 56-220px range', a
 test('match event metadata links map hover, side panels and topology metrics', async () => {
     const main = await read('../js/main.js');
     assert.match(main, /event\.eventId/);
-    assert.match(main, /data\.nodeIds=event\.nodeIds\.join/);
+    assert.match(main, /dataset\\.nodeIds=event\\.nodeIds\\.join/);
     assert.match(main, /syncNodeHoverPanels\(nextNode\)/);
     assert.match(main, /match-topology-metrics/);
     assert.match(main, /vertices:alive\.length/);
