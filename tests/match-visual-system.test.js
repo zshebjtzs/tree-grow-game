@@ -83,3 +83,31 @@ test('node hover links are cleared when a match is reset or undone', async () =>
     assert.match(main, /hoverNodeId = null;\s*syncNodeHoverPanels\(null\);/);
     assert.match(main, /\[aiExplanation,combatExplanation,actionFeedback\]/);
 });
+
+test('replay stage two preserves native progress and virtualized action-list hooks', async () => {
+    const html = await read('../index.html');
+    const main = await read('../js/main.js');
+    assert.match(html, /id="replay-progress"[^>]*type="range"/);
+    assert.match(html, /id="replay-action-list"/);
+    assert.match(html, /id="replay-audio-mute-btn"/);
+    assert.match(html, /id="replay-audio-volume"/);
+    assert.match(main, /aria-valuetext/);
+    assert.match(main, /replayTransition\.run\(replayContent/);
+});
+test('replay terminal marker stays in the canvas timeline and hidden pages pause redraws', async () => {
+    const timeline = await read('../js/replay/ReplayVisualTimeline.js');
+    assert.match(timeline, /context\.arc\(w - 5, center, 3\.1/);
+    assert.match(timeline, /if \(frame \|\| document\.hidden\) return/);
+    assert.match(timeline, /document\.addEventListener\('visibilitychange', handleVisibilityChange\)/);
+});
+test('replay controls expose accessible icon labels and a staged reduced-motion-safe transition', async () => {
+    const html = await read('../index.html');
+    const css = await read('../css/replay.css');
+    const controller = await read('../js/replay/ReplayTransitionController.js');
+    assert.match(html, /aria-label="导入 \.sav 存档"/);
+    assert.match(html, /aria-label="回放音效设置"/);
+    assert.match(css, /replay-outline-draw/);
+    assert.match(css, /replay-panel-enter-left/);
+    assert.match(css, /replay-timeline-enter/);
+    assert.match(controller, /if \(!root\?\.classList \|\| reducedMotion\) return false/);
+});
