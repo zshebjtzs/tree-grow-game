@@ -420,7 +420,7 @@
 #game-screen .workspace-module[data-priority="primary"] > .workspace-module-heading { color:var(--match-text,#e4ece7); }
 #game-screen .workspace-module[data-priority="secondary"] > .workspace-module-heading { opacity:.78; }
 #game-screen .workspace-module-heading:focus-visible, #game-screen .workspace-node-link:focus-visible, #fullscreen-tip-dismiss:focus-visible { outline:2px solid var(--match-accent,#80c5a0); outline-offset:2px; }
-#game-screen .fullscreen-tip button { margin-left:8px; border:0; background:transparent; color:inherit; cursor:pointer; font-size:15px; }
+#game-screen .fullscreen-tip button { pointer-events:auto; margin-left:8px; border:0; background:transparent; color:inherit; cursor:pointer; font-size:15px; }
 @media (prefers-reduced-motion: reduce) {
     #game-screen .workspace-module-heading::before { transition:none; }
 }
