@@ -32,8 +32,16 @@ if (canvas && progress) {
     let observer = null;
 
     function requestDraw() {
-        if (frame) return;
+        if (frame || document.hidden) return;
         frame = requestAnimationFrame(() => { frame = 0; draw(); });
+    }
+    function handleVisibilityChange() {
+        if (document.hidden) {
+            if (frame) cancelAnimationFrame(frame);
+            frame = 0;
+            return;
+        }
+        requestDraw();
     }
     function draw() {
         const rect = canvas.getBoundingClientRect();
@@ -121,12 +129,14 @@ if (canvas && progress) {
         syncFromProgress();
     });
     window.addEventListener('resize', requestDraw, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     if (typeof ResizeObserver === 'function') {
         observer = new ResizeObserver(requestDraw);
         observer.observe(canvas);
     }
     window.addEventListener('pagehide', () => {
         observer?.disconnect();
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
         if (frame) cancelAnimationFrame(frame);
     }, { once: true });
     requestDraw();
