@@ -74,7 +74,8 @@ function nodeButton(node, { compact = false } = {}) {
 export function createMatchWorkspaceController({
     root = document,
     onSelectNode = () => {},
-    onHoverNode = () => {}
+    onHoverNode = () => {},
+    onLocateNode = () => {}
 } = {}) {
     const context = root.getElementById?.('workspace-node-context');
     const adjacency = root.getElementById?.('workspace-node-adjacency');
