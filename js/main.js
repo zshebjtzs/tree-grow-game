@@ -13,7 +13,7 @@ import { getSingleTrunkBoundarySides, getOppositeSingleTrunkBoundarySide, getSin
 import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, createFrontierDecisionClockSaveData } from './modes/FrontierMode.js';
 import { CAMPAIGN_MODE } from './modes/CampaignMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
-import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
+import { createRandom, createRandomSeed, normalizeSeed, normalizeSeedFromDecimalString, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
 import { getMapDimensions, resolveMapDimensions } from './renderer/MapLayout.js';
 import { isMapPanStart, createMapPanGesture, updateMapPanGesture, matchesMapPanPointer } from './renderer/MapPanGesture.js';
@@ -629,7 +629,7 @@ function readMapSetupConfig() {
         throw new TypeError('当前模式的区域数量必须是 ' + minimum + '–100 之间的整数。');
     }
     const rawSeed = generationSeedInput.value.trim();
-    const seed = rawSeed === '' ? null : normalizeSeed(Number(rawSeed));
+    const seed = rawSeed === '' ? null : normalizeSeedFromDecimalString(rawSeed);
     return { areaCount, seed };
 }
 function applyMapSetupConfig(config) {
