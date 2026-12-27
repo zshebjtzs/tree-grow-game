@@ -1994,6 +1994,7 @@ function updateUI() {
         modeId: activeModeConfig?.modeId ?? 'classic'
     });
     matchWorkspaceController.render(workspaceView);
+    syncNodeHoverPanels(workspacePinnedNodeId ?? hoverNodeId);
     if (selectionIndicator) {
         if (selectedNode && !selectedNode.isDestroyed) {
             selectionIndicator.textContent = `${selectedNode.isRoot ? '根节点' : '节点'} #${selectedNode.id} · ${legalAreaIds.size} 个合法目标`;
@@ -3988,7 +3989,7 @@ gameCanvas.addEventListener('mousemove', event => {
     }
 });
 gameCanvas.addEventListener('mouseleave', () => {
-    if (hoverAreaId !== null || hoverNodeId !== null) { hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); renderGame(); }
+    if (hoverAreaId !== null || hoverNodeId !== null) { hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); renderGame(); updateUI(); }
 });
 function syncNodeHoverPanels(nodeId) {
     for (const element of document.querySelectorAll('[data-node-id]')) {
