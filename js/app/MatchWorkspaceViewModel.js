@@ -38,7 +38,7 @@ export function deriveMatchWorkspaceView({
     };
     const recentActions = Array.isArray(actions) ? actions.slice(-8).reverse().map(record => {
         const action = record?.action ?? {};
-        const nodeId = [action.nodeId, action.sourceNodeId, action.parentId, action.targetNodeId]
+        const nodeId = [action.nodeId, action.sourceNodeId, action.parentNodeId, action.parentId, action.targetNodeId]
             .find(id => id != null && byId.has(String(id))) ?? null;
         return {
             id: record?.id ?? record?.sequence ?? 'event',
