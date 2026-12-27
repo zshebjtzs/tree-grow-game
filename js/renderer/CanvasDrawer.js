@@ -597,7 +597,10 @@ export class CanvasDrawer {
         const compactEffects = matchPresentation && ((this.canvas?.clientWidth || globalThis.innerWidth || 0) < 900);
         const activeAnimations = Array.isArray(animationStates) ? animationStates : (animationState ? [animationState] : []);
         const animationByNode = new Map();
-        for (const state of activeAnimations) { const id = state.node?.id ?? state.nodeId; if (Number.isFinite(id)) animationByNode.set(id, state); }
+        for (const state of activeAnimations) {
+            const ids = state.type === 'transition' ? state.nodeIds : [state.node?.id ?? state.nodeId];
+            for (const id of ids || []) if (Number.isFinite(id) && (!animationByNode.has(id) || state.type !== 'transition')) animationByNode.set(id, state);
+        }
         const combatAnimations = Array.isArray(combatState) ? combatState : (combatState ? [combatState] : []);
 
         if (dyingNodes && dyingNodes.length > 0) {
@@ -706,6 +709,11 @@ export class CanvasDrawer {
             if (hoverNodeId === node.id) {
                 ctx.beginPath(); ctx.arc(node.x, node.y, 27, 0, Math.PI * 2);
                 ctx.strokeStyle = 'rgba(198,227,154,.92)'; ctx.lineWidth = 2; ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);
+            }
+            if (nodeAnimation?.type === 'transition') {
+                ctx.beginPath(); ctx.arc(node.x,node.y,18 + nodeAnimation.progress * 18,0,Math.PI*2);
+                ctx.strokeStyle = node.owner === 'red' ? 'rgba(255,102,114,.5)' : 'rgba(115,166,255,.5)';
+                ctx.lineWidth = 1.5; ctx.globalAlpha = 1 - nodeAnimation.progress; ctx.stroke(); ctx.globalAlpha = 1;
             }
             const nodeAnimation = animationByNode.get(node.id);
             const combatTrack = combatAnimations.find(track => track.event?.affectedNodes?.some(item => item.id === node.id));
