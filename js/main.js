@@ -1902,7 +1902,7 @@ function updateMatchTopologyMetrics(view) {
 const matchWorkspaceController = createMatchWorkspaceController({
     root: document,
     onSelectNode: nodeId => { workspacePinnedNodeId = nodeId; hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); renderGame(); updateUI(); },
-    onHoverNode: nodeId => { hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); renderGame(); updateUI(); },
+    onHoverNode: nodeId => { hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); renderGame(); },
     onLocateNode: nodeId => {
         const node = game?.getNode?.(nodeId);
         if (!node || node.isDestroyed || !canvasContainer || !gameCanvas) return;
