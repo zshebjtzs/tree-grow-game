@@ -358,6 +358,7 @@ const REPLAY_TIMELINE_ROW_HEIGHT = 44;
 let presentation;
 let hoverAreaId = null;
 let hoverNodeId = null;
+let latestCombatEvent = null;
 let feedbackTimeoutId = null;
 
 // 2. 游戏阶段与状态变量
@@ -976,14 +977,15 @@ function showFeedback(message, type = 'info', duration = 1900) {
         feedbackTimeoutId = null;
     }, duration);
 }
-function showCombatExplanation(event) {
+function showCombatExplanation(event, facts = null) {
     if (!combatExplanation) return;
+    latestCombatEvent = facts;
     combatExplanationTitle.textContent = event.title;
     combatExplanationDetail.textContent = event.description;
     combatExplanationMeta.textContent = event.meta;
     combatExplanation.hidden = false;
 }
-function clearCombatExplanation() { if (combatExplanation) combatExplanation.hidden = true; }
+function clearCombatExplanation() { latestCombatEvent = null; if (combatExplanation) combatExplanation.hidden = true; }
 function showAIExplanation(explanation) {
     if (!aiExplanation || !explanation) return;
     aiExplanationSummary.textContent = explanation.summary || '';
@@ -1322,7 +1324,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         const combatEvent = createCombatEvent(game, newNode, rivalNode, combat);
         const combatPresentation = ruleEventPresenters.present(CLASSIC_MODE.id, combatEvent);
         matchTracker?.recordCombat(combatEvent, combat);
-        showCombatExplanation(combatPresentation);
+        showCombatExplanation(combatPresentation, combatEvent);
         showFeedback(combatPresentation.title, 'warning', 2600);
         audio.play('combat');
 
@@ -1991,6 +1993,7 @@ function updateUI() {
         aiThinking: isAIThinking,
         aiAvailable: isAIMode && (isAIThinking || Boolean(aiExplanation && !aiExplanation.hidden)),
         combatAvailable: Boolean(combatExplanation && !combatExplanation.hidden),
+        combatEvent: latestCombatEvent,
         modeId: activeModeConfig?.modeId ?? 'classic'
     });
     matchWorkspaceController.render(workspaceView);
