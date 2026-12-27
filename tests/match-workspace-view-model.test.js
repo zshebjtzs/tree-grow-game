@@ -40,3 +40,18 @@ test('recent action projection uses only existing node identifiers and is newest
     assert.equal(view.recentActions[0].nodeId, null);
     assert.equal(view.recentActions[1].nodeId, 2);
 });
+
+test('workspace view preserves factual combat batch outcome and affected node snapshots', () => {
+    const view = deriveMatchWorkspaceView({
+        gameState: fixture(),
+        combatEvent: {
+            outcome: 'branch-cut',
+            attacker: { id: 1 },
+            defender: { id: 2 },
+            affectedNodes: [{ id: 2 }, { id: 99 }]
+        }
+    });
+    assert.equal(view.combatBatch.outcome, 'branch-cut');
+    assert.equal(view.combatBatch.attacker, 1);
+    assert.deepEqual(view.combatBatch.affectedNodes.map(node => node.id), [2, 99]);
+});
