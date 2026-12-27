@@ -455,3 +455,13 @@
       linear-gradient(29deg, transparent 47%, rgba(139,211,183,.45) 48% 50%, transparent 51%) 0 0/64px 40px;
     opacity:.55;
 }
+
+#game-screen .workspace-module[data-active] > .workspace-module-heading { animation:workspace-module-pulse .5s ease-out; }
+@keyframes workspace-module-pulse {
+  0% { border-left:2px solid var(--match-accent,#80c5a0); padding-left:0; }
+  45% { border-left:2px solid var(--match-accent,#80c5a0); padding-left:7px; }
+  100% { border-left:2px solid transparent; padding-left:0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #game-screen .workspace-module[data-active] > .workspace-module-heading { animation:none; }
+}
