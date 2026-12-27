@@ -706,6 +706,10 @@ export class CanvasDrawer {
                 }
             }
 
+            const nodeAnimation = animationByNode.get(node.id);
+            const combatTrack = combatAnimations.find(track => track.event?.affectedNodes?.some(item => item.id === node.id));
+            const destroying = Boolean(combatTrack && combatTrack.progress > .55);
+            const destroyFade = destroying ? Math.max(0, 1 - (combatTrack.progress - .55) / .45) : 1;
             if (hoverNodeId === node.id) {
                 ctx.beginPath(); ctx.arc(node.x, node.y, 27, 0, Math.PI * 2);
                 ctx.strokeStyle = 'rgba(198,227,154,.92)'; ctx.lineWidth = 2; ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);
@@ -715,10 +719,6 @@ export class CanvasDrawer {
                 ctx.strokeStyle = node.owner === 'red' ? 'rgba(255,102,114,.5)' : 'rgba(115,166,255,.5)';
                 ctx.lineWidth = 1.5; ctx.globalAlpha = 1 - nodeAnimation.progress; ctx.stroke(); ctx.globalAlpha = 1;
             }
-            const nodeAnimation = animationByNode.get(node.id);
-            const combatTrack = combatAnimations.find(track => track.event?.affectedNodes?.some(item => item.id === node.id));
-            const destroying = Boolean(combatTrack && combatTrack.progress > .55);
-            const destroyFade = destroying ? Math.max(0, 1 - (combatTrack.progress - .55) / .45) : 1;
             const growing = nodeAnimation?.type === 'growth';
             const progress = growing ? Math.max(0, Math.min(1, nodeAnimation.progress)) : 1;
             const style = nodeAnimation?.style || 'B';
