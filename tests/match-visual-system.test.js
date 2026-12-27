@@ -52,16 +52,16 @@ test('status HUD defaults to 64px and supports the documented 56-220px range', a
     assert.match(html, /id="statusbar-resize-handle"[^>]*aria-valuemax="220"/);
 });
 
-test('status HUD resizing tracks pointer movement outside the narrow separator and persists the final height', async () => {
+test('status HUD uses document-wide mouse dragging and touch pointer fallback, then persists the final height', async () => {
     const main = await read('../js/main.js');
-    assert.match(main, /window\.addEventListener\('pointermove', move, \{ passive: false \}\)/);
-    assert.match(main, /window\.addEventListener\('pointerup', finish\)/);
-    assert.match(main, /window\.addEventListener\('pointercancel', finish\)/);
-    assert.match(main, /lostpointercapture', finish/);
+    assert.match(main, /addEventListener\('mousedown', event => beginStatusbarResize\(event, false\)\)/);
+    assert.match(main, /window\.addEventListener\(pointerMode \? 'pointermove' : 'mousemove', move, \{ capture: true, passive: false \}\)/);
+    assert.match(main, /window\.addEventListener\(pointerMode \? 'pointerup' : 'mouseup', finish, true\)/);
+    assert.match(main, /window\.addEventListener\('pointercancel', finish, true\)/);
     assert.match(main, /layoutPreferences\.set\('statusbarHeight', appliedHeight\)/);
     assert.match(main, /applyStatusbarHeight\(startHeight \+ startY - moveEvent\.clientY\)/);
+    assert.match(main, /getComputedStyle\(gameScreen\)\.getPropertyValue\('--statusbar-height'\)/);
 });
-
 test('match event metadata links map hover, side panels and topology metrics', async () => {
     const main = await read('../js/main.js');
     assert.match(main, /event\.eventId/);

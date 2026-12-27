@@ -133,36 +133,43 @@ document.addEventListener('click', event => {
     });
 });
 
-statusbarResizeHandle?.addEventListener('pointerdown', event => {
+function beginStatusbarResize(event, pointerMode) {
     if (event.button !== 0 || statusbarResizeHandle.classList.contains('is-resizing')) return;
     event.preventDefault();
-    const startHeight = layoutPreferences.get('statusbarHeight');
+    const currentHeight = Number.parseFloat(getComputedStyle(gameScreen).getPropertyValue('--statusbar-height'));
+    const startHeight = Number.isFinite(currentHeight) && currentHeight > 0
+        ? currentHeight
+        : layoutPreferences.get('statusbarHeight');
     const startY = event.clientY;
-    const pointerId = event.pointerId;
+    const pointerId = pointerMode ? event.pointerId : null;
     statusbarResizeHandle.classList.add('is-resizing');
-    // Capture is useful when available, but the drag lifecycle is tracked on window:
-    // this keeps resizing alive if the pointer leaves the narrow 8px separator.
-    try { statusbarResizeHandle.setPointerCapture?.(pointerId); } catch {}
+
     const move = moveEvent => {
-        if (moveEvent.pointerId !== pointerId) return;
+        if (pointerMode && moveEvent.pointerId !== pointerId) return;
         applyStatusbarHeight(startHeight + startY - moveEvent.clientY);
         moveEvent.preventDefault?.();
     };
     const finish = finishEvent => {
-        if (finishEvent && finishEvent.pointerId !== pointerId) return;
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', finish);
-        window.removeEventListener('pointercancel', finish);
-        statusbarResizeHandle.removeEventListener('lostpointercapture', finish);
+        if (pointerMode && finishEvent && finishEvent.pointerId !== pointerId) return;
+        window.removeEventListener(pointerMode ? 'pointermove' : 'mousemove', move, true);
+        window.removeEventListener(pointerMode ? 'pointerup' : 'mouseup', finish, true);
+        if (pointerMode) window.removeEventListener('pointercancel', finish, true);
         statusbarResizeHandle.classList.remove('is-resizing');
         const appliedHeight = Number.parseInt(gameScreen.style.getPropertyValue('--statusbar-height'), 10) || startHeight;
         layoutPreferences.set('statusbarHeight', appliedHeight);
         applyStatusbarHeight(layoutPreferences.get('statusbarHeight'));
     };
-    window.addEventListener('pointermove', move, { passive: false });
-    window.addEventListener('pointerup', finish);
-    window.addEventListener('pointercancel', finish);
-    statusbarResizeHandle.addEventListener('lostpointercapture', finish);
+
+    // Track the full drag at window capture phase, not on the 8px separator.
+    window.addEventListener(pointerMode ? 'pointermove' : 'mousemove', move, { capture: true, passive: false });
+    window.addEventListener(pointerMode ? 'pointerup' : 'mouseup', finish, true);
+    if (pointerMode) window.addEventListener('pointercancel', finish, true);
+}
+statusbarResizeHandle?.addEventListener('mousedown', event => beginStatusbarResize(event, false));
+// Touch and pen use Pointer Events; desktop mouse uses mouse events.
+statusbarResizeHandle?.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse') return;
+    beginStatusbarResize(event, true);
 });
 statusbarResizeHandle?.addEventListener('keydown', event => {
     if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
