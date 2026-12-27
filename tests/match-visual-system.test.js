@@ -147,3 +147,11 @@ test('match workspace exposes dismissible persisted fullscreen hint and context 
     assert.match(main, /treeGrow:matchFullscreenHintDismissed/);
     assert.match(main, /deriveMatchWorkspaceView/);
 });
+
+test('live HUD is grouped by match, action, situation and topology responsibilities', async () => {
+    const html = await read('../index.html'), main = await read('../js/main.js');
+    for (const group of ['match', 'action', 'situation', 'topology']) {
+        assert.match(html, new RegExp('data-hud-group="' + group + '"'));
+    }
+    assert.match(main, /data-hud-group="topology"/);
+});
