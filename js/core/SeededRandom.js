@@ -6,7 +6,7 @@ export const MAX_SEED = 0xffffffff;
  * The map generator intentionally remains on the existing unsigned 32-bit seed space.
  */
 export function normalizeSeedFromDecimalString(value) {
-    if (typeof value !== 'string' || !/^\\d+$/.test(value)) {
+    if (typeof value !== 'string' || !/^[0-9]+$/.test(value)) {
         throw new TypeError('Seed must contain only decimal digits');
     }
     let remainder = 0;
