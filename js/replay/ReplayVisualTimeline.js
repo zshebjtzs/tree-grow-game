@@ -75,6 +75,12 @@ if (canvas && progress) {
             context.beginPath(); context.moveTo(playedX, 1); context.lineTo(playedX, h - 1); context.stroke();
             context.fillStyle = '#8bd3b7';
             context.beginPath(); context.arc(playedX, center, 3.2, 0, Math.PI * 2); context.fill();
+            // A quiet terminal node makes the final position explicit without
+            // adding one DOM element per action to the virtualized timeline.
+            context.strokeStyle = 'rgba(190,210,207,.72)';
+            context.lineWidth = 1;
+            context.beginPath(); context.moveTo(w - 5, center - 8); context.lineTo(w - 5, center + 8); context.stroke();
+            context.beginPath(); context.arc(w - 5, center, 3.1, 0, Math.PI * 2); context.stroke();
         }
         if (summary) summary.textContent = totalSteps
             ? currentStep.toLocaleString() + ' / ' + totalSteps.toLocaleString() + ' 步'
