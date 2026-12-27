@@ -778,7 +778,10 @@ const aiExplanationSummary = document.getElementById('ai-explanation-summary');
 const aiExplanationDetails = document.getElementById('ai-explanation-details');
 const aiExplanationStats = document.getElementById('ai-explanation-stats');
 
-presentation = new PresentationController({ render: () => renderGame() });
+presentation = new PresentationController({
+ render:()=>renderGame(),
+ onEvent:event=>{if(event.phase!=='start')return;for(const element of [combatExplanation,actionFeedback]){if(!element||element.hidden)continue;element.dataset.eventId=event.eventId;element.dataset.eventType=event.type;element.dataset.nodeIds=event.nodeIds.join(',');element.dataset.nodeId=String(event.nodeIds[0]??'');element.classList.remove('match-event-pulse');void element.offsetWidth;element.classList.add('match-event-pulse');}}
+});
 const ruleEventPresenters = new RuleEventPresenterRegistry();
 ruleEventPresenters.register({ modeId: CLASSIC_MODE.id, eventType: 'combat', presenter: new ClassicCombatEventPresenter() });
 const audio = new AudioController();
@@ -1357,7 +1360,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
     if (!parentNode) { finishGrowth(); return; }
     presentation.playGrowth({
         node: { id: newNode.id, x: newNode.x, y: newNode.y, owner: newNode.owner },
-        parent: { id: parentNode.id, x: parentNode.x, y: parentNode.y },
+        parent: { id: parentNode.id, x: parentNode.x, y: parentNode.y, areaId: parentNode.areaId, childrenIds: [...parentNode.childrenIds] },
         duration: 280,
         onComplete: finishGrowth
     });
@@ -1865,6 +1868,12 @@ function renderFrontierScoreHUD() {
         `中央区域 #${territories.centralAreaId} · ${territories.centralValue} 分`;
 }
 
+function updateMatchTopologyMetrics(view) {
+ const row=document.querySelector('#game-status-area .status-row');if(!row)return;let metrics=document.getElementById('match-topology-metrics');
+ if(!metrics){metrics=document.createElement('span');metrics.id='match-topology-metrics';metrics.className='match-topology-metrics';metrics.setAttribute('aria-label','当前拓扑统计');metrics.innerHTML='<span>|V| <strong data-metric="vertices">0</strong></span><span>|E| <strong data-metric="edges">0</strong></span><span>TURN <strong data-metric="turn">—</strong></span>';row.appendChild(metrics);}
+ const alive=view.aliveNodes||[],values={vertices:alive.length,edges:alive.reduce((n,node)=>n+(node.parentId!==null?1:0),0),turn:view.currentTurn==='red'?'红方':'蓝方'};
+ for(const[key,value]of Object.entries(values)){const target=metrics.querySelector('[data-metric="'+key+'"]');if(!target||target.textContent===String(value))continue;target.textContent=String(value);target.classList.remove('metric-value-change');void target.offsetWidth;target.classList.add('metric-value-change');}
+}
 function updateUI() {
     const view = ruleset.getPresentationSnapshot(game, selectedNodeId);
     const matchInProgress = gamePhase === 'playing' && !view.isGameOver;
@@ -1892,6 +1901,7 @@ function updateUI() {
     if (resultSaveBtn) { resultSaveBtn.disabled = !persistenceAvailable; resultSaveBtn.title = persistenceAvailable ? '保存对局' : '当前模式暂不支持存档'; }
     if (redNodeCount) redNodeCount.textContent = String(view.aliveNodeCounts.red);
     if (blueNodeCount) blueNodeCount.textContent = String(view.aliveNodeCounts.blue);
+    updateMatchTopologyMetrics(view);
     if (modeIndicator) {
         const mode = getMatchMode(activeMatchConfig || { players: { red: { control: 'human' }, blue: { control: 'human' } } });
         const matchTypeLabel = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
@@ -3827,8 +3837,8 @@ function renderGame() {
     );
     drawer.renderNodes(
         ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
-        mapManager.portals, presentation?.animationState || null, presentation?.combatState || null,
-        tacticalSnapshot, campaignItemTargeting
+        mapManager.portals, presentation?.animationState || null, presentation?.combatStates || null,
+        tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null
     );
     renderCampaignHUD();
     persistLastMatch();
