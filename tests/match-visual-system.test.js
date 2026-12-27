@@ -51,3 +51,29 @@ test('status HUD defaults to 64px and supports the documented 56-220px range', a
     assert.match(main, /Math\.min\(220, Math\.round\(value\)\)/);
     assert.match(html, /id="statusbar-resize-handle"[^>]*aria-valuemax="220"/);
 });
+
+test('match event metadata links map hover, side panels and topology metrics', async () => {
+    const main = await read('../js/main.js');
+    assert.match(main, /event\.eventId/);
+    assert.match(main, /data\.nodeIds=event\.nodeIds\.join/);
+    assert.match(main, /syncNodeHoverPanels\(nextNode\)/);
+    assert.match(main, /match-topology-metrics/);
+    assert.match(main, /vertices:alive\.length/);
+    assert.match(main, /edges:alive\.reduce/);
+});
+test('map presentation keeps red and blue shape and line encodings distinct', async () => {
+    const renderer = await read('../js/renderer/CanvasDrawer.js');
+    assert.match(renderer, /const red=node\.owner==='red'/);
+    assert.match(renderer, /diamond\(10\)/);
+    assert.match(renderer, /circle\(10\)/);
+    assert.match(renderer, /factionEncoding && node\.owner === 'red' \? \[5,4\]/);
+    assert.match(renderer, /tracePolylineProgress/);
+});
+test('turn transitions and mobile effect budget reuse the shared presentation layer', async () => {
+    const main = await read('../js/main.js');
+    const renderer = await read('../js/renderer/CanvasDrawer.js');
+    const css = await read('../css/match.css');
+    assert.match(main, /presentation\.playTransition/);
+    assert.match(renderer, /compactEffects \|\| style === 'A'/);
+    assert.match(css, /\.game-header\{backdrop-filter:none\}/);
+});
