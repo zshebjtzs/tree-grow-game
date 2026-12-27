@@ -384,3 +384,47 @@
     max-height: var(--statusbar-height, 64px);
     overflow: auto;
 }
+
+
+/* Incremental match workspace modules (A+B). */
+#game-screen .workspace-module { min-width: 0; border-top: 1px solid var(--match-border, rgba(150,170,160,.16)); }
+#game-screen .workspace-module-heading {
+    display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%;
+    min-height:34px; padding:7px 0; border:0; background:transparent; color:var(--match-text,inherit);
+    text-align:left; cursor:pointer; font:inherit; font-size:11px; font-weight:700; letter-spacing:.06em;
+}
+#game-screen .workspace-module-heading::before { content:"⌄"; color:var(--match-muted,#82918a); transition:transform 160ms ease; }
+#game-screen .workspace-module-heading[aria-expanded="false"]::before { transform:rotate(-90deg); }
+#game-screen .workspace-module-heading span:last-child { margin-left:auto; color:var(--match-muted,#82918a); font:600 9px/1.2 ui-monospace,monospace; }
+#game-screen .workspace-module-content { padding:2px 0 10px; }
+#game-screen .workspace-module-content[hidden] { display:none; }
+#game-screen .workspace-empty, #game-screen .workspace-muted { margin:0; color:var(--match-muted,#82918a); font-size:11px; line-height:1.6; }
+#game-screen .workspace-context-title { color:var(--match-text,#e4ece7); font:700 15px/1.3 ui-monospace,monospace; }
+#game-screen .workspace-context-meta { margin:5px 0 8px; color:var(--match-muted,#82918a); font-size:10px; line-height:1.6; }
+#game-screen .workspace-adjacency-label { margin:8px 0 5px; color:var(--match-muted,#82918a); font-size:9px; letter-spacing:.08em; text-transform:uppercase; }
+#game-screen .workspace-adjacency { display:flex; flex-wrap:wrap; gap:5px; }
+#game-screen .workspace-node-link { padding:4px 7px; border:1px solid var(--match-border,rgba(150,170,160,.2)); border-radius:5px; background:rgba(120,150,135,.07); color:var(--match-text,inherit); font:10px ui-monospace,monospace; cursor:pointer; }
+#game-screen .workspace-node-link:hover, #game-screen .workspace-node-link.is-node-linked-hover { border-color:var(--match-accent,#80c5a0); background:rgba(100,180,135,.13); }
+#game-screen .workspace-event-list { display:grid; gap:5px; margin:0; padding:0; list-style:none; }
+#game-screen .workspace-event-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 7px; border-left:2px solid var(--match-border,rgba(150,170,160,.2)); background:rgba(120,150,135,.045); color:var(--match-muted,#82918a); font-size:10px; }
+#game-screen .workspace-event-row:has([data-node-id]) { color:var(--match-text,inherit); }
+#game-screen .workspace-situation { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+#game-screen .workspace-situation > div { display:grid; grid-template-columns:1fr auto; gap:2px 5px; padding:8px; border:1px solid var(--match-border,rgba(150,170,160,.16)); border-radius:6px; }
+#game-screen .workspace-situation [data-side="red"] { border-left:2px solid #df626b; }
+#game-screen .workspace-situation [data-side="blue"] { border-left:2px solid #5b9be7; }
+#game-screen .workspace-situation > div span { font-size:10px; color:var(--match-muted,#82918a); }
+#game-screen .workspace-situation > div strong { grid-row:span 2; align-self:center; font:700 20px ui-monospace,monospace; }
+#game-screen .workspace-situation > div small, #game-screen .workspace-situation > div em { color:var(--match-muted,#82918a); font-size:9px; font-style:normal; }
+#game-screen .workspace-situation > p { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px; margin:0; color:var(--match-muted,#82918a); font-size:10px; }
+#game-screen .workspace-situation > p strong { color:var(--match-text,inherit); }
+#game-screen .workspace-module[data-priority="primary"] > .workspace-module-heading { color:var(--match-text,#e4ece7); }
+#game-screen .workspace-module[data-priority="secondary"] > .workspace-module-heading { opacity:.78; }
+#game-screen .workspace-module-heading:focus-visible, #game-screen .workspace-node-link:focus-visible, #fullscreen-tip-dismiss:focus-visible { outline:2px solid var(--match-accent,#80c5a0); outline-offset:2px; }
+#game-screen .fullscreen-tip button { margin-left:8px; border:0; background:transparent; color:inherit; cursor:pointer; font-size:15px; }
+@media (prefers-reduced-motion: reduce) {
+    #game-screen .workspace-module-heading::before { transition:none; }
+}
+@media (max-width: 900px) {
+    #game-screen .workspace-module-heading { min-height:40px; }
+    #game-screen .workspace-situation > div { padding:6px; }
+}
