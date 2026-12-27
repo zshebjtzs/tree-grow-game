@@ -44,7 +44,7 @@ export class AnimationController {
 export class MultiTrackAnimationController {
     constructor({requestFrame=cb=>globalThis.requestAnimationFrame(cb),cancelFrame=id=>globalThis.cancelAnimationFrame(id),documentRef=globalThis.document,onFrame=()=>{}}={}) {
         this.requestFrame=requestFrame;this.cancelFrame=cancelFrame;this.documentRef=documentRef;this.onFrame=onFrame;
-        this.tasks=new Map();this.frameId=null;this.speed=1;this.enabled=true;this.hidden=Boolean(documentRef?.hidden);
+        this.tasks=new Map();this.frameId=null;this.speed=1;this.enabled=true;this.supportsFrameBatching=true;this.hidden=Boolean(documentRef?.hidden);
         this._onVisibilityChange=()=>this.setPaused(Boolean(this.documentRef?.hidden));
         this.documentRef?.addEventListener?.('visibilitychange',this._onVisibilityChange);
     }
