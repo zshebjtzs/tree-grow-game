@@ -1989,7 +1989,7 @@ function updateUI() {
         currentTurn: view.currentTurn,
         phase: gamePhase,
         aiThinking: isAIThinking,
-        aiAvailable: isAIMode,
+        aiAvailable: isAIMode && (isAIThinking || Boolean(aiExplanation && !aiExplanation.hidden)),
         combatAvailable: Boolean(combatExplanation && !combatExplanation.hidden),
         modeId: activeModeConfig?.modeId ?? 'classic'
     });
