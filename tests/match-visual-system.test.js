@@ -42,14 +42,14 @@ test('CanvasDrawer resolves match-specific map tokens from the owning match scre
     assert.match(source, /palette\.rimGlow/);
 });
 
-test('status HUD defaults to 64px and supports the documented 56-220px range', async () => {
+test('status HUD defaults to 64px and supports the documented 56-110px range', async () => {
     const layout = await read('../js/app/LayoutPreferences.js');
     const main = await read('../js/main.js');
     const html = await read('../index.html');
     assert.match(layout, /statusbarHeight:\s*64/);
-    assert.match(layout, /Math\.min\(220, Math\.round\(value\)\)/);
+    assert.match(layout, /Math\.min\(110, Math\.round\(value\)\)/);
     assert.match(main, /Math\.min\(220, Math\.round\(value\)\)/);
-    assert.match(html, /id="statusbar-resize-handle"[^>]*aria-valuemax="220"/);
+    assert.match(html, /id="statusbar-resize-handle"[^>]*aria-valuemax="110"/);
 });
 
 test('status HUD uses document-wide mouse dragging and touch pointer fallback, then persists the final height', async () => {

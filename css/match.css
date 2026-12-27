@@ -227,7 +227,7 @@
 #game-screen .statusbar-resize-handle:focus-visible::after,
 #game-screen .statusbar-resize-handle.is-resizing::after { background: rgba(198, 227, 154, .8); }
 :root[data-theme="light"] #game-screen .statusbar-resize-handle::after { background: rgba(57, 126, 84, .28); }
-#game-screen .game-statusbar { max-height: 220px; }
+#game-screen .game-statusbar { max-height: 110px; }
 #game-screen .sidebar-resize-handle::after { background: rgba(198, 227, 154, .18); }
 #game-screen .sidebar-resize-handle:hover::after,
 #game-screen .sidebar-resize-handle:focus-visible::after,
