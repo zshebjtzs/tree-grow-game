@@ -100,7 +100,7 @@ export function createMatchWorkspaceController({
                 title.textContent = `节点 #${node.id}`;
                 const meta = root.createElement('p');
                 meta.className = 'workspace-context-meta';
-                const state = [node.isRoot ? '根节点' : '普通节点', node.isFrozen ? '冻结中' : null,
+                const state = [node.isRoot ? '根节点' : '普通节点', nodeDegree(node) >= 3 ? '堡垒结构' : null, node.isFrozen ? '冻结中' : null,
                     node.remainingExtraLives > 0 ? `额外耐久 ${node.remainingExtraLives}` : null]
                     .filter(Boolean).join(' · ');
                 meta.textContent = `${SIDE_LABEL[node.owner] ?? '未知归属'} · 区域 ${node.areaId ?? '—'} · 度数 ${nodeDegree(node)} · ${state}`;
