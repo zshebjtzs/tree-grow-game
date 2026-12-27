@@ -1,5 +1,6 @@
 // js/main.js
 import { ASSETS } from './config/assets.js';
+import { deriveMatchWorkspaceView, createMatchWorkspaceController } from './app/MatchWorkspaceViewModel.js';
 import { getTopologyBoundsCenter } from './presentation/lobby/TopologySummary.js';
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
@@ -364,6 +365,7 @@ let gamePhase = 'selectRed';
 let redBaseId = null;
 let blueBaseId = null;
 let selectedNodeId = null;
+let workspacePinnedNodeId = null;
 let legalAreaIds = new Set();
 let campaignItemTargeting = null;
 let campaignItemStatusMessage = '道具不消耗回合。选择道具后，在地图上指定目标。';
@@ -716,15 +718,20 @@ const menuScreen = document.getElementById('menu-screen');
 const setupScreen = document.getElementById('setup-screen');
 const gameScreen = document.getElementById('game-screen');
 const fullscreenTip = document.getElementById('fullscreen-tip');
+const FULLSCREEN_HINT_KEY = 'treeGrow:matchFullscreenHintDismissed';
 function syncFullscreenTip() {
     if (!fullscreenTip) return;
-    // F11 browser fullscreen usually resizes the page viewport without
-    // triggering the Fullscreen API's fullscreenchange event.
     const viewportFillsScreen = window.screen
         && window.innerHeight >= window.screen.height - 80
         && window.innerWidth >= window.screen.width - 40;
-    fullscreenTip.hidden = Boolean(document.fullscreenElement) || Boolean(viewportFillsScreen);
+    let dismissed = false;
+    try { dismissed = localStorage.getItem(FULLSCREEN_HINT_KEY) === 'true'; } catch {}
+    fullscreenTip.hidden = dismissed || Boolean(document.fullscreenElement) || Boolean(viewportFillsScreen);
 }
+document.getElementById('fullscreen-tip-dismiss')?.addEventListener('click', () => {
+    try { localStorage.setItem(FULLSCREEN_HINT_KEY, 'true'); } catch {}
+    if (fullscreenTip) fullscreenTip.hidden = true;
+});
 window.addEventListener('resize', syncFullscreenTip, { passive: true });
 document.addEventListener('fullscreenchange', syncFullscreenTip);
 syncFullscreenTip();
@@ -1892,6 +1899,11 @@ function updateMatchTopologyMetrics(view) {
  const alive=view.aliveNodes||[],values={vertices:alive.length,edges:alive.reduce((n,node)=>n+(node.parentId!==null?1:0),0),turn:view.currentTurn==='red'?'红方':'蓝方'};
  for(const[key,value]of Object.entries(values)){const target=metrics.querySelector('[data-metric="'+key+'"]');if(!target||target.textContent===String(value))continue;target.textContent=String(value);target.classList.remove('metric-value-change');void target.offsetWidth;target.classList.add('metric-value-change');}
 }
+const matchWorkspaceController = createMatchWorkspaceController({
+    root: document,
+    onSelectNode: nodeId => { workspacePinnedNodeId = nodeId; updateUI(); },
+    onHoverNode: nodeId => { hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); updateUI(); }
+});
 function updateUI() {
     const view = ruleset.getPresentationSnapshot(game, selectedNodeId);
     const matchInProgress = gamePhase === 'playing' && !view.isGameOver;
@@ -1956,6 +1968,19 @@ function updateUI() {
     if (phaseIndicator) { phaseIndicator.textContent = phaseText; phaseIndicator.dataset.state = phaseState; }
 
     const selectedNode = view.selectedNode;
+    const workspaceView = deriveMatchWorkspaceView({
+        gameState: game,
+        selectedNodeId: workspacePinnedNodeId ?? selectedNodeId,
+        hoverNodeId,
+        actions: matchHistory?.actions ?? [],
+        currentTurn: view.currentTurn,
+        phase: gamePhase,
+        aiThinking: isAIThinking,
+        aiAvailable: isAIMode,
+        combatAvailable: Boolean(combatExplanation && !combatExplanation.hidden),
+        modeId: activeModeConfig?.modeId ?? 'classic'
+    });
+    matchWorkspaceController.render(workspaceView);
     if (selectionIndicator) {
         if (selectedNode && !selectedNode.isDestroyed) {
             selectionIndicator.textContent = `${selectedNode.isRoot ? '根节点' : '节点'} #${selectedNode.id} · ${legalAreaIds.size} 个合法目标`;
@@ -3299,6 +3324,7 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
     redBaseId = null;
     blueBaseId = null;
     selectedNodeId = null;
+    workspacePinnedNodeId = null;
     legalAreaIds = new Set();
     campaignItemTargeting = null;
     campaignItemStatusMessage = '道具不消耗回合。选择道具后，在地图上指定目标。';
