@@ -78,39 +78,16 @@ function drawFortressAssembly(ctx,node,progress) {
     ctx.globalAlpha=0.65*(1-reveal);ctx.strokeStyle=owner;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,27+reveal*5,0,Math.PI*2*reveal);ctx.stroke();ctx.restore();
 }
 
-function drawNodeGlyph(ctx,node,growing=false,progress=1,compactEffects=false) {
-    const owner=node.owner==='red'?'#ff6672':'#73a6ff';
-    const dark=node.owner==='red'?'#8f3442':'#315b9d';
-    const scale=growing?Math.max(.18,.72+progress*.28):1;
-    ctx.save();ctx.translate(node.x,node.y);ctx.scale(scale,scale);ctx.lineJoin='round';ctx.lineCap='round';
-    ctx.shadowColor=owner;ctx.shadowBlur=compactEffects?1:(growing?14:(node.isRoot?9:3));
-    if(node.isRoot){
-        ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fillStyle=dark;ctx.fill();
-        ctx.strokeStyle=owner;ctx.lineWidth=2.1;ctx.stroke();
-        ctx.shadowBlur=0;ctx.beginPath();ctx.arc(0,0,5.3,0,Math.PI*2);
-        ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=1.1;ctx.stroke();
-        ctx.beginPath();ctx.arc(0,0,1.8,0,Math.PI*2);ctx.fillStyle='#f5ffff';ctx.fill();
-        if ((node.remainingExtraLives || 0) > 0) {
-            ctx.shadowBlur=0;ctx.beginPath();ctx.arc(13,-13,5.5,0,Math.PI*2);
-            ctx.fillStyle='#e6bd68';ctx.fill();ctx.strokeStyle='#fff3c7';ctx.lineWidth=1;ctx.stroke();
-            ctx.fillStyle='#263847';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-            ctx.fillText(String(node.remainingExtraLives),13,-13);
-        }
-    }else if((node.childrenIds?.length||0)>=3){
-        drawPolygon(ctx,0,0,16,6,Math.PI/6);ctx.fillStyle='#263847';ctx.fill();ctx.strokeStyle='#e6bd68';ctx.lineWidth=2.5;ctx.stroke();
-        ctx.shadowBlur=0;drawPolygon(ctx,0,0,8.5,4,Math.PI/4);ctx.fillStyle=owner;ctx.fill();
-        ctx.strokeStyle='#fff1c9';ctx.lineWidth=1;ctx.stroke();
-    }else if((node.childrenIds?.length||0)===0){
-        ctx.beginPath();ctx.arc(0,0,4.5,0,Math.PI*2);
-        ctx.strokeStyle=owner;ctx.lineWidth=1.8;ctx.stroke();
-    }else{
-        ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);
-        ctx.strokeStyle=owner;ctx.lineWidth=1.8;ctx.stroke();
-        ctx.shadowBlur=0;ctx.beginPath();ctx.arc(0,0,3.1,0,Math.PI*2);
-        ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=1;ctx.stroke();
-    }
-    ctx.restore();
+function drawNodeGlyph(ctx,node,growing=false,progress=1,compactEffects=false){
+ const red=node.owner==='red',owner=red?'#ff6672':'#73a6ff',dark=red?'#8f3442':'#315b9d',circle=r=>{ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);},diamond=r=>drawPolygon(ctx,0,0,r,4,Math.PI/4);
+ const scale=growing?Math.max(.18,.72+progress*.28):1;ctx.save();ctx.translate(node.x,node.y);ctx.scale(scale,scale);ctx.lineJoin='round';ctx.lineCap='round';ctx.shadowColor=owner;ctx.shadowBlur=compactEffects?1:(growing?14:(node.isRoot?9:3));
+ if(node.isRoot){if(red)diamond(10);else circle(10);ctx.fillStyle=dark;ctx.fill();ctx.strokeStyle=owner;ctx.lineWidth=2.1;ctx.stroke();ctx.shadowBlur=0;if(red)diamond(5.3);else circle(5.3);ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=1.1;ctx.stroke();circle(1.8);ctx.fillStyle='#f5ffff';ctx.fill();if((node.remainingExtraLives||0)>0){ctx.beginPath();ctx.arc(13,-13,5.5,0,Math.PI*2);ctx.fillStyle='#e6bd68';ctx.fill();ctx.strokeStyle='#fff3c7';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#263847';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(node.remainingExtraLives),13,-13);}}
+ else if((node.childrenIds?.length||0)>=3){drawPolygon(ctx,0,0,16,6,Math.PI/6);ctx.fillStyle='#263847';ctx.fill();ctx.strokeStyle='#e6bd68';ctx.lineWidth=2.5;ctx.stroke();ctx.shadowBlur=0;if(red)diamond(8.5);else circle(8.5);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#fff1c9';ctx.lineWidth=1;ctx.stroke();}
+ else if(red){diamond((node.childrenIds?.length||0)===0?5.5:7);ctx.strokeStyle=owner;ctx.lineWidth=1.8;ctx.stroke();}
+ else{circle((node.childrenIds?.length||0)===0?4.5:6);ctx.strokeStyle=owner;ctx.lineWidth=1.8;ctx.stroke();if((node.childrenIds?.length||0)>0){ctx.shadowBlur=0;circle(3.1);ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=1;ctx.stroke();}}
+ ctx.restore();
 }
+function tracePolylineProgress(ctx,points,progress){if(!Array.isArray(points)||points.length<2)return;const segments=[];let total=0;for(let i=1;i<points.length;i++){const length=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);segments.push({from:points[i-1],to:points[i],length});total+=length;}let remaining=total*Math.max(0,Math.min(1,progress));ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(const s of segments){if(remaining<=0)break;if(remaining>=s.length){ctx.lineTo(s.to.x,s.to.y);remaining-=s.length;}else{const ratio=s.length?remaining/s.length:0;ctx.lineTo(s.from.x+(s.to.x-s.from.x)*ratio,s.from.y+(s.to.y-s.from.y)*ratio);break;}}}
 
 
 export class CanvasDrawer {
@@ -605,7 +582,7 @@ export class CanvasDrawer {
     }
 
     // 第三个参数：dyingNodes（即将被摧毁的节点列表）
-    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null) {
+    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null, animationStates = null) {
         const ctx = this.ctx;
         // Every node render is a complete frame: restore the cached map before
         // drawing the current position, so destroyed nodes/edges cannot persist.
@@ -618,6 +595,10 @@ export class CanvasDrawer {
         const alive = nodes.filter(n => !n.isDestroyed);
         const matchPresentation = Boolean(this.canvas?.closest?.('#game-screen'));
         const compactEffects = matchPresentation && ((this.canvas?.clientWidth || globalThis.innerWidth || 0) < 900);
+        const activeAnimations = Array.isArray(animationStates) ? animationStates : (animationState ? [animationState] : []);
+        const animationByNode = new Map();
+        for (const state of activeAnimations) { const id = state.node?.id ?? state.nodeId; if (Number.isFinite(id)) animationByNode.set(id, state); }
+        const combatAnimations = Array.isArray(combatState) ? combatState : (combatState ? [combatState] : []);
 
         if (dyingNodes && dyingNodes.length > 0) {
             ctx.save();
@@ -664,10 +645,14 @@ export class CanvasDrawer {
                             ctx.lineTo((edge.p1[0] + edge.p2[0]) / 2, (edge.p1[1] + edge.p2[1]) / 2);
                         }
                     }
-                    const growing = animationState?.type === 'growth' && animationState.nodeId === node.id;
-                    const progress = growing ? Math.max(0, Math.min(1, animationState.progress)) : 1;
-                    const style = animationState?.style || 'B';
-                    ctx.lineTo(parent.x + (node.x - parent.x) * progress, parent.y + (node.y - parent.y) * progress);
+                    const nodeAnimation = animationByNode.get(node.id);
+                    const growing = nodeAnimation?.type === 'growth';
+                    const progress = growing ? Math.max(0, Math.min(1, nodeAnimation.progress)) : 1;
+                    const style = nodeAnimation?.style || 'B';
+                    const points = [{x:parent.x,y:parent.y}];
+                    if (route && route.length) for (const edge of route) points.push({x:(edge.p1[0]+edge.p2[0])/2,y:(edge.p1[1]+edge.p2[1])/2});
+                    points.push({x:node.x,y:node.y});
+                    tracePolylineProgress(ctx, points, growing ? progress : 1);
                     ctx.lineCap = 'round';
                     ctx.lineJoin = 'round';
                     const branchGradient = ctx.createLinearGradient(parent.x, parent.y, node.x, node.y);
@@ -685,12 +670,14 @@ export class CanvasDrawer {
                         ctx.restore();
                     }
                     ctx.strokeStyle = branchGradient;
+                    ctx.setLineDash(matchPresentation && node.owner === 'red' ? [5,4] : []);
                     ctx.lineWidth = matchPresentation ? (growing ? 2.5 : 1.8) : (growing ? 5 : 4);
                     ctx.shadowColor = ownerColor;
                     ctx.shadowBlur = matchPresentation
                         ? (compactEffects ? 1 : (growing && style === 'C' ? 14 : 2))
                         : (growing && style === 'C' ? 20 : 5);
                     ctx.stroke();
+                    ctx.setLineDash([]);
                     ctx.shadowBlur = 0;
                 }
             }
@@ -712,14 +699,16 @@ export class CanvasDrawer {
                 }
             }
 
-            const growing = animationState?.type === 'growth' && animationState.nodeId === node.id;
-            const progress = growing ? Math.max(0, Math.min(1, animationState.progress)) : 1;
-            const style = animationState?.style || 'B';
+            const nodeAnimation = animationByNode.get(node.id);
+            const growing = nodeAnimation?.type === 'growth';
+            const progress = growing ? Math.max(0, Math.min(1, nodeAnimation.progress)) : 1;
+            const style = nodeAnimation?.style || 'B';
             const eased = style === 'A' ? progress : 1 - Math.pow(1 - progress, style === 'C' ? 4 : 3);
             ctx.save();
             if(growing){ctx.globalAlpha=Math.max(style==='A'?.45:.15,progress);if(style==='C'){ctx.beginPath();ctx.arc(node.x,node.y,18+(1-progress)*22,0,Math.PI*2);ctx.strokeStyle=node.owner==='red'?'rgba(255,119,119,.62)':'rgba(125,164,255,.62)';ctx.lineWidth=2*(1-progress);ctx.stroke();}}
             drawNodeGlyph(ctx,node,growing,eased,compactEffects);
             if(growing && !node.isRoot && (node.childrenIds?.length||0)>=3) drawFortressAssembly(ctx,node,eased);
+            if(nodeAnimation?.type==='structure')drawFortressAssembly(ctx,nodeAnimation.node||node,nodeAnimation.action==='decay'?1-nodeAnimation.progress:nodeAnimation.progress);
             ctx.restore();
 
             const attachedItem = tacticalSnapshot?.nodeItems?.[node.id];
@@ -757,11 +746,9 @@ export class CanvasDrawer {
                 ctx.restore();
             }
 
-            if (node.isFrozen) this._drawFrozenEffect(node,
-                animationState?.type === 'freeze' && animationState.nodeId === node.id ? animationState.progress : null,
-                animationState?.style || 'B');
+            if (node.isFrozen) this._drawFrozenEffect(node,nodeAnimation?.type==='freeze'?nodeAnimation.progress:null,nodeAnimation?.style||'B');
         });
-        if (combatState?.type === 'combat' && combatState.event) this._drawCombatEffect(combatState);
+        for(const activeCombat of combatAnimations)if(activeCombat?.type==='combat'&&activeCombat.event)this._drawCombatEffect(activeCombat);
         ctx.restore();
     }
 
