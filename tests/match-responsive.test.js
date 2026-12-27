@@ -15,8 +15,8 @@ test('status HUD has a persisted manual height and accessible resize control', a
     assert.match(main, /document\.getElementById\('game-screen'\)\?\.style\.setProperty/);
     assert.match(main, /ArrowUp', 'ArrowDown/);
     assert.match(layout, /statusbarHeight: 64/);
-    assert.match(main, /Math\.min\(220, Math\.round\(value\)\)/);
-    assert.match(layout, /Math\.min\(220, Math\.round\(value\)\)/);
+    assert.match(main, /Math\\.min\\(110, Math\\.round\\(value\\)\\)/);
+    assert.match(layout, /Math\\.min\\(110, Math\\.round\\(value\\)\\)/);
 });
 test('compact live and replay layouts keep sidebars in-flow beside the map', async () => {
     const css = await read('../css/style.css'), main = await read('../js/main.js');
@@ -37,9 +37,9 @@ test('game and replay canvases support two-pointer pan and pinch zoom', async ()
     assert.match(main, /startDistance/);
     assert.match(main, /pointerType !== 'touch'/);
 });
-test('status HUD is manually sized and capped at 220px', async () => {
+test('status HUD is manually sized and capped at 110px', async () => {
     const css = await read('../css/style.css');
-    assert.match(css, /max-height:220px/);
+    assert.match(css, /max-height:110px/);
     assert.match(css, /max-height:var\(--statusbar-height,64px\)/);
     assert.match(css, /flex-shrink:0/);
 });
