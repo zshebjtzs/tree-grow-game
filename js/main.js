@@ -341,6 +341,7 @@ const replayNavigation = new ReplayNavigationState();
 const REPLAY_TIMELINE_ROW_HEIGHT = 44;
 let presentation;
 let hoverAreaId = null;
+let hoverNodeId = null;
 let feedbackTimeoutId = null;
 
 // 2. 游戏阶段与状态变量
@@ -3838,7 +3839,7 @@ function renderGame() {
     drawer.renderNodes(
         ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
         mapManager.portals, presentation?.animationState || null, presentation?.combatStates || null,
-        tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null
+        tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null, hoverNodeId
     );
     renderCampaignHUD();
     persistLastMatch();
@@ -3907,18 +3908,26 @@ for (const control of [pauseBtn, saveBtn, loadBtn, restartBtn, menuBtn, endTurnB
 }
 
 gameCanvas.addEventListener('mousemove', event => {
-    if (!drawer.isLocked || isPaused || isAnimating || isAIThinking || gamePhase !== 'playing' || selectedNodeId === null) {
-        if (hoverAreaId !== null) { hoverAreaId = null; renderGame(); }
+    if (!drawer.isLocked || isPaused || isAnimating || isAIThinking || gamePhase !== 'playing') {
+        if (hoverAreaId !== null || hoverNodeId !== null) { hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); renderGame(); }
         return;
     }
     const point = drawer.getLogicalPoint(event.clientX, event.clientY);
-    const areaId = point ? mapManager.getAreaAtPoint(point.x, point.y) : null;
-    const nextHover = areaId !== null && legalAreaIds.has(areaId) ? areaId : null;
-    if (nextHover !== hoverAreaId) { hoverAreaId = nextHover; renderGame(); }
+    const areaId = point && selectedNodeId !== null ? mapManager.getAreaAtPoint(point.x, point.y) : null;
+    const nextArea = areaId !== null && legalAreaIds.has(areaId) ? areaId : null;
+    const nextNode = point ? game.getAliveNodes().find(node => Math.hypot(node.x-point.x,node.y-point.y) <= 20)?.id ?? null : null;
+    if (nextArea !== hoverAreaId || nextNode !== hoverNodeId) {
+        hoverAreaId = nextArea; hoverNodeId = nextNode; syncNodeHoverPanels(nextNode); renderGame();
+    }
 });
 gameCanvas.addEventListener('mouseleave', () => {
-    if (hoverAreaId !== null) { hoverAreaId = null; renderGame(); }
+    if (hoverAreaId !== null || hoverNodeId !== null) { hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); renderGame(); }
 });
+function syncNodeHoverPanels(nodeId) {
+    for (const element of document.querySelectorAll('[data-node-id]')) {
+        element.classList.toggle('is-node-linked-hover', nodeId !== null && element.dataset.nodeId === String(nodeId));
+    }
+}
 
 function updateZoomAnchor(clientX, clientY) {
     if (!canvasContainer) return;
