@@ -582,7 +582,7 @@ export class CanvasDrawer {
     }
 
     // 第三个参数：dyingNodes（即将被摧毁的节点列表）
-    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null, animationStates = null) {
+    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null, animationStates = null, hoverNodeId = null) {
         const ctx = this.ctx;
         // Every node render is a complete frame: restore the cached map before
         // drawing the current position, so destroyed nodes/edges cannot persist.
@@ -659,6 +659,9 @@ export class CanvasDrawer {
                     branchGradient.addColorStop(0, node.owner === 'red' ? '#9e4652' : '#416da9');
                     branchGradient.addColorStop(1, node.owner === 'red' ? '#ff9a9f' : '#a4c9ff');
                     const ownerColor = node.owner === 'red' ? '#ff6672' : '#73a6ff';
+                    const combatTrack = combatAnimations.find(track => track.event?.affectedNodes?.some(item => item.id === node.id));
+                    const destroyFade = combatTrack && combatTrack.progress > .55 ? Math.max(0, 1 - (combatTrack.progress - .55) / .45) : 1;
+                    ctx.globalAlpha = destroyFade;
                     if (matchPresentation) {
                         ctx.save();
                         ctx.globalAlpha = 0.2;
@@ -679,6 +682,7 @@ export class CanvasDrawer {
                     ctx.stroke();
                     ctx.setLineDash([]);
                     ctx.shadowBlur = 0;
+                    ctx.globalAlpha = 1;
                 }
             }
         });
@@ -699,13 +703,22 @@ export class CanvasDrawer {
                 }
             }
 
+            if (hoverNodeId === node.id) {
+                ctx.beginPath(); ctx.arc(node.x, node.y, 27, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(198,227,154,.92)'; ctx.lineWidth = 2; ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);
+            }
             const nodeAnimation = animationByNode.get(node.id);
+            const combatTrack = combatAnimations.find(track => track.event?.affectedNodes?.some(item => item.id === node.id));
+            const destroying = Boolean(combatTrack && combatTrack.progress > .55);
+            const destroyFade = destroying ? Math.max(0, 1 - (combatTrack.progress - .55) / .45) : 1;
             const growing = nodeAnimation?.type === 'growth';
             const progress = growing ? Math.max(0, Math.min(1, nodeAnimation.progress)) : 1;
             const style = nodeAnimation?.style || 'B';
             const eased = style === 'A' ? progress : 1 - Math.pow(1 - progress, style === 'C' ? 4 : 3);
             ctx.save();
-            if(growing){ctx.globalAlpha=Math.max(style==='A'?.45:.15,progress);if(style==='C'){ctx.beginPath();ctx.arc(node.x,node.y,18+(1-progress)*22,0,Math.PI*2);ctx.strokeStyle=node.owner==='red'?'rgba(255,119,119,.62)':'rgba(125,164,255,.62)';ctx.lineWidth=2*(1-progress);ctx.stroke();}}
+            ctx.globalAlpha = destroyFade;
+            if (destroying) { ctx.translate(node.x,node.y); ctx.scale(1 - (1-destroyFade)*.18,1 - (1-destroyFade)*.18); ctx.translate(-node.x,-node.y); }
+            if(growing){ctx.globalAlpha*=Math.max(style==='A'?.45:.15,progress);if(style==='C'){ctx.beginPath();ctx.arc(node.x,node.y,18+(1-progress)*22,0,Math.PI*2);ctx.strokeStyle=node.owner==='red'?'rgba(255,119,119,.62)':'rgba(125,164,255,.62)';ctx.lineWidth=2*(1-progress);ctx.stroke();}}
             drawNodeGlyph(ctx,node,growing,eased,compactEffects);
             if(growing && !node.isRoot && (node.childrenIds?.length||0)>=3) drawFortressAssembly(ctx,node,eased);
             if(nodeAnimation?.type==='structure')drawFortressAssembly(ctx,nodeAnimation.node||node,nodeAnimation.action==='decay'?1-nodeAnimation.progress:nodeAnimation.progress);
