@@ -781,7 +781,7 @@ const aiExplanationStats = document.getElementById('ai-explanation-stats');
 
 presentation = new PresentationController({
  render:()=>renderGame(),
- onEvent:event=>{if(event.phase!=='start')return;for(const element of [combatExplanation,actionFeedback]){if(!element||element.hidden)continue;element.dataset.eventId=event.eventId;element.dataset.eventType=event.type;element.dataset.nodeIds=event.nodeIds.join(',');element.dataset.nodeId=String(event.nodeIds[0]??'');element.classList.remove('match-event-pulse');void element.offsetWidth;element.classList.add('match-event-pulse');}}
+ onEvent:event=>{if(event.phase!=='start'||event.type==='transition')return;for(const element of [aiExplanation,combatExplanation,actionFeedback]){if(!element||element.hidden)continue;element.dataset.eventId=event.eventId;element.dataset.eventType=event.type;element.dataset.nodeIds=event.nodeIds.join(',');element.dataset.nodeId=String(event.nodeIds[0]??'');element.classList.remove('match-event-pulse');void element.offsetWidth;element.classList.add('match-event-pulse');}}
 });
 const ruleEventPresenters = new RuleEventPresenterRegistry();
 ruleEventPresenters.register({ modeId: CLASSIC_MODE.id, eventType: 'combat', presenter: new ClassicCombatEventPresenter() });
