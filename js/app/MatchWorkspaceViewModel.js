@@ -15,6 +15,7 @@ export function deriveMatchWorkspaceView({
     aiThinking = false,
     aiAvailable = false,
     combatAvailable = false,
+    combatEvent = null,
     modeId = 'classic'
 } = {}) {
     const nodes = gameState?.getAliveNodes?.() ?? [];
@@ -50,6 +51,12 @@ export function deriveMatchWorkspaceView({
     }) : [];
     return {
         nodes, focusedNode, adjacent, counts, roots, recentActions,
+        combatBatch: combatEvent ? {
+            outcome: combatEvent.outcome,
+            attacker: combatEvent.attacker?.id ?? null,
+            defender: combatEvent.defender?.id ?? null,
+            affectedNodes: Array.isArray(combatEvent.affectedNodes) ? combatEvent.affectedNodes : []
+        } : null,
         currentTurn, phase, aiThinking, aiAvailable, combatAvailable, modeId,
         selected: selectedNodeId != null && String(selectedNodeId) === String(focusId)
     };
@@ -81,6 +88,7 @@ export function createMatchWorkspaceController({
     const adjacency = root.getElementById?.('workspace-node-adjacency');
     const history = root.getElementById?.('workspace-event-list');
     const rootSummary = root.getElementById?.('workspace-situation');
+    const combatBatch = root.getElementById?.('workspace-combat-batch');
     const status = root.getElementById?.('workspace-context-status');
 
     function render(view) {
@@ -140,6 +148,36 @@ export function createMatchWorkspaceController({
                     }
                     history.appendChild(row);
                 }
+            }
+        }
+        if (combatBatch) {
+            combatBatch.replaceChildren();
+            combatBatch.hidden = !view.combatBatch;
+            if (view.combatBatch) {
+                const heading = root.createElement('div');
+                heading.className = 'workspace-combat-batch-heading';
+                const outcomes = {
+                    'branch-cut': '冻结/断枝',
+                    'root-protected': '根节点受保护',
+                    'tree-destroyed': '连锁摧毁根系',
+                    'branch-destroyed': '枝条摧毁'
+                };
+                heading.textContent = `本次战斗 · ${outcomes[view.combatBatch.outcome] ?? '规则结算'}`;
+                const actors = root.createElement('p');
+                actors.textContent = `攻击节点 #${view.combatBatch.attacker ?? '—'} → 防守节点 #${view.combatBatch.defender ?? '—'}`;
+                const list = root.createElement('div');
+                list.className = 'workspace-combat-affected';
+                for (const affected of view.combatBatch.affectedNodes) {
+                    const alive = view.nodes.find(node => String(node.id) === String(affected.id));
+                    if (alive) list.appendChild(nodeButton(alive, { compact: true }));
+                    else {
+                        const removed = root.createElement('span');
+                        removed.className = 'workspace-combat-removed';
+                        removed.textContent = `#${affected.id} · 已摧毁`;
+                        list.appendChild(removed);
+                    }
+                }
+                combatBatch.append(heading, actors, list);
             }
         }
         if (rootSummary) {
