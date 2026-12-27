@@ -1016,7 +1016,7 @@ function undoMatchAction(side) {
     presentation.cancel();
     if (combatTimeoutId !== null) { clearTimeout(combatTimeoutId); combatTimeoutId = null; }
     isAnimating = false; isPaused = false; dyingNodes = []; selectedNodeId = null;
-    hoverAreaId = null; aiTargetAreaId = null; legalAreaIds = new Set();
+    hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); aiTargetAreaId = null; legalAreaIds = new Set();
     clearCombatExplanation(); clearAIExplanation();
     game = ruleset.restoreState(result.snapshot.gameState);
     matchTracker = result.snapshot.matchTracker ? MatchTracker.fromJSON(result.snapshot.matchTracker) : null;
@@ -3279,6 +3279,8 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
     campaignItemStatusMessage = '道具不消耗回合。选择道具后，在地图上指定目标。';
     campaignItemStatusState = 'info';
     hoverAreaId = null;
+    hoverNodeId = null;
+    syncNodeHoverPanels(null);
     presentation.cancel();
     audio.stopAll();
     dyingNodes = [];
