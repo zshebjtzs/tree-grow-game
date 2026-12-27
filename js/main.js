@@ -3926,7 +3926,8 @@ gameCanvas.addEventListener('mouseleave', () => {
 });
 function syncNodeHoverPanels(nodeId) {
     for (const element of document.querySelectorAll('[data-node-id]')) {
-        element.classList.toggle('is-node-linked-hover', nodeId !== null && element.dataset.nodeId === String(nodeId));
+        const linkedIds = (element.dataset.nodeIds || element.dataset.nodeId || '').split(',').filter(Boolean);
+        element.classList.toggle('is-node-linked-hover', nodeId !== null && linkedIds.includes(String(nodeId)));
     }
 }
 
