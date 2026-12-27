@@ -629,6 +629,9 @@ function readMapSetupConfig() {
         throw new TypeError('当前模式的区域数量必须是 ' + minimum + '–100 之间的整数。');
     }
     const rawSeed = generationSeedInput.value.trim();
+    if (rawSeed !== '' && !/^[0-9]+$/.test(rawSeed)) {
+        throw new TypeError('地图种子必须是非负整数，只能包含数字。');
+    }
     const seed = rawSeed === '' ? null : normalizeSeedFromDecimalString(rawSeed);
     return { areaCount, seed };
 }
