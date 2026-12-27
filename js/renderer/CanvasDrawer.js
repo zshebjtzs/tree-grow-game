@@ -594,8 +594,9 @@ export class CanvasDrawer {
         applyMapTransform(ctx,this.logicalWidth,this.logicalHeight);
         const alive = nodes.filter(n => !n.isDestroyed);
         const matchPresentation = Boolean(this.canvas?.closest?.('#game-screen'));
-        const factionEncoding = Boolean(this.canvas?.closest?.('#game-screen, #replay-screen'));
-        const compactEffects = matchPresentation && ((this.canvas?.clientWidth || globalThis.innerWidth || 0) < 900);
+        const replayPresentation = Boolean(this.canvas?.closest?.('#replay-screen'));
+        const factionEncoding = matchPresentation || replayPresentation;
+        const compactEffects = (matchPresentation || replayPresentation) && ((this.canvas?.clientWidth || globalThis.innerWidth || 0) < 900);
         const activeAnimations = Array.isArray(animationStates) ? animationStates : (animationState ? [animationState] : []);
         const animationByNode = new Map();
         for (const state of activeAnimations) {
