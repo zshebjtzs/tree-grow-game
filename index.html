@@ -262,7 +262,12 @@
 </div>
 <div id="statusbar-resize-handle" class="statusbar-resize-handle" role="separator" aria-orientation="horizontal" aria-label="调整底部状态栏高度" aria-valuemin="56" aria-valuemax="110" aria-valuenow="64" tabindex="0"></div>
 <div id="game-status-area" class="game-statusbar" aria-label="对局实时状态">
-    <div class="status-row"><span class="status-chip" id="mode-indicator">双人对战</span><span class="status-chip map-seed-chip" id="map-seed-indicator" title="当前地图的复现种子">地图 50 · Seed —</span><span id="phase-indicator" class="status-chip phase-chip" data-state="setup">基地部署</span><span id="selection-indicator" class="status-chip selection-chip">等待红方部署基地</span><span id="threat-indicator" class="status-chip threat-chip" role="status" hidden></span><span class="status-chip red-chip">红方节点 <strong id="red-node-count">0</strong></span><span class="status-chip blue-chip">蓝方节点 <strong id="blue-node-count">0</strong></span></div>
+    <div class="status-row" aria-label="对局状态信息">
+        <div class="hud-group" data-hud-group="match" aria-label="对局信息"><span class="status-chip" id="mode-indicator">双人对战</span><span class="status-chip map-seed-chip" id="map-seed-indicator" title="当前地图的复现种子">地图 50 · Seed —</span></div>
+        <div class="hud-group" data-hud-group="action" aria-label="当前行动状态"><span id="phase-indicator" class="status-chip phase-chip" data-state="setup">基地部署</span><span id="selection-indicator" class="status-chip selection-chip">等待红方部署基地</span><span id="threat-indicator" class="status-chip threat-chip" role="status" hidden></span></div>
+        <div class="hud-group" data-hud-group="situation" aria-label="双方局势"><span class="status-chip red-chip">红方节点 <strong id="red-node-count">0</strong></span><span class="status-chip blue-chip">蓝方节点 <strong id="blue-node-count">0</strong></span></div>
+        <div class="hud-group" data-hud-group="topology" aria-label="图结构统计"></div>
+    </div>
     <section id="clock-hud" class="clock-hud" aria-label="双方棋钟" hidden><div class="clock-side clock-side-red" data-side="red"><span>红方</span><strong id="red-clock-value">05:00</strong></div><div class="clock-side clock-side-blue" data-side="blue"><span>蓝方</span><strong id="blue-clock-value">05:00</strong></div><p id="clock-hud-status" class="clock-hud-status" aria-live="polite">等待开局</p></section>
     <section id="frontier-score-hud" class="frontier-score-hud" aria-label="边境争夺实时计分" hidden>
         <div class="frontier-score-side frontier-score-red"><span>红方分数</span><strong id="frontier-red-score">0</strong></div>
