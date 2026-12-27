@@ -342,3 +342,5 @@
 #game-screen .node-legend .legend-dot.blue{width:9px;height:9px;border:2px solid var(--match-blue);border-radius:50%;background:transparent}
 @media(max-width:900px){#game-screen .match-topology-metrics{gap:7px;padding-inline:4px;font-size:9px}}
 @media(prefers-reduced-motion:reduce){#game-screen .match-event-pulse,#game-screen .match-topology-metrics .metric-value-change{animation:none!important}}
+
+@media(max-width:900px){#game-screen .game-header{backdrop-filter:none}}
