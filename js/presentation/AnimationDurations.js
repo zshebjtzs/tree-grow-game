@@ -1,8 +1,8 @@
-export const GROWTH_ANIMATION_DURATION_MS = 280;
-export const FREEZE_ANIMATION_DURATION_MS = 360;
-export const COMBAT_BASE_DURATION_MS = 620;
-export const COMBAT_NODE_DURATION_MS = 70;
-export const COMBAT_MAX_DURATION_MS = 1050;
+export const GROWTH_ANIMATION_DURATION_MS = 200;
+export const FREEZE_ANIMATION_DURATION_MS = 320;
+export const COMBAT_BASE_DURATION_MS = 360;
+export const COMBAT_NODE_DURATION_MS = 40;
+export const COMBAT_MAX_DURATION_MS = 480;
 
 export function getCombatAnimationDurationMs(affectedNodeCount) {
     if (!Number.isInteger(affectedNodeCount) || affectedNodeCount < 0) {
