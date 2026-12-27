@@ -1901,8 +1901,21 @@ function updateMatchTopologyMetrics(view) {
 }
 const matchWorkspaceController = createMatchWorkspaceController({
     root: document,
-    onSelectNode: nodeId => { workspacePinnedNodeId = nodeId; hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); updateUI(); },
-    onHoverNode: nodeId => { hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); updateUI(); }
+    onSelectNode: nodeId => { workspacePinnedNodeId = nodeId; hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); renderGame(); updateUI(); },
+    onHoverNode: nodeId => { hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); renderGame(); updateUI(); },
+    onLocateNode: nodeId => {
+        const node = game?.getNode?.(nodeId);
+        if (!node || node.isDestroyed || !canvasContainer || !gameCanvas) return;
+        const canvasRect = gameCanvas.getBoundingClientRect();
+        const containerRect = canvasContainer.getBoundingClientRect();
+        const scaleX = canvasRect.width / drawer.logicalWidth;
+        const scaleY = canvasRect.height / drawer.logicalHeight;
+        const screenX = canvasRect.left + node.x * scaleX;
+        const screenY = canvasRect.top + node.y * scaleY;
+        drawer.setPan(drawer.offsetX + containerRect.left + containerRect.width / 2 - screenX,
+            drawer.offsetY + containerRect.top + containerRect.height / 2 - screenY);
+        updateZoomUI(); renderGame();
+    }
 });
 function updateUI() {
     const view = ruleset.getPresentationSnapshot(game, selectedNodeId);
