@@ -77,3 +77,9 @@ test('turn transitions and mobile effect budget reuse the shared presentation la
     assert.match(renderer, /compactEffects \|\| style === 'A'/);
     assert.match(css, /\.game-header\{backdrop-filter:none\}/);
 });
+
+test('node hover links are cleared when a match is reset or undone', async () => {
+    const main = await read('../js/main.js');
+    assert.match(main, /hoverNodeId = null;\s*syncNodeHoverPanels\(null\);/);
+    assert.match(main, /\[aiExplanation,combatExplanation,actionFeedback\]/);
+});
