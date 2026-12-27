@@ -134,28 +134,35 @@ document.addEventListener('click', event => {
 });
 
 statusbarResizeHandle?.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || statusbarResizeHandle.classList.contains('is-resizing')) return;
     event.preventDefault();
     const startHeight = layoutPreferences.get('statusbarHeight');
     const startY = event.clientY;
     const pointerId = event.pointerId;
-    statusbarResizeHandle.setPointerCapture?.(pointerId);
     statusbarResizeHandle.classList.add('is-resizing');
+    // Capture is useful when available, but the drag lifecycle is tracked on window:
+    // this keeps resizing alive if the pointer leaves the narrow 8px separator.
+    try { statusbarResizeHandle.setPointerCapture?.(pointerId); } catch {}
     const move = moveEvent => {
-        if (moveEvent.pointerId === pointerId) applyStatusbarHeight(startHeight + startY - moveEvent.clientY);
+        if (moveEvent.pointerId !== pointerId) return;
+        applyStatusbarHeight(startHeight + startY - moveEvent.clientY);
+        moveEvent.preventDefault?.();
     };
     const finish = finishEvent => {
         if (finishEvent && finishEvent.pointerId !== pointerId) return;
-        statusbarResizeHandle.removeEventListener('pointermove', move);
-        statusbarResizeHandle.removeEventListener('pointerup', finish);
-        statusbarResizeHandle.removeEventListener('pointercancel', finish);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('pointercancel', finish);
+        statusbarResizeHandle.removeEventListener('lostpointercapture', finish);
         statusbarResizeHandle.classList.remove('is-resizing');
-        layoutPreferences.set('statusbarHeight', Number.parseInt(gameScreen.style.getPropertyValue('--statusbar-height'), 10) || startHeight);
+        const appliedHeight = Number.parseInt(gameScreen.style.getPropertyValue('--statusbar-height'), 10) || startHeight;
+        layoutPreferences.set('statusbarHeight', appliedHeight);
         applyStatusbarHeight(layoutPreferences.get('statusbarHeight'));
     };
-    statusbarResizeHandle.addEventListener('pointermove', move);
-    statusbarResizeHandle.addEventListener('pointerup', finish);
-    statusbarResizeHandle.addEventListener('pointercancel', finish);
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    statusbarResizeHandle.addEventListener('lostpointercapture', finish);
 });
 statusbarResizeHandle?.addEventListener('keydown', event => {
     if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
