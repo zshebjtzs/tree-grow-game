@@ -154,6 +154,10 @@ export function createMatchWorkspaceController({
             const key = module.dataset.workspaceModule;
             const heading = module.querySelector('.workspace-module-heading');
             const content = module.querySelector('.workspace-module-content');
+            if (module.dataset.userTouched !== 'true') {
+                if (key === 'ai') module.dataset.userCollapsed = String(!view.aiAvailable && !view.aiThinking);
+                if (key === 'combat') module.dataset.userCollapsed = String(!view.combatAvailable);
+            }
             const expanded = module.dataset.userCollapsed !== 'true';
             module.dataset.priority = key === 'context' || key === 'situation' || key === 'feedback' ? 'primary'
                 : key === 'ai' && view.aiAvailable ? 'primary'
@@ -161,11 +165,8 @@ export function createMatchWorkspaceController({
                 : 'secondary';
             if (heading) heading.setAttribute('aria-expanded', String(expanded));
             if (content) content.hidden = !expanded;
+            module.toggleAttribute('data-active', (key === 'ai' && (view.aiAvailable || view.aiThinking)) || (key === 'combat' && view.combatAvailable));
         });
-        const aiModule = root.querySelector('[data-workspace-module="ai"]');
-        if (aiModule) aiModule.hidden = !view.aiAvailable && !view.aiThinking;
-        const campaign = root.getElementById?.('campaign-world-panel');
-        if (campaign) campaign.hidden = view.modeId !== 'campaign';
     }
 
     root.addEventListener('click', event => {
@@ -177,6 +178,7 @@ export function createMatchWorkspaceController({
                 module.dataset.userCollapsed = String(collapsed);
                 const content = module.querySelector('.workspace-module-content');
                 if (content) content.hidden = collapsed;
+                module.dataset.userTouched = 'true';
                 toggle.setAttribute('aria-expanded', String(!collapsed));
             }
             return;
