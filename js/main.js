@@ -1362,7 +1362,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
     presentation.playGrowth({
         node: { id: newNode.id, x: newNode.x, y: newNode.y, owner: newNode.owner },
         parent: { id: parentNode.id, x: parentNode.x, y: parentNode.y, areaId: parentNode.areaId, childrenIds: [...parentNode.childrenIds] },
-        duration: 280,
+        duration: 200,
         onComplete: finishGrowth
     });
 }
