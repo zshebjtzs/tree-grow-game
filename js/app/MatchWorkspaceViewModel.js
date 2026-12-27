@@ -191,5 +191,9 @@ export function createMatchWorkspaceController({
         const link = event.target.closest?.('[data-node-id]');
         if (link && root.contains(link) && !link.contains(event.relatedTarget)) onHoverNode(null);
     });
+    root.addEventListener('dblclick', event => {
+        const link = event.target.closest?.('[data-node-id]');
+        if (link && root.contains(link)) onLocateNode(Number(link.dataset.nodeId));
+    });
     return { render };
 }
