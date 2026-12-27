@@ -32,7 +32,7 @@ test('recent action projection uses only existing node identifiers and is newest
     const view = deriveMatchWorkspaceView({
         gameState: fixture(),
         actions: [
-            { id: 1, sequence: 1, side: 'red', action: { type: 'grow', nodeId: 2 } },
+            { id: 1, sequence: 1, side: 'red', action: { type: 'grow', parentNodeId: 2 } },
             { id: 2, sequence: 2, side: 'blue', action: { type: 'attack', targetNodeId: 99 } }
         ]
     });
