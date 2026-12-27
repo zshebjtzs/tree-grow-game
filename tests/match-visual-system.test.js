@@ -130,3 +130,20 @@ test('match shell keeps the status HUD as a real resizable flex row at every vie
     assert.match(match, /#game-screen #game-status-area\s*\{[\s\S]*?flex:\s*0 0 var\(--statusbar-height, 64px\)[\s\S]*?height:\s*var\(--statusbar-height, 64px\)/);
 });
 
+
+test('match workspace derives node context, adjacency, recent actions and faction summary', async () => {
+    const module = await read('../js/app/MatchWorkspaceViewModel.js');
+    assert.match(module, /deriveMatchWorkspaceView/);
+    assert.match(module, /childrenIds/);
+    assert.match(module, /recentActions/);
+    assert.match(module, /workspace-node-context/);
+});
+test('match workspace exposes dismissible persisted fullscreen hint and context modules', async () => {
+    const html = await read('../index.html'), main = await read('../js/main.js');
+    assert.match(html, /workspace-node-context/);
+    assert.match(html, /workspace-event-list/);
+    assert.match(html, /workspace-situation/);
+    assert.match(html, /fullscreen-tip-dismiss/);
+    assert.match(main, /treeGrow:matchFullscreenHintDismissed/);
+    assert.match(main, /deriveMatchWorkspaceView/);
+});
