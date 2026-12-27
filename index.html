@@ -173,11 +173,19 @@
     <details id="game-left-sidebar" class="match-sidebar match-sidebar-left" data-sidebar="left" open>
         <summary><span class="sidebar-expanded-label">对局分析</span><span class="sidebar-collapsed-label">分析</span></summary>
         <div class="match-sidebar-content">
-            <section class="info-slot info-slot-ai" aria-label="AI 行动分析">
+            <section class="info-slot workspace-module workspace-context-module" data-workspace-module="context" aria-label="上下文检视">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="true"><span>上下文检视</span><span id="workspace-context-status">NO NODE FOCUSED</span></button>
+                <div class="workspace-module-content"><div id="workspace-node-context"><p class="workspace-empty">悬停地图节点或选择节点，查看结构信息。</p></div><div class="workspace-adjacency-label">邻接节点</div><div id="workspace-node-adjacency" class="workspace-adjacency"><span class="workspace-muted">邻接节点将在此列出</span></div></div>
+            </section>
+            <section class="info-slot workspace-module" data-workspace-module="events" aria-label="近期行动记录">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="true"><span>近期行动</span><span>HISTORY</span></button>
+                <div class="workspace-module-content"><ol id="workspace-event-list" class="workspace-event-list"><li class="workspace-empty">尚无已记录行动。</li></ol></div>
+            </section>
+            <section class="info-slot info-slot-ai workspace-module" data-workspace-module="ai" aria-label="AI 行动分析">
                 <div class="info-slot-heading">AI 行动分析</div>
                 <div class="info-slot-content"><p class="slot-empty-state">等待 AI 决策信息</p><section id="ai-explanation" class="ai-explanation" aria-live="polite" hidden><div class="ai-explanation-heading"><span>决策依据</span><strong>AI 分析</strong></div><p id="ai-explanation-summary"></p><ul id="ai-explanation-details"></ul><small id="ai-explanation-stats"></small></section></div>
             </section>
-            <section class="info-slot info-slot-combat" aria-label="战斗解析">
+            <section class="info-slot info-slot-combat workspace-module" data-workspace-module="combat" aria-label="战斗解析">
                 <div class="info-slot-heading">战斗解析</div>
                 <div class="info-slot-content"><p class="slot-empty-state">最近战斗结果将在此显示</p><section id="combat-explanation" class="combat-explanation" aria-live="polite" hidden><div class="combat-explanation-heading"><span>最近战斗 · 规则解析</span><strong id="combat-explanation-title"></strong></div><p id="combat-explanation-detail"></p><small id="combat-explanation-meta"></small></section></div>
             </section>
@@ -195,15 +203,23 @@
     <div class="sidebar-resize-handle" data-resize-handle="left" role="separator" aria-orientation="vertical" aria-label="调整左侧面板宽度" aria-valuemin="180" aria-valuemax="420" aria-valuenow="260" tabindex="0"></div>
     <section class="game-stage" aria-label="游戏地图">
         <div class="stage-caption"><span class="stage-indicator"></span><span id="stage-caption-text">基地部署</span><span class="stage-caption-note">默认完整显示 · 可缩放查看细节</span><div class="map-zoom-controls"><button id="viewport-mode-btn" class="zoom-button viewport-mode-button" type="button" aria-pressed="false">解锁地图</button><button id="zoom-out-btn" class="zoom-button" aria-label="缩小地图">−</button><span id="zoom-level" class="zoom-level">100%</span><button id="zoom-in-btn" class="zoom-button" aria-label="放大地图">+</button><button id="fit-map-btn" class="zoom-button fit-button">适应窗口</button><button id="reset-viewport-btn" class="zoom-button fit-button" type="button">恢复默认</button></div></div>
-        <div id="canvas-container" data-viewport-mode="locked"><span id="viewport-mode-hint" class="viewport-mode-hint">锁定状态：点击地图进行游戏操作</span><span id="fullscreen-tip" class="fullscreen-tip" role="status">建议按 F11 进入全屏模式，以获得更大的地图视野和更好的游戏体验。</span><canvas id="gameCanvas" width="1800" height="1200" aria-label="生长树对局地图，地图已锁定，可进行游戏操作"></canvas></div>
+        <div id="canvas-container" data-viewport-mode="locked"><span id="viewport-mode-hint" class="viewport-mode-hint">锁定状态：点击地图进行游戏操作</span><span id="fullscreen-tip" class="fullscreen-tip" role="status">建议按 F11 进入全屏模式，以获得更大的地图视野和更好的游戏体验。<button id="fullscreen-tip-dismiss" type="button" aria-label="关闭全屏提示">×</button></span><canvas id="gameCanvas" width="1800" height="1200" aria-label="生长树对局地图，地图已锁定，可进行游戏操作"></canvas></div>
     </section>
     <div class="sidebar-resize-handle" data-resize-handle="right" role="separator" aria-orientation="vertical" aria-label="调整右侧面板宽度" aria-valuemin="180" aria-valuemax="420" aria-valuenow="280" tabindex="0"></div>
     <details id="game-right-sidebar" class="match-sidebar match-sidebar-right" data-sidebar="right" open>
         <summary><span class="sidebar-expanded-label">状态与提示</span><span class="sidebar-collapsed-label">提示</span></summary>
         <div class="match-sidebar-content">
-            <section class="info-slot info-slot-status" aria-label="即时反馈">
+            <section class="info-slot info-slot-status workspace-module" data-workspace-module="feedback" aria-label="即时反馈">
                 <div class="info-slot-heading">即时反馈</div>
                 <div class="info-slot-content status-slot-content"><p id="game-hint" class="game-hint" role="status" aria-live="polite">点击地图区域，为红方选择基地。</p><div id="action-feedback" class="action-feedback" role="status" aria-live="polite" hidden></div><div class="node-legend" aria-label="节点图例"><span><i class="legend-dot red"></i>红方</span><span><i class="legend-dot blue"></i>蓝方</span><span><i class="legend-ring branch"></i>分叉</span><span><i class="legend-ring fortress"></i>堡垒</span><span><i class="legend-ring frozen"></i>冻结</span></div></div>
+            </section>
+            <section class="info-slot workspace-module workspace-situation-module" data-workspace-module="situation" aria-label="双方局势摘要">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="true"><span>双方局势</span><span>LIVE</span></button>
+                <div id="workspace-situation" class="workspace-module-content workspace-situation">
+                    <div data-side="red"><span>红方</span><strong data-value="nodes">0</strong><small>节点</small><em>根 <b data-value="roots">0</b></em></div>
+                    <div data-side="blue"><span>蓝方</span><strong data-value="nodes">0</strong><small>节点</small><em>根 <b data-value="roots">0</b></em></div>
+                    <p><span>行动方</span><strong data-value="turn">等待开局</strong><span data-value="phase">基地部署</span></p>
+                </div>
             </section>
             <section id="campaign-hud" class="info-slot campaign-hud" aria-label="战役模式状态" hidden>
                 <div class="info-slot-heading">战役状态 · 完整轮次 <strong id="campaign-round-value">0</strong></div>
