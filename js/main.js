@@ -30,6 +30,7 @@ import { RuleEventPresenterRegistry } from './presentation/RuleEventPresenterReg
 import { getMatchCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
 import { normalizeAnimationStyle } from './presentation/AnimationStyle.js';
 import { AudioController } from './presentation/AudioController.js';
+import { ReplayTransitionController } from './replay/ReplayTransitionController.js';
 import { MatchTracker } from './game/MatchTracker.js';
 import { MatchHistory } from './game/MatchHistory.js';
 import { UndoManager } from './game/UndoManager.js';
@@ -723,6 +724,7 @@ const replayFileInput = document.getElementById('replay-file-input');
 const replayFileName = document.getElementById('replay-file-name');
 const replayEmpty = document.getElementById('replay-empty');
 const replayContent = document.getElementById('replay-content');
+const replayTransition = new ReplayTransitionController();
 const replayError = document.getElementById('replay-error');
 const replayImportProgress = document.getElementById('replay-import-progress');
 const replayImportProgressBar = document.getElementById('replay-import-progress-bar');
@@ -2691,6 +2693,9 @@ function renderReplayPosition(snapshot, step) {
     replayTotalSteps.textContent = String(replaySession.totalSteps);
     replayProgress.max = String(replaySession.totalSteps);
     replayProgress.value = String(step);
+    replayProgress.setAttribute('aria-valuetext', replaySession.totalSteps > 0
+        ? (step >= replaySession.totalSteps ? `终局，第 ${step} 步，共 ${replaySession.totalSteps} 步` : `第 ${step} 步，共 ${replaySession.totalSteps} 步`)
+        : '尚无行动');
     window.dispatchEvent(new CustomEvent('treegrow:replay-position', { detail: { step, totalSteps: replaySession.totalSteps } }));
     replayFirstBtn.disabled = step === 0;
     replayPrevBtn.disabled = step === 0;
@@ -2851,7 +2856,12 @@ function installValidatedReplay(validated, fileName = '存档') {
         }
     });
     replayController.goTo(0);
-    requestAnimationFrame(() => fitReplayCanvas());
+    requestAnimationFrame(() => {
+        fitReplayCanvas();
+        replayTransition.run(replayContent, {
+            reducedMotion: settingsManager.get('reduceMotion') || prefersReducedMotion()
+        });
+    });
 }
 function openReplayFromSave(rawData, fileName = '存档') {
     installValidatedReplay(ReplaySaveValidator.validate(rawData), fileName);
@@ -2886,6 +2896,7 @@ function installWorkerValidatedReplay(result, fileName) {
 async function importReplayFile(file) {
     if (!file) return;
     replaySeekToken++;
+    replayTransition.cancel();
     replayNavigation.clear();
     replayController?.pause();
     cancelReplayImport();
