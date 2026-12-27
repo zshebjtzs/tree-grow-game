@@ -184,19 +184,19 @@ export function createMatchWorkspaceController({
             return;
         }
         const link = event.target.closest?.('[data-node-id]');
-        if (link && root.contains(link)) onSelectNode(Number(link.dataset.nodeId));
+        if (link && link.closest?.('#game-screen')) onSelectNode(Number(link.dataset.nodeId));
     });
     root.addEventListener('pointerover', event => {
         const link = event.target.closest?.('[data-node-id]');
-        if (link && root.contains(link)) onHoverNode(Number(link.dataset.nodeId));
+        if (link && link.closest?.('#game-screen')) onHoverNode(Number(link.dataset.nodeId));
     });
     root.addEventListener('pointerout', event => {
         const link = event.target.closest?.('[data-node-id]');
-        if (link && root.contains(link) && !link.contains(event.relatedTarget)) onHoverNode(null);
+        if (link && link.closest?.('#game-screen') && !link.contains(event.relatedTarget)) onHoverNode(null);
     });
     root.addEventListener('dblclick', event => {
         const link = event.target.closest?.('[data-node-id]');
-        if (link && root.contains(link)) onLocateNode(Number(link.dataset.nodeId));
+        if (link && link.closest?.('#game-screen')) onLocateNode(Number(link.dataset.nodeId));
     });
     return { render };
 }
