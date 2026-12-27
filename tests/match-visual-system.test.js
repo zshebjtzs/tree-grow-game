@@ -121,3 +121,12 @@ test('replay controls expose accessible icon labels and a staged reduced-motion-
     assert.match(css, /replay-timeline-enter/);
     assert.match(controller, /if \(!root\?\.classList \|\| reducedMotion\) return false/);
 });
+test('match shell keeps the status HUD as a real resizable flex row at every viewport width', async () => {
+    const match = await read('../css/match.css');
+    assert.match(match, /#game-screen\.game-screen\s*\{[\s\S]*?height:\s*100dvh[\s\S]*?min-height:\s*0[\s\S]*?overflow:\s*hidden/);
+    assert.match(match, /#game-screen \.game-workspace\s*\{\s*flex:\s*1 1 0;\s*min-height:\s*0;/);
+    assert.match(match, /#game-screen #statusbar-resize-handle\s*\{[\s\S]*?z-index:\s*20[\s\S]*?pointer-events:\s*auto/);
+    assert.match(match, /#game-screen #statusbar-resize-handle\s*\{[\s\S]*?flex:\s*0 0 8px/);
+    assert.match(match, /#game-screen #game-status-area\s*\{[\s\S]*?flex:\s*0 0 var\(--statusbar-height, 64px\)[\s\S]*?height:\s*var\(--statusbar-height, 64px\)/);
+});
+
