@@ -48,7 +48,7 @@ test('status HUD defaults to 64px and supports the documented 56-110px range', a
     const html = await read('../index.html');
     assert.match(layout, /statusbarHeight:\s*64/);
     assert.match(layout, /Math\.min\(110, Math\.round\(value\)\)/);
-    assert.match(main, /Math\\.min\\(110, Math\\.round\\(value\\)\\)/);
+    assert.match(main, /Math\.min\(110, Math\.round\(value\)\)/);
     assert.match(html, /id="statusbar-resize-handle"[^>]*aria-valuemax="110"/);
 });
 
