@@ -100,9 +100,9 @@
 <div class="map-setup-heading"><h2 id="map-setup-title">地图设置</h2></div>
 <div class="map-setup-fields">
 <div class="setup-field"><label for="area-count-input">区域数量</label><input id="area-count-input" type="number" min="20" max="100" step="1" value="50" required></div>
-<div class="setup-field"><label for="generation-seed-input">种子</label><input id="generation-seed-input" type="number" min="0" max="4294967295" step="1" placeholder="留空则随机生成"></div>
+<div class="setup-field"><label for="generation-seed-input">种子</label><input id="generation-seed-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" placeholder="输入任意长度的非负整数；留空则随机生成"></div>
 </div>
-<p class="map-setup-hint">相同区域数量和种子将生成相同地图与初始根节点；种子留空时自动生成。</p>
+<p class="map-setup-hint">相同区域数量和实际种子将生成相同地图与初始根节点；超出 32 位范围的输入会自动取模，留空时随机生成。</p>
 </section>
 <div class="setup-step-actions"><button class="button button-secondary" type="button" data-setup-prev>← 上一步</button><button class="button button-primary" type="button" data-setup-next>下一步：规则设置 →</button></div></div>
 <div class="setup-step-panel" data-setup-panel="rules" hidden><div class="setup-panel-heading"><span>RULESET CONFIGURATION</span><h2>模式规则与棋钟</h2><p>只显示当前模式实际支持的专属参数。</p></div><section class="mode-setup-panel" aria-labelledby="mode-setup-title">
