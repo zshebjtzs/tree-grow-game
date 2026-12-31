@@ -1223,3 +1223,6 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 .result-compare-row strong[data-side="red"]{color:var(--faction-red-bright)}
 .result-compare-row strong[data-side="blue"]{color:var(--faction-blue-bright)}
 .result-action .undo-action-icon{font-size:15px;line-height:1}
+
+.result-voronoi{position:absolute;inset:0;width:100%;height:100%;color:rgba(198,227,154,.48);opacity:.42;pointer-events:none;mask-image:radial-gradient(ellipse at 50% 42%,#000 4%,transparent 86%)}
+:root[data-theme="light"] .result-voronoi{color:rgba(62,104,66,.38);opacity:.3}
