@@ -9,13 +9,18 @@ function applyMapTransform(ctx,width=1800,height=1200){const b=getMapRenderBound
 function getCanvasTheme() {
     return globalThis.document?.documentElement?.dataset?.theme === 'light' ? 'light' : 'dark';
 }
-function getMapPalette() {
+function getMapPalette(canvas = null) {
     const light = getCanvasTheme() === 'light';
     const root = globalThis.document?.documentElement;
-    const computed = root && typeof globalThis.getComputedStyle === 'function'
-        ? globalThis.getComputedStyle(root)
+    const scopedRoot = canvas?.closest?.('#game-screen');
+    const getStyle = element => element && typeof globalThis.getComputedStyle === 'function'
+        ? globalThis.getComputedStyle(element)
         : null;
-    const token = (name, fallback) => computed?.getPropertyValue(name)?.trim() || fallback;
+    const computed = getStyle(root);
+    const scoped = getStyle(scopedRoot);
+    const token = (name, fallback) => scoped?.getPropertyValue(name)?.trim()
+        || computed?.getPropertyValue(name)?.trim()
+        || fallback;
     return {
         surface: [
             token('--tg-map-surface-start', light ? '#486268' : '#2b4050'),
@@ -25,12 +30,20 @@ function getMapPalette() {
         regionB: token('--tg-map-region-b', light ? '#49656b' : '#304858'),
         edge: token('--tg-map-edge', light ? 'rgba(205,226,222,.38)' : 'rgba(170,201,210,.34)'),
         label: token('--tg-map-label', light ? 'rgba(239,247,244,.82)' : 'rgba(222,237,240,.72)'),
-        frame: light ? ['#dbe8e1','#b9cec4'] : ['#304a5a','#142433'],
-        rim: light ? 'rgba(54,111,91,.58)' : 'rgba(105,213,190,.72)',
-        red: light ? 'rgba(190,65,74,.28)' : 'rgba(255,91,103,.28)',
-        blue: light ? 'rgba(53,105,177,.28)' : 'rgba(88,143,255,.30)',
-        focus: light ? '#9a6a20' : '#e6b85c',
-        hover: light ? '#287d68' : '#67ddc0'
+        frame: [
+            token('--tg-map-frame-start', light ? '#dbe8e1' : '#304a5a'),
+            token('--tg-map-frame-end', light ? '#b9cec4' : '#142433')
+        ],
+        rim: token('--tg-map-rim', light ? 'rgba(54,111,91,.58)' : 'rgba(105,213,190,.72)'),
+        rimGlow: token('--tg-map-rim-glow', light ? 'rgba(54,111,91,.14)' : 'rgba(157,191,114,.18)'),
+        atmosphere: [
+            token('--tg-map-atmosphere-start', light ? '#edf4f0' : '#172b3b'),
+            token('--tg-map-atmosphere-end', light ? '#dce7e1' : '#091522')
+        ],
+        red: token('--tg-map-red', light ? 'rgba(190,65,74,.28)' : 'rgba(255,91,103,.28)'),
+        blue: token('--tg-map-blue', light ? 'rgba(53,105,177,.28)' : 'rgba(88,143,255,.30)'),
+        focus: token('--tg-map-focus', light ? '#9a6a20' : '#e6b85c'),
+        hover: token('--tg-map-hover', light ? '#287d68' : '#67ddc0')
     };
 }
 function traceFloatingMap(ctx,width=1800,height=1200){
@@ -65,37 +78,16 @@ function drawFortressAssembly(ctx,node,progress) {
     ctx.globalAlpha=0.65*(1-reveal);ctx.strokeStyle=owner;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,27+reveal*5,0,Math.PI*2*reveal);ctx.stroke();ctx.restore();
 }
 
-function drawNodeGlyph(ctx,node,growing=false,progress=1) {
-    const owner=node.owner==='red'?'#ff6672':'#73a6ff';
-    const dark=node.owner==='red'?'#8f3442':'#315b9d';
-    const scale=growing?Math.max(.18,.72+progress*.28):1;
-    ctx.save();ctx.translate(node.x,node.y);ctx.scale(scale,scale);ctx.lineJoin='round';ctx.lineCap='round';
-    ctx.shadowColor=owner;ctx.shadowBlur=growing?14:(node.isRoot?9:3);
-    if(node.isRoot){
-        drawPolygon(ctx,0,0,17,8,Math.PI/8);ctx.fillStyle=dark;ctx.fill();ctx.strokeStyle='#e8f5f4';ctx.lineWidth=2.2;ctx.stroke();
-        ctx.shadowBlur=0;drawPolygon(ctx,0,0,10.5,8,Math.PI/8);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='rgba(255,255,255,.72)';ctx.lineWidth=1;ctx.stroke();
-        ctx.beginPath();ctx.arc(0,0,3.1,0,Math.PI*2);ctx.fillStyle='#f4ffff';ctx.fill();
-        if ((node.remainingExtraLives || 0) > 0) {
-            ctx.shadowBlur=0;ctx.beginPath();ctx.arc(13,-13,5.5,0,Math.PI*2);
-            ctx.fillStyle='#e6bd68';ctx.fill();ctx.strokeStyle='#fff3c7';ctx.lineWidth=1;ctx.stroke();
-            ctx.fillStyle='#263847';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-            ctx.fillText(String(node.remainingExtraLives),13,-13);
-        }
-        ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(5,0);ctx.moveTo(0,-5);ctx.lineTo(0,5);ctx.stroke();
-    }else if((node.childrenIds?.length||0)>=3){
-        drawPolygon(ctx,0,0,16,6,Math.PI/6);ctx.fillStyle='#263847';ctx.fill();ctx.strokeStyle='#e6bd68';ctx.lineWidth=3;ctx.stroke();
-        ctx.shadowBlur=0;drawPolygon(ctx,0,0,9,6,Math.PI/6);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#fff1c9';ctx.lineWidth=1.1;ctx.stroke();
-    }else if((node.childrenIds?.length||0)===0){
-        ctx.beginPath();ctx.moveTo(0,-12);ctx.bezierCurveTo(13,-7,13,7,0,12);ctx.bezierCurveTo(-13,7,-13,-7,0,-12);ctx.closePath();
-        ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#e8f5f4';ctx.lineWidth=1.6;ctx.stroke();
-        ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(0,-8);ctx.quadraticCurveTo(2,0,0,8);ctx.strokeStyle=dark;ctx.lineWidth=1.5;ctx.stroke();
-        ctx.beginPath();ctx.arc(0,0,1.8,0,Math.PI*2);ctx.fillStyle='#f5ffff';ctx.fill();
-    }else{
-        drawPolygon(ctx,0,0,10.5,6,Math.PI/6);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#e8f5f4';ctx.lineWidth=1.7;ctx.stroke();
-        ctx.shadowBlur=0;ctx.beginPath();ctx.arc(0,0,2.3,0,Math.PI*2);ctx.fillStyle='#f5ffff';ctx.fill();
-    }
-    ctx.restore();
+function drawNodeGlyph(ctx,node,growing=false,progress=1,compactEffects=false){
+ const red=node.owner==='red',owner=red?'#ff6672':'#73a6ff',dark=red?'#8f3442':'#315b9d',circle=r=>{ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);},diamond=r=>drawPolygon(ctx,0,0,r,4,Math.PI/4);
+ const scale=growing?Math.max(.18,.72+progress*.28):1;ctx.save();ctx.translate(node.x,node.y);ctx.scale(scale,scale);ctx.lineJoin='round';ctx.lineCap='round';ctx.shadowColor=owner;ctx.shadowBlur=compactEffects?1:(growing?14:(node.isRoot?9:3));
+ if(node.isRoot){if(red)diamond(10);else circle(10);ctx.fillStyle=dark;ctx.fill();ctx.strokeStyle=owner;ctx.lineWidth=2.1;ctx.stroke();ctx.shadowBlur=0;if(red)diamond(5.3);else circle(5.3);ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=1.1;ctx.stroke();circle(1.8);ctx.fillStyle='#f5ffff';ctx.fill();if((node.remainingExtraLives||0)>0){ctx.beginPath();ctx.arc(13,-13,5.5,0,Math.PI*2);ctx.fillStyle='#e6bd68';ctx.fill();ctx.strokeStyle='#fff3c7';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#263847';ctx.font='bold 7px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(node.remainingExtraLives),13,-13);}}
+ else if((node.childrenIds?.length||0)>=3){drawPolygon(ctx,0,0,16,6,Math.PI/6);ctx.fillStyle='#263847';ctx.fill();ctx.strokeStyle='#e6bd68';ctx.lineWidth=2.5;ctx.stroke();ctx.shadowBlur=0;if(red)diamond(8.5);else circle(8.5);ctx.fillStyle=owner;ctx.fill();ctx.strokeStyle='#fff1c9';ctx.lineWidth=1;ctx.stroke();}
+ else if(red){diamond((node.childrenIds?.length||0)===0?5.5:7);ctx.strokeStyle=owner;ctx.lineWidth=1.8;ctx.stroke();circle(1.2);ctx.fillStyle=owner;ctx.fill();}
+ else{circle((node.childrenIds?.length||0)===0?4.5:6);ctx.strokeStyle=owner;ctx.lineWidth=1.8;ctx.stroke();if((node.childrenIds?.length||0)>0){ctx.shadowBlur=0;circle(3.1);ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=1;ctx.stroke();}}
+ ctx.restore();
 }
+function tracePolylineProgress(ctx,points,progress){if(!Array.isArray(points)||points.length<2)return;const segments=[];let total=0;for(let i=1;i<points.length;i++){const length=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);segments.push({from:points[i-1],to:points[i],length});total+=length;}let remaining=total*Math.max(0,Math.min(1,progress));ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(const s of segments){if(remaining<=0)break;if(remaining>=s.length){ctx.lineTo(s.to.x,s.to.y);remaining-=s.length;}else{const ratio=s.length?remaining/s.length:0;ctx.lineTo(s.from.x+(s.to.x-s.from.x)*ratio,s.from.y+(s.to.y-s.from.y)*ratio);break;}}}
 
 
 export class CanvasDrawer {
@@ -245,22 +237,24 @@ export class CanvasDrawer {
     }
 
     renderMap(areas, redBaseId = null, blueBaseId = null, shortEdges = [], legalAreaIds = new Set(), hoverAreaId = null, highlightAreaId = null, frontierTerritories = null, portals = {}) {
-        const ctx=this.mapCtx,palette=getMapPalette();
+        const ctx=this.mapCtx,palette=getMapPalette(this.canvas);
         const worldWidth=this.logicalWidth||1800,worldHeight=this.logicalHeight||1200;
+        const compactEffects = Boolean(this.canvas?.closest?.('#game-screen'))
+            && ((this.canvas?.clientWidth || globalThis.innerWidth || 0) < 900);
         ctx.clearRect(0,0,this.mapCanvas.width,this.mapCanvas.height);
         const atmosphere=ctx.createRadialGradient(worldWidth*.5,worldHeight*.4667,Math.min(worldWidth,worldHeight)*.0667,worldWidth*.5,worldHeight*.5,Math.min(worldWidth,worldHeight)*.7667);
-        atmosphere.addColorStop(0,getCanvasTheme()==='light'?'#edf4f0':'#172b3b');
-        atmosphere.addColorStop(1,getCanvasTheme()==='light'?'#dce7e1':'#091522');
+        atmosphere.addColorStop(0,palette.atmosphere[0]);
+        atmosphere.addColorStop(1,palette.atmosphere[1]);
         ctx.fillStyle=atmosphere;ctx.fillRect(0,0,this.mapCanvas.width,this.mapCanvas.height);
 
         // Decorative floating perimeter; it never clips or redefines logical cells.
         ctx.save();traceFloatingMap(ctx,worldWidth,worldHeight);
         ctx.shadowColor=getCanvasTheme()==='light'?'rgba(32,67,53,.22)':'rgba(0,0,0,.55)';
-        ctx.shadowBlur=34;ctx.shadowOffsetY=18;
+        ctx.shadowBlur=compactEffects?12:34;ctx.shadowOffsetY=compactEffects?8:18;
         const frame=ctx.createLinearGradient(worldWidth*120/1800,worldHeight*20/1200,worldWidth*1640/1800,worldHeight*1160/1200);
         frame.addColorStop(0,palette.frame[0]);frame.addColorStop(1,palette.frame[1]);
         ctx.fillStyle=frame;ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-        ctx.strokeStyle=palette.rim;ctx.lineWidth=3;ctx.stroke();ctx.restore();
+        ctx.shadowColor=palette.rimGlow;ctx.shadowBlur=compactEffects?5:18;ctx.lineWidth=8;ctx.strokeStyle=palette.rimGlow;ctx.stroke();ctx.shadowBlur=0;ctx.lineWidth=1.4;ctx.strokeStyle=palette.rim;ctx.stroke();ctx.restore();
 
         // The organic perimeter is the visual mask for the complete map surface.
         // Keep the logical Voronoi geometry unchanged; only clip its presentation.
@@ -479,7 +473,7 @@ export class CanvasDrawer {
             const pts=area.vertices;if(!pts||pts.length<3)return;
             let maxDist=0;for(const p of pts)maxDist=Math.max(maxDist,Math.hypot(p[0]-area.center[0],p[1]-area.center[1]));
             const fontSize=Math.min(15,Math.max(9,maxDist*.55));
-            ctx.fillStyle=palette.label;ctx.font=`600 ${fontSize}px system-ui,sans-serif`;
+            ctx.fillStyle=palette.label;ctx.font=`600 ${fontSize}px ui-monospace, "Cascadia Code", Consolas, monospace`;
             ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(area.id),area.center[0],area.center[1]);
         });
         if (frontierTerritories && Number.isSafeInteger(frontierTerritories.centralAreaId)) {
@@ -525,7 +519,7 @@ export class CanvasDrawer {
         return null;
     }
 
-    _drawFrozenEffect(node, animationProgress = null, animationStyle = 'B') {
+    _drawFrozenEffect(node, animationProgress = null, animationStyle = 'B', compactEffects = false) {
         const ctx = this.ctx;
         ctx.save();
         if (Number.isFinite(animationProgress)) {
@@ -548,7 +542,7 @@ export class CanvasDrawer {
         ctx.strokeStyle = 'rgba(128, 223, 255, 0.98)';
         ctx.lineWidth = 2.5;
         ctx.shadowColor = '#80dfff';
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = compactEffects ? 0 : 10;
         ctx.stroke();
 
         // Small vector snowflake badge, independent of platform emoji fonts.
@@ -588,7 +582,7 @@ export class CanvasDrawer {
     }
 
     // 第三个参数：dyingNodes（即将被摧毁的节点列表）
-    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null) {
+    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null, animationStates = null, hoverNodeId = null) {
         const ctx = this.ctx;
         // Every node render is a complete frame: restore the cached map before
         // drawing the current position, so destroyed nodes/edges cannot persist.
@@ -599,6 +593,17 @@ export class CanvasDrawer {
         clipFloatingMap(ctx,this.logicalWidth,this.logicalHeight);
         applyMapTransform(ctx,this.logicalWidth,this.logicalHeight);
         const alive = nodes.filter(n => !n.isDestroyed);
+        const matchPresentation = Boolean(this.canvas?.closest?.('#game-screen'));
+        const replayPresentation = Boolean(this.canvas?.closest?.('#replay-screen'));
+        const factionEncoding = matchPresentation || replayPresentation;
+        const compactEffects = (matchPresentation || replayPresentation) && ((this.canvas?.clientWidth || globalThis.innerWidth || 0) < 900);
+        const activeAnimations = Array.isArray(animationStates) ? animationStates : (animationState ? [animationState] : []);
+        const animationByNode = new Map();
+        for (const state of activeAnimations) {
+            const ids = state.type === 'transition' ? state.nodeIds : [state.node?.id ?? state.nodeId];
+            for (const id of ids || []) if (Number.isFinite(id) && (!animationByNode.has(id) || state.type !== 'transition')) animationByNode.set(id, state);
+        }
+        const combatAnimations = Array.isArray(combatState) ? combatState : (combatState ? [combatState] : []);
 
         if (dyingNodes && dyingNodes.length > 0) {
             ctx.save();
@@ -645,21 +650,44 @@ export class CanvasDrawer {
                             ctx.lineTo((edge.p1[0] + edge.p2[0]) / 2, (edge.p1[1] + edge.p2[1]) / 2);
                         }
                     }
-                    const growing = animationState?.type === 'growth' && animationState.nodeId === node.id;
-                    const progress = growing ? Math.max(0, Math.min(1, animationState.progress)) : 1;
-                    const style = animationState?.style || 'B';
-                    ctx.lineTo(parent.x + (node.x - parent.x) * progress, parent.y + (node.y - parent.y) * progress);
+                    const nodeAnimation = animationByNode.get(node.id);
+                    const growing = nodeAnimation?.type === 'growth';
+                    const progress = growing ? Math.max(0, Math.min(1, nodeAnimation.progress)) : 1;
+                    const style = nodeAnimation?.style || 'B';
+                    const points = [{x:parent.x,y:parent.y}];
+                    if (route && route.length) for (const edge of route) points.push({x:(edge.p1[0]+edge.p2[0])/2,y:(edge.p1[1]+edge.p2[1])/2});
+                    points.push({x:node.x,y:node.y});
+                    tracePolylineProgress(ctx, points, growing ? progress : 1);
                     ctx.lineCap = 'round';
                     ctx.lineJoin = 'round';
                     const branchGradient = ctx.createLinearGradient(parent.x, parent.y, node.x, node.y);
                     branchGradient.addColorStop(0, node.owner === 'red' ? '#9e4652' : '#416da9');
                     branchGradient.addColorStop(1, node.owner === 'red' ? '#ff9a9f' : '#a4c9ff');
+                    const ownerColor = node.owner === 'red' ? '#ff6672' : '#73a6ff';
+                    const combatTrack = combatAnimations.find(track => track.event?.affectedNodes?.some(item => item.id === node.id));
+                    const destroyFade = combatTrack && combatTrack.progress > .55 ? Math.max(0, 1 - (combatTrack.progress - .55) / .45) : 1;
+                    ctx.globalAlpha = destroyFade;
+                    if (matchPresentation) {
+                        ctx.save();
+                        ctx.globalAlpha = 0.2;
+                        ctx.strokeStyle = ownerColor;
+                        ctx.lineWidth = 8;
+                        ctx.shadowColor = ownerColor;
+                        ctx.shadowBlur = compactEffects ? 3 : 9;
+                        ctx.stroke();
+                        ctx.restore();
+                    }
                     ctx.strokeStyle = branchGradient;
-                    ctx.lineWidth = growing ? 5 : 4;
-                    ctx.shadowColor = node.owner === 'red' ? '#ff6672' : '#73a6ff';
-                    ctx.shadowBlur = growing && style === 'C' ? 20 : 5;
+                    ctx.setLineDash(factionEncoding && node.owner === 'red' ? [5,4] : []);
+                    ctx.lineWidth = matchPresentation ? (growing ? 2.5 : 1.8) : (growing ? 5 : 4);
+                    ctx.shadowColor = ownerColor;
+                    ctx.shadowBlur = matchPresentation
+                        ? (compactEffects ? 1 : (growing && style === 'C' ? 14 : 2))
+                        : (growing && style === 'C' ? 20 : 5);
                     ctx.stroke();
+                    ctx.setLineDash([]);
                     ctx.shadowBlur = 0;
+                    ctx.globalAlpha = 1;
                 }
             }
         });
@@ -668,19 +696,42 @@ export class CanvasDrawer {
             if (selectedNodeId === node.id) {
                 ctx.beginPath();
                 ctx.arc(node.x, node.y, 20, 0, Math.PI * 2);
-                ctx.strokeStyle = node.owner === 'red' ? '#ff0000' : '#0000ff';
-                ctx.lineWidth = 3;
+                ctx.strokeStyle = node.owner === 'red' ? '#ff6672' : '#73a6ff';
+                ctx.lineWidth = 2;
                 ctx.stroke();
+                if (matchPresentation) {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 24, 0, Math.PI * 2);
+                    ctx.strokeStyle = node.owner === 'red' ? 'rgba(255,102,114,.42)' : 'rgba(115,166,255,.42)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
             }
 
-            const growing = animationState?.type === 'growth' && animationState.nodeId === node.id;
-            const progress = growing ? Math.max(0, Math.min(1, animationState.progress)) : 1;
-            const style = animationState?.style || 'B';
+            const nodeAnimation = animationByNode.get(node.id);
+            const combatTrack = combatAnimations.find(track => track.event?.affectedNodes?.some(item => item.id === node.id));
+            const destroying = Boolean(combatTrack && combatTrack.progress > .55);
+            const destroyFade = destroying ? Math.max(0, 1 - (combatTrack.progress - .55) / .45) : 1;
+            if (hoverNodeId === node.id) {
+                ctx.beginPath(); ctx.arc(node.x, node.y, 27, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(198,227,154,.92)'; ctx.lineWidth = 2; ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);
+            }
+            if (nodeAnimation?.type === 'transition') {
+                ctx.beginPath(); ctx.arc(node.x,node.y,18 + nodeAnimation.progress * 18,0,Math.PI*2);
+                ctx.strokeStyle = node.owner === 'red' ? 'rgba(255,102,114,.5)' : 'rgba(115,166,255,.5)';
+                ctx.lineWidth = 1.5; ctx.globalAlpha = 1 - nodeAnimation.progress; ctx.stroke(); ctx.globalAlpha = 1;
+            }
+            const growing = nodeAnimation?.type === 'growth';
+            const progress = growing ? Math.max(0, Math.min(1, nodeAnimation.progress)) : 1;
+            const style = nodeAnimation?.style || 'B';
             const eased = style === 'A' ? progress : 1 - Math.pow(1 - progress, style === 'C' ? 4 : 3);
             ctx.save();
-            if(growing){ctx.globalAlpha=Math.max(style==='A'?.45:.15,progress);if(style==='C'){ctx.beginPath();ctx.arc(node.x,node.y,18+(1-progress)*22,0,Math.PI*2);ctx.strokeStyle=node.owner==='red'?'rgba(255,119,119,.62)':'rgba(125,164,255,.62)';ctx.lineWidth=2*(1-progress);ctx.stroke();}}
-            drawNodeGlyph(ctx,node,growing,eased);
+            ctx.globalAlpha = destroyFade;
+            if (destroying) { ctx.translate(node.x,node.y); ctx.scale(1 - (1-destroyFade)*.18,1 - (1-destroyFade)*.18); ctx.translate(-node.x,-node.y); }
+            if(growing){ctx.globalAlpha*=Math.max(style==='A'?.45:.15,progress);if(style==='C'){ctx.beginPath();ctx.arc(node.x,node.y,18+(1-progress)*22,0,Math.PI*2);ctx.strokeStyle=node.owner==='red'?'rgba(255,119,119,.62)':'rgba(125,164,255,.62)';ctx.lineWidth=2*(1-progress);ctx.stroke();}}
+            drawNodeGlyph(ctx,node,growing,eased,compactEffects);
             if(growing && !node.isRoot && (node.childrenIds?.length||0)>=3) drawFortressAssembly(ctx,node,eased);
+            if(nodeAnimation?.type==='structure')drawFortressAssembly(ctx,nodeAnimation.node||node,nodeAnimation.action==='decay'?1-nodeAnimation.progress:nodeAnimation.progress);
             ctx.restore();
 
             const attachedItem = tacticalSnapshot?.nodeItems?.[node.id];
@@ -718,15 +769,13 @@ export class CanvasDrawer {
                 ctx.restore();
             }
 
-            if (node.isFrozen) this._drawFrozenEffect(node,
-                animationState?.type === 'freeze' && animationState.nodeId === node.id ? animationState.progress : null,
-                animationState?.style || 'B');
+            if (node.isFrozen) this._drawFrozenEffect(node,nodeAnimation?.type==='freeze'?nodeAnimation.progress:null,nodeAnimation?.style||'B',compactEffects);
         });
-        if (combatState?.type === 'combat' && combatState.event) this._drawCombatEffect(combatState);
+        for(const activeCombat of combatAnimations)if(activeCombat?.type==='combat'&&activeCombat.event)this._drawCombatEffect(activeCombat,compactEffects);
         ctx.restore();
     }
 
-    _drawCombatEffect(combatState) {
+    _drawCombatEffect(combatState, compactEffects = false) {
         const ctx = this.ctx;
         const event = combatState.event;
         const progress = Math.max(0, Math.min(1, combatState.progress));
@@ -738,7 +787,7 @@ export class CanvasDrawer {
         ctx.lineJoin = 'round';
         ctx.globalAlpha = style === 'A' ? 0.72 - progress * 0.2 : 0.92 - progress * 0.42;
         ctx.shadowColor = '#ff624f';
-        ctx.shadowBlur = style === 'A' ? 0 : (style === 'C' ? 22 + pulse * 18 : 12 + pulse * 10);
+        ctx.shadowBlur = compactEffects || style === 'A' ? 0 : (style === 'C' ? 22 + pulse * 18 : 12 + pulse * 10);
         ctx.strokeStyle = '#e84c45';
         ctx.lineWidth = (style === 'A' ? 4 : style === 'C' ? 9 : 7) - progress * 2;
         for (const node of event.affectedNodes) {
@@ -769,7 +818,7 @@ export class CanvasDrawer {
         const drawTarget = (node, color, baseRadius) => {
             if (!node) return;
             ctx.globalAlpha = style === 'A' ? 0.68 : 0.45 + pulse * 0.5;
-            ctx.shadowColor = color; ctx.shadowBlur = style === 'A' ? 0 : (style === 'C' ? 28 : 18);
+            ctx.shadowColor = color; ctx.shadowBlur = compactEffects || style === 'A' ? 0 : (style === 'C' ? 28 : 18);
             ctx.beginPath(); ctx.arc(node.x, node.y, baseRadius + pulse * 5, 0, Math.PI * 2);
             ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
         };

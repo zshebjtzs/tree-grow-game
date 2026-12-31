@@ -1,52 +1,20 @@
-import { AnimationController } from './AnimationController.js';
-import { FREEZE_ANIMATION_DURATION_MS, GROWTH_ANIMATION_DURATION_MS, getCombatAnimationDurationMs } from './AnimationDurations.js';
+import { MultiTrackAnimationController } from './AnimationController.js';
+import { MATCH_FREEZE_ANIMATION_DURATION_MS, MATCH_GROWTH_ANIMATION_DURATION_MS, getMatchCombatAnimationDurationMs } from './AnimationDurations.js';
 import { getStyledAnimationDurationMs, normalizeAnimationStyle } from './AnimationStyle.js';
 export class PresentationController {
-    constructor({render=()=>{},animationController=new AnimationController()}={}) {
-        this.render=render;this.animations=animationController;this.animationState=null;this.combatState=null;this.style='B';
-    }
-    setStyle(style) {
-        this.style = normalizeAnimationStyle(style);
-        if (this.animationState) this.animationState.style = this.style;
-        if (this.combatState) this.combatState.style = this.style;
-        if (this.animationState || this.combatState) this.render();
-        return this.style;
-    }
-    setReducedMotion(reduced) {
-        this.reducedMotion = Boolean(reduced);
-        this.animations.setEnabled(!this.reducedMotion);
-        return this.reducedMotion;
-    }
-    playCombat({ event, duration = getCombatAnimationDurationMs(event?.affectedNodes?.length ?? 0), onComplete = () => {} }) {
-        if (!event || !Array.isArray(event.affectedNodes)) throw new TypeError('Combat presentation requires a complete combat event');
-        this.cancel();
-        this.combatState = { type: 'combat', event, progress: 0, style: this.style };
-        this.animations.play({
-            duration: getStyledAnimationDurationMs(duration, this.style),
-            onUpdate: progress => { if (this.combatState) { this.combatState.progress = progress; this.render(); } },
-            onComplete: () => { this.combatState = null; this.render(); onComplete(); }
-        });
-    }
-    playFreeze({node,duration=FREEZE_ANIMATION_DURATION_MS,onComplete=()=>{}}) {
-        if(!node||![node.x,node.y].every(Number.isFinite))throw new TypeError('Freeze presentation requires a valid node snapshot');
-        this.cancel();
-        this.animationState={type:'freeze',nodeId:node.id,node:{...node},progress:0,style:this.style};
-        this.animations.play({
-            duration:getStyledAnimationDurationMs(duration,this.style),
-            onUpdate:progress=>{if(this.animationState){this.animationState.progress=progress;this.render();}},
-            onComplete:()=>{this.animationState=null;this.render();onComplete();}
-        });
-    }
-    playGrowth({node,parent,duration=GROWTH_ANIMATION_DURATION_MS,onComplete=()=>{}}) {
-        if(!node||!parent||![node.x,node.y,parent.x,parent.y].every(Number.isFinite))throw new TypeError('Growth animation requires valid node and parent snapshots');
-        this.cancel();
-        this.animationState={type:'growth',nodeId:node.id,parentId:parent.id,node:{...node},parent:{...parent},progress:0,style:this.style};
-        this.animations.play({
-            duration: getStyledAnimationDurationMs(duration, this.style),
-            onUpdate:progress=>{if(this.animationState){this.animationState.progress=progress;this.render();}},
-            onComplete:()=>{this.animationState=null;this.render();onComplete();}
-        });
-    }
-    cancel(){this.animations.cancel();const active=this.animationState!==null||this.combatState!==null;this.animationState=null;this.combatState=null;if(active)this.render();return active;}
-    get isRunning(){return this.animations.isRunning;}
+ constructor({render=()=>{},animationController=null,onEvent=()=>{}}={}){this.render=render;this.animations=animationController||new MultiTrackAnimationController({onFrame:render});this.animations.onFrame=render;this.onEvent=onEvent;this.tracks=new Map();this.style='B';this.reducedMotion=false;this.eventSequence=0;}
+ get animationStates(){return[...this.tracks.values()].filter(t=>t.type!=='combat');} get combatStates(){return[...this.tracks.values()].filter(t=>t.type==='combat');}
+ get animationState(){return this.animationStates[0]||null;} set animationState(state){this.tracks.clear();if(state)this.tracks.set(state.id||`legacy:${++this.eventSequence}`,state);} get combatState(){return this.combatStates[0]||null;} get isRunning(){return this.animations.isRunning;}
+ _emit(track,phase){this.onEvent({eventId:track.eventId,type:track.type,nodeIds:[...(track.nodeIds||[])],areaIds:[...(track.areaIds||[])],timestamp:Date.now(),phase});}
+ _start({id,type,nodeIds=[],areaIds=[],duration,payload={},onComplete=()=>{}}){const trackId=id||`${type}:${++this.eventSequence}`;this.cancelTrack(trackId);const track={id:trackId,eventId:`match-event-${++this.eventSequence}`,type,nodeIds:[...new Set(nodeIds)],areaIds:[...new Set(areaIds)],progress:0,style:this.style,...payload};this.tracks.set(trackId,track);this._emit(track,'start');this.render();this.animations.play({id:trackId,duration:getStyledAnimationDurationMs(duration,this.style),onUpdate:p=>{if(this.tracks.get(trackId)===track){track.progress=p;if(!this.animations.supportsFrameBatching)this.render();}},onComplete:()=>{if(this.tracks.get(trackId)!==track)return;this.tracks.delete(trackId);this._emit(track,'end');onComplete();}});return trackId;}
+ setStyle(style){this.style=normalizeAnimationStyle(style);for(const t of this.tracks.values())t.style=this.style;if(this.tracks.size)this.render();return this.style;}
+ setReducedMotion(reduced){this.reducedMotion=Boolean(reduced);this.animations.setEnabled(!this.reducedMotion);return this.reducedMotion;}
+ playGrowth({node,parent,path=null,duration=MATCH_GROWTH_ANIMATION_DURATION_MS,onComplete=()=>{}}){if(!node||!parent||![node.x,node.y,parent.x,parent.y].every(Number.isFinite))throw new TypeError('Growth animation requires valid node and parent snapshots');this.cancelNode(node.id,['freeze','destroy']);const id=this._start({id:`growth:${node.id}`,type:'growth',nodeIds:[node.id,parent.id],areaIds:[node.areaId,parent.areaId],duration,payload:{node:{...node},parent:{...parent},path:Array.isArray(path)?path.map(p=>({x:p.x,y:p.y})):null},onComplete});if(parent.childrenIds?.length===3)this.playStructure({node:parent,action:'form'});return id;}
+ playFreeze({node,duration=MATCH_FREEZE_ANIMATION_DURATION_MS,onComplete=()=>{}}){if(!node||![node.x,node.y].every(Number.isFinite))throw new TypeError('Freeze presentation requires a valid node snapshot');this.cancelNode(node.id,['growth','destroy']);return this._start({id:`freeze:${node.id}`,type:'freeze',nodeIds:[node.id],areaIds:[node.areaId],duration,payload:{node:{...node}},onComplete});}
+ playCombat({event,duration=getMatchCombatAnimationDurationMs(event?.affectedNodes?.length??0),onComplete=()=>{}}){if(!event||!Array.isArray(event.affectedNodes))throw new TypeError('Combat presentation requires a complete combat event');const nodeIds=event.affectedNodes.map(n=>n.id);for(const id of nodeIds)this.cancelNode(id,['growth','freeze','combat']);const trackId=this._start({id:`combat:${++this.eventSequence}`,type:'combat',nodeIds,areaIds:event.affectedNodes.map(n=>n.areaId).filter(Number.isInteger),duration,payload:{event},onComplete});const deleted=new Set(nodeIds);for(const node of event.allNodes||[]){const remaining=(node.childrenIds||[]).filter(childId=>!deleted.has(childId));if((node.childrenIds?.length||0)>=3&&remaining.length<3)this.playStructure({node,action:'decay',duration});}return trackId;}
+ playStructure({node,action='form',duration=220,onComplete=()=>{}}){if(!node||!Number.isFinite(node.x)||!Number.isFinite(node.y))return null;return this._start({id:`structure:${node.id}`,type:'structure',nodeIds:[node.id],areaIds:[node.areaId],duration,payload:{node:{...node},action},onComplete});}
+ playTransition({nodeIds=[],duration=260,onComplete=()=>{}}={}){return this._start({type:'transition',nodeIds,duration,onComplete});}
+ cancelTrack(id){const track=this.tracks.get(id);if(!track)return false;this.animations.cancel(id);this.tracks.delete(id);this._emit(track,'cancel');this.render();return true;}
+ cancelNode(nodeId,types=null){const allowed=types?new Set(types):null;const matches=[...this.tracks.values()].filter(t=>{const belongs=t.type==='combat'?t.nodeIds.includes(nodeId):(t.node?.id??t.nodeId)===nodeId;return belongs&&(!allowed||allowed.has(t.type));});for(const t of matches)this.cancelTrack(t.id);return matches.length;}
+ cancel(){const active=this.tracks.size>0;this.animations.cancel();for(const t of this.tracks.values())this._emit(t,'cancel');this.tracks.clear();if(active)this.render();return active;}
 }

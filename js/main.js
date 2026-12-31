@@ -1,5 +1,6 @@
 // js/main.js
 import { ASSETS } from './config/assets.js';
+import { deriveMatchWorkspaceView, createMatchWorkspaceController } from './app/MatchWorkspaceViewModel.js';
 import { getTopologyBoundsCenter } from './presentation/lobby/TopologySummary.js';
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
@@ -12,7 +13,7 @@ import { getSingleTrunkBoundarySides, getOppositeSingleTrunkBoundarySide, getSin
 import { FRONTIER_MODE, FRONTIER_CLOCK_CONFIG, FRONTIER_DECISION_TIME_MS, createFrontierDecisionClockSaveData } from './modes/FrontierMode.js';
 import { CAMPAIGN_MODE } from './modes/CampaignMode.js';
 import { MapManager, MAP_GENERATOR_VERSION } from './core/MapManager.js';
-import { createRandom, createRandomSeed, normalizeSeed, MAX_SEED } from './core/SeededRandom.js';
+import { createRandom, createRandomSeed, normalizeSeed, normalizeSeedFromDecimalString, MAX_SEED } from './core/SeededRandom.js';
 import { CanvasDrawer } from './renderer/CanvasDrawer.js';
 import { getMapDimensions, resolveMapDimensions } from './renderer/MapLayout.js';
 import { isMapPanStart, createMapPanGesture, updateMapPanGesture, matchesMapPanPointer } from './renderer/MapPanGesture.js';
@@ -27,9 +28,10 @@ import { PresentationController } from './presentation/PresentationController.js
 import { createCombatEvent } from './presentation/CombatEvent.js';
 import { ClassicCombatEventPresenter } from './presentation/ClassicCombatEventPresenter.js';
 import { RuleEventPresenterRegistry } from './presentation/RuleEventPresenterRegistry.js';
-import { getCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
+import { getMatchCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
 import { normalizeAnimationStyle } from './presentation/AnimationStyle.js';
 import { AudioController } from './presentation/AudioController.js';
+import { ReplayTransitionController } from './replay/ReplayTransitionController.js';
 import { MatchTracker } from './game/MatchTracker.js';
 import { MatchHistory } from './game/MatchHistory.js';
 import { UndoManager } from './game/UndoManager.js';
@@ -79,7 +81,7 @@ function applyLayoutPreferenceStyles() {
 }
 const statusbarResizeHandle = document.getElementById('statusbar-resize-handle');
 function applyStatusbarHeight(value) {
-    const height = Math.max(56, Math.min(160, Math.round(value)));
+    const height = Math.max(56, Math.min(110, Math.round(value)));
     document.getElementById('game-screen')?.style.setProperty('--statusbar-height', `${height}px`);
     if (statusbarResizeHandle) statusbarResizeHandle.setAttribute('aria-valuenow', String(height));
     return height;
@@ -132,29 +134,43 @@ document.addEventListener('click', event => {
     });
 });
 
-statusbarResizeHandle?.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
+function beginStatusbarResize(event, pointerMode) {
+    if (event.button !== 0 || statusbarResizeHandle.classList.contains('is-resizing')) return;
     event.preventDefault();
-    const startHeight = layoutPreferences.get('statusbarHeight');
+    const currentHeight = Number.parseFloat(getComputedStyle(gameScreen).getPropertyValue('--statusbar-height'));
+    const startHeight = Number.isFinite(currentHeight) && currentHeight > 0
+        ? currentHeight
+        : layoutPreferences.get('statusbarHeight');
     const startY = event.clientY;
-    const pointerId = event.pointerId;
-    statusbarResizeHandle.setPointerCapture?.(pointerId);
+    const pointerId = pointerMode ? event.pointerId : null;
     statusbarResizeHandle.classList.add('is-resizing');
+
     const move = moveEvent => {
-        if (moveEvent.pointerId === pointerId) applyStatusbarHeight(startHeight + startY - moveEvent.clientY);
+        if (pointerMode && moveEvent.pointerId !== pointerId) return;
+        applyStatusbarHeight(startHeight + startY - moveEvent.clientY);
+        moveEvent.preventDefault?.();
     };
     const finish = finishEvent => {
-        if (finishEvent && finishEvent.pointerId !== pointerId) return;
-        statusbarResizeHandle.removeEventListener('pointermove', move);
-        statusbarResizeHandle.removeEventListener('pointerup', finish);
-        statusbarResizeHandle.removeEventListener('pointercancel', finish);
+        if (pointerMode && finishEvent && finishEvent.pointerId !== pointerId) return;
+        window.removeEventListener(pointerMode ? 'pointermove' : 'mousemove', move, true);
+        window.removeEventListener(pointerMode ? 'pointerup' : 'mouseup', finish, true);
+        if (pointerMode) window.removeEventListener('pointercancel', finish, true);
         statusbarResizeHandle.classList.remove('is-resizing');
-        layoutPreferences.set('statusbarHeight', Number.parseInt(gameScreen.style.getPropertyValue('--statusbar-height'), 10) || startHeight);
+        const appliedHeight = Number.parseInt(gameScreen.style.getPropertyValue('--statusbar-height'), 10) || startHeight;
+        layoutPreferences.set('statusbarHeight', appliedHeight);
         applyStatusbarHeight(layoutPreferences.get('statusbarHeight'));
     };
-    statusbarResizeHandle.addEventListener('pointermove', move);
-    statusbarResizeHandle.addEventListener('pointerup', finish);
-    statusbarResizeHandle.addEventListener('pointercancel', finish);
+
+    // Track the full drag at window capture phase, not on the 8px separator.
+    window.addEventListener(pointerMode ? 'pointermove' : 'mousemove', move, { capture: true, passive: false });
+    window.addEventListener(pointerMode ? 'pointerup' : 'mouseup', finish, true);
+    if (pointerMode) window.addEventListener('pointercancel', finish, true);
+}
+statusbarResizeHandle?.addEventListener('mousedown', event => beginStatusbarResize(event, false));
+// Touch and pen use Pointer Events; desktop mouse uses mouse events.
+statusbarResizeHandle?.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse') return;
+    beginStatusbarResize(event, true);
 });
 statusbarResizeHandle?.addEventListener('keydown', event => {
     if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
@@ -341,6 +357,8 @@ const replayNavigation = new ReplayNavigationState();
 const REPLAY_TIMELINE_ROW_HEIGHT = 44;
 let presentation;
 let hoverAreaId = null;
+let hoverNodeId = null;
+let latestCombatEvent = null;
 let feedbackTimeoutId = null;
 
 // 2. 游戏阶段与状态变量
@@ -348,6 +366,7 @@ let gamePhase = 'selectRed';
 let redBaseId = null;
 let blueBaseId = null;
 let selectedNodeId = null;
+let workspacePinnedNodeId = null;
 let legalAreaIds = new Set();
 let campaignItemTargeting = null;
 let campaignItemStatusMessage = '道具不消耗回合。选择道具后，在地图上指定目标。';
@@ -610,7 +629,10 @@ function readMapSetupConfig() {
         throw new TypeError('当前模式的区域数量必须是 ' + minimum + '–100 之间的整数。');
     }
     const rawSeed = generationSeedInput.value.trim();
-    const seed = rawSeed === '' ? null : normalizeSeed(Number(rawSeed));
+    if (rawSeed !== '' && !/^[0-9]+$/.test(rawSeed)) {
+        throw new TypeError('地图种子必须是非负整数，只能包含数字。');
+    }
+    const seed = rawSeed === '' ? null : normalizeSeedFromDecimalString(rawSeed);
     return { areaCount, seed };
 }
 function applyMapSetupConfig(config) {
@@ -700,15 +722,20 @@ const menuScreen = document.getElementById('menu-screen');
 const setupScreen = document.getElementById('setup-screen');
 const gameScreen = document.getElementById('game-screen');
 const fullscreenTip = document.getElementById('fullscreen-tip');
+const FULLSCREEN_HINT_KEY = 'treeGrow:matchFullscreenHintDismissed';
 function syncFullscreenTip() {
     if (!fullscreenTip) return;
-    // F11 browser fullscreen usually resizes the page viewport without
-    // triggering the Fullscreen API's fullscreenchange event.
     const viewportFillsScreen = window.screen
         && window.innerHeight >= window.screen.height - 80
         && window.innerWidth >= window.screen.width - 40;
-    fullscreenTip.hidden = Boolean(document.fullscreenElement) || Boolean(viewportFillsScreen);
+    let dismissed = false;
+    try { dismissed = localStorage.getItem(FULLSCREEN_HINT_KEY) === 'true'; } catch {}
+    fullscreenTip.hidden = dismissed || Boolean(document.fullscreenElement) || Boolean(viewportFillsScreen);
 }
+document.getElementById('fullscreen-tip-dismiss')?.addEventListener('click', () => {
+    try { localStorage.setItem(FULLSCREEN_HINT_KEY, 'true'); } catch {}
+    if (fullscreenTip) fullscreenTip.hidden = true;
+});
 window.addEventListener('resize', syncFullscreenTip, { passive: true });
 document.addEventListener('fullscreenchange', syncFullscreenTip);
 syncFullscreenTip();
@@ -722,6 +749,7 @@ const replayFileInput = document.getElementById('replay-file-input');
 const replayFileName = document.getElementById('replay-file-name');
 const replayEmpty = document.getElementById('replay-empty');
 const replayContent = document.getElementById('replay-content');
+const replayTransition = new ReplayTransitionController();
 const replayError = document.getElementById('replay-error');
 const replayImportProgress = document.getElementById('replay-import-progress');
 const replayImportProgressBar = document.getElementById('replay-import-progress-bar');
@@ -778,7 +806,10 @@ const aiExplanationSummary = document.getElementById('ai-explanation-summary');
 const aiExplanationDetails = document.getElementById('ai-explanation-details');
 const aiExplanationStats = document.getElementById('ai-explanation-stats');
 
-presentation = new PresentationController({ render: () => renderGame() });
+presentation = new PresentationController({
+ render:()=>renderGame(),
+ onEvent:event=>{if(event.phase!=='start'||event.type==='transition')return;for(const element of [aiExplanation,combatExplanation,actionFeedback]){if(!element||element.hidden)continue;element.dataset.eventId=event.eventId;element.dataset.eventType=event.type;element.dataset.nodeIds=event.nodeIds.join(',');element.dataset.nodeId=String(event.nodeIds[0]??'');element.classList.remove('match-event-pulse');void element.offsetWidth;element.classList.add('match-event-pulse');}}
+});
 const ruleEventPresenters = new RuleEventPresenterRegistry();
 ruleEventPresenters.register({ modeId: CLASSIC_MODE.id, eventType: 'combat', presenter: new ClassicCombatEventPresenter() });
 const audio = new AudioController();
@@ -949,14 +980,15 @@ function showFeedback(message, type = 'info', duration = 1900) {
         feedbackTimeoutId = null;
     }, duration);
 }
-function showCombatExplanation(event) {
+function showCombatExplanation(event, facts = null) {
     if (!combatExplanation) return;
+    latestCombatEvent = facts;
     combatExplanationTitle.textContent = event.title;
     combatExplanationDetail.textContent = event.description;
     combatExplanationMeta.textContent = event.meta;
     combatExplanation.hidden = false;
 }
-function clearCombatExplanation() { if (combatExplanation) combatExplanation.hidden = true; }
+function clearCombatExplanation() { latestCombatEvent = null; if (combatExplanation) combatExplanation.hidden = true; }
 function showAIExplanation(explanation) {
     if (!aiExplanation || !explanation) return;
     aiExplanationSummary.textContent = explanation.summary || '';
@@ -1012,7 +1044,7 @@ function undoMatchAction(side) {
     presentation.cancel();
     if (combatTimeoutId !== null) { clearTimeout(combatTimeoutId); combatTimeoutId = null; }
     isAnimating = false; isPaused = false; dyingNodes = []; selectedNodeId = null;
-    hoverAreaId = null; aiTargetAreaId = null; legalAreaIds = new Set();
+    hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); aiTargetAreaId = null; legalAreaIds = new Set();
     clearCombatExplanation(); clearAIExplanation();
     game = ruleset.restoreState(result.snapshot.gameState);
     matchTracker = result.snapshot.matchTracker ? MatchTracker.fromJSON(result.snapshot.matchTracker) : null;
@@ -1295,7 +1327,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         const combatEvent = createCombatEvent(game, newNode, rivalNode, combat);
         const combatPresentation = ruleEventPresenters.present(CLASSIC_MODE.id, combatEvent);
         matchTracker?.recordCombat(combatEvent, combat);
-        showCombatExplanation(combatPresentation);
+        showCombatExplanation(combatPresentation, combatEvent);
         showFeedback(combatPresentation.title, 'warning', 2600);
         audio.play('combat');
 
@@ -1349,7 +1381,7 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
         updateUI();
         presentation.playCombat({
             event: combatEvent,
-            duration: getCombatAnimationDurationMs(nodesToDelete.length),
+            duration: getMatchCombatAnimationDurationMs(nodesToDelete.length),
             onComplete: finishCombat
         });
     };
@@ -1357,8 +1389,8 @@ function processSuccessfulGrowth(newNode, owner, beforeActionSnapshot, action) {
     if (!parentNode) { finishGrowth(); return; }
     presentation.playGrowth({
         node: { id: newNode.id, x: newNode.x, y: newNode.y, owner: newNode.owner },
-        parent: { id: parentNode.id, x: parentNode.x, y: parentNode.y },
-        duration: 280,
+        parent: { id: parentNode.id, x: parentNode.x, y: parentNode.y, areaId: parentNode.areaId, childrenIds: [...parentNode.childrenIds] },
+        duration: 200,
         onComplete: finishGrowth
     });
 }
@@ -1380,6 +1412,7 @@ function performTurnSwitch() {
     }
     audio.play('turn');
     selectedNodeId = null;
+    presentation.playTransition({ nodeIds: game.getAliveNodes().map(node => node.id), duration: 240 });
     flashTurnIndicator();
     updateUI();
     renderGame();
@@ -1865,6 +1898,30 @@ function renderFrontierScoreHUD() {
         `中央区域 #${territories.centralAreaId} · ${territories.centralValue} 分`;
 }
 
+function updateMatchTopologyMetrics(view) {
+ const row=document.querySelector('#game-status-area [data-hud-group="topology"]') || document.querySelector('#game-status-area .status-row');if(!row)return;let metrics=document.getElementById('match-topology-metrics');
+ if(!metrics){metrics=document.createElement('span');metrics.id='match-topology-metrics';metrics.className='match-topology-metrics';metrics.setAttribute('aria-label','当前拓扑统计');metrics.innerHTML='<span>|V| <strong data-metric="vertices">0</strong></span><span>|E| <strong data-metric="edges">0</strong></span><span>TURN <strong data-metric="turn">—</strong></span>';row.appendChild(metrics);}
+ const alive=view.aliveNodes||[],values={vertices:alive.length,edges:alive.reduce((n,node)=>n+(node.parentId!==null?1:0),0),turn:view.currentTurn==='red'?'红方':'蓝方'};
+ for(const[key,value]of Object.entries(values)){const target=metrics.querySelector('[data-metric="'+key+'"]');if(!target||target.textContent===String(value))continue;target.textContent=String(value);target.classList.remove('metric-value-change');void target.offsetWidth;target.classList.add('metric-value-change');}
+}
+const matchWorkspaceController = createMatchWorkspaceController({
+    root: document,
+    onSelectNode: nodeId => { workspacePinnedNodeId = nodeId; hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); renderGame(); updateUI(); },
+    onHoverNode: nodeId => { hoverNodeId = nodeId; syncNodeHoverPanels(nodeId); renderGame(); },
+    onLocateNode: nodeId => {
+        const node = game?.getNode?.(nodeId);
+        if (!node || node.isDestroyed || !canvasContainer || !gameCanvas) return;
+        const canvasRect = gameCanvas.getBoundingClientRect();
+        const containerRect = canvasContainer.getBoundingClientRect();
+        const scaleX = canvasRect.width / drawer.logicalWidth;
+        const scaleY = canvasRect.height / drawer.logicalHeight;
+        const screenX = canvasRect.left + node.x * scaleX;
+        const screenY = canvasRect.top + node.y * scaleY;
+        drawer.setPan(drawer.offsetX + containerRect.left + containerRect.width / 2 - screenX,
+            drawer.offsetY + containerRect.top + containerRect.height / 2 - screenY);
+        updateZoomUI(); renderGame();
+    }
+});
 function updateUI() {
     const view = ruleset.getPresentationSnapshot(game, selectedNodeId);
     const matchInProgress = gamePhase === 'playing' && !view.isGameOver;
@@ -1892,6 +1949,7 @@ function updateUI() {
     if (resultSaveBtn) { resultSaveBtn.disabled = !persistenceAvailable; resultSaveBtn.title = persistenceAvailable ? '保存对局' : '当前模式暂不支持存档'; }
     if (redNodeCount) redNodeCount.textContent = String(view.aliveNodeCounts.red);
     if (blueNodeCount) blueNodeCount.textContent = String(view.aliveNodeCounts.blue);
+    updateMatchTopologyMetrics(view);
     if (modeIndicator) {
         const mode = getMatchMode(activeMatchConfig || { players: { red: { control: 'human' }, blue: { control: 'human' } } });
         const matchTypeLabel = mode === 'ai-vs-ai' ? 'AI vs AI' : mode === 'pve' ? '人机对战' : '双人对战';
@@ -1928,6 +1986,21 @@ function updateUI() {
     if (phaseIndicator) { phaseIndicator.textContent = phaseText; phaseIndicator.dataset.state = phaseState; }
 
     const selectedNode = view.selectedNode;
+    const workspaceView = deriveMatchWorkspaceView({
+        gameState: game,
+        selectedNodeId: workspacePinnedNodeId ?? selectedNodeId,
+        hoverNodeId,
+        actions: matchHistory?.actions ?? [],
+        currentTurn: view.currentTurn,
+        phase: gamePhase,
+        aiThinking: isAIThinking,
+        aiAvailable: isAIMode && (isAIThinking || Boolean(aiExplanation && !aiExplanation.hidden)),
+        combatAvailable: Boolean(combatExplanation && !combatExplanation.hidden),
+        combatEvent: latestCombatEvent,
+        modeId: activeModeConfig?.modeId ?? 'classic'
+    });
+    matchWorkspaceController.render(workspaceView);
+    syncNodeHoverPanels(workspacePinnedNodeId ?? hoverNodeId);
     if (selectionIndicator) {
         if (selectedNode && !selectedNode.isDestroyed) {
             selectionIndicator.textContent = `${selectedNode.isRoot ? '根节点' : '节点'} #${selectedNode.id} · ${legalAreaIds.size} 个合法目标`;
@@ -2562,6 +2635,7 @@ function renderReplayTimelineWindow() {
         button.type = 'button';
         button.className = 'replay-action-item' + (entry.step === (replayPreviewStep ?? replaySession.currentStep) ? ' active' : '');
         button.dataset.step = String(entry.step);
+        button.dataset.side = entry.side || 'neutral';
         const stepLabel = document.createElement('span');
         stepLabel.className = 'replay-action-index';
         stepLabel.textContent = entry.step === 0 ? 'START' : String(entry.step).padStart(3, '0');
@@ -2597,12 +2671,20 @@ function renderReplayTimeline() {
         const entry = replaySession.getTimelineEntryAt(step);
         const formatted = formatReplayAction({ side: entry.side, action: entry.action }, replayMetadata);
         replayTimelineEntries.push({
-            step, title: formatted.title,
+            step, side: entry.side, title: formatted.title,
             detail: [formatted.detail, summarizeReplayEvents(entry.events)].filter(Boolean).join(' · ')
         });
     }
     replayActionList.scrollTop = 0;
     renderReplayTimelineWindow();
+    const sideCodes = new Uint8Array(replayTimelineEntries.length);
+    for (let index = 1; index < replayTimelineEntries.length; index++) {
+        sideCodes[index] = replayTimelineEntries[index].side === 'red' ? 1
+            : replayTimelineEntries[index].side === 'blue' ? 2 : 0;
+    }
+    window.dispatchEvent(new CustomEvent('treegrow:replay-timeline-data', {
+        detail: { totalSteps: replaySession.totalSteps, sideCodes }
+    }));
 }
 function renderReplayStats(gameState, snapshot) {
     const redNodes = gameState.getAliveNodesByOwner('red');
@@ -2670,6 +2752,10 @@ function renderReplayPosition(snapshot, step) {
     replayTotalSteps.textContent = String(replaySession.totalSteps);
     replayProgress.max = String(replaySession.totalSteps);
     replayProgress.value = String(step);
+    replayProgress.setAttribute('aria-valuetext', replaySession.totalSteps > 0
+        ? (step >= replaySession.totalSteps ? `终局，第 ${step} 步，共 ${replaySession.totalSteps} 步` : `第 ${step} 步，共 ${replaySession.totalSteps} 步`)
+        : '尚无行动');
+    window.dispatchEvent(new CustomEvent('treegrow:replay-position', { detail: { step, totalSteps: replaySession.totalSteps } }));
     replayFirstBtn.disabled = step === 0;
     replayPrevBtn.disabled = step === 0;
     replayNextBtn.disabled = step >= replaySession.totalSteps;
@@ -2829,7 +2915,12 @@ function installValidatedReplay(validated, fileName = '存档') {
         }
     });
     replayController.goTo(0);
-    requestAnimationFrame(() => fitReplayCanvas());
+    requestAnimationFrame(() => {
+        fitReplayCanvas();
+        replayTransition.run(replayContent, {
+            reducedMotion: settingsManager.get('reduceMotion') || prefersReducedMotion()
+        });
+    });
 }
 function openReplayFromSave(rawData, fileName = '存档') {
     installValidatedReplay(ReplaySaveValidator.validate(rawData), fileName);
@@ -2864,6 +2955,7 @@ function installWorkerValidatedReplay(result, fileName) {
 async function importReplayFile(file) {
     if (!file) return;
     replaySeekToken++;
+    replayTransition.cancel();
     replayNavigation.clear();
     replayController?.pause();
     cancelReplayImport();
@@ -3252,11 +3344,14 @@ function beginNewMatch(configOverride = null, mapConfigOverride = null, clockCon
     redBaseId = null;
     blueBaseId = null;
     selectedNodeId = null;
+    workspacePinnedNodeId = null;
     legalAreaIds = new Set();
     campaignItemTargeting = null;
     campaignItemStatusMessage = '道具不消耗回合。选择道具后，在地图上指定目标。';
     campaignItemStatusState = 'info';
     hoverAreaId = null;
+    hoverNodeId = null;
+    syncNodeHoverPanels(null);
     presentation.cancel();
     audio.stopAll();
     dyingNodes = [];
@@ -3817,8 +3912,8 @@ function renderGame() {
     );
     drawer.renderNodes(
         ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
-        mapManager.portals, presentation?.animationState || null, presentation?.combatState || null,
-        tacticalSnapshot, campaignItemTargeting
+        mapManager.portals, presentation?.animationState || null, presentation?.combatStates || null,
+        tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null, hoverNodeId
     );
     renderCampaignHUD();
     persistLastMatch();
@@ -3887,18 +3982,27 @@ for (const control of [pauseBtn, saveBtn, loadBtn, restartBtn, menuBtn, endTurnB
 }
 
 gameCanvas.addEventListener('mousemove', event => {
-    if (!drawer.isLocked || isPaused || isAnimating || isAIThinking || gamePhase !== 'playing' || selectedNodeId === null) {
-        if (hoverAreaId !== null) { hoverAreaId = null; renderGame(); }
+    if (!drawer.isLocked || isPaused || isAnimating || isAIThinking || gamePhase !== 'playing') {
+        if (hoverAreaId !== null || hoverNodeId !== null) { hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); renderGame(); updateUI(); }
         return;
     }
     const point = drawer.getLogicalPoint(event.clientX, event.clientY);
-    const areaId = point ? mapManager.getAreaAtPoint(point.x, point.y) : null;
-    const nextHover = areaId !== null && legalAreaIds.has(areaId) ? areaId : null;
-    if (nextHover !== hoverAreaId) { hoverAreaId = nextHover; renderGame(); }
+    const areaId = point && selectedNodeId !== null ? mapManager.getAreaAtPoint(point.x, point.y) : null;
+    const nextArea = areaId !== null && legalAreaIds.has(areaId) ? areaId : null;
+    const nextNode = point ? game.getAliveNodes().find(node => Math.hypot(node.x-point.x,node.y-point.y) <= 20)?.id ?? null : null;
+    if (nextArea !== hoverAreaId || nextNode !== hoverNodeId) {
+        hoverAreaId = nextArea; hoverNodeId = nextNode; syncNodeHoverPanels(nextNode); renderGame(); updateUI();
+    }
 });
 gameCanvas.addEventListener('mouseleave', () => {
-    if (hoverAreaId !== null) { hoverAreaId = null; renderGame(); }
+    if (hoverAreaId !== null || hoverNodeId !== null) { hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); renderGame(); updateUI(); }
 });
+function syncNodeHoverPanels(nodeId) {
+    for (const element of document.querySelectorAll('[data-node-id]')) {
+        const linkedIds = (element.dataset.nodeIds || element.dataset.nodeId || '').split(',').filter(Boolean);
+        element.classList.toggle('is-node-linked-hover', nodeId !== null && linkedIds.includes(String(nodeId)));
+    }
+}
 
 function updateZoomAnchor(clientX, clientY) {
     if (!canvasContainer) return;

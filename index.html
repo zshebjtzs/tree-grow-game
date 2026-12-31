@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta id="browser-theme-color" name="theme-color" content="#171B16"><title>生长树：图论</title>
 <script>try{const saved=JSON.parse(localStorage.getItem("treeGrow:settings")||"null");const preference=saved?.version===1&&["system","dark","light"].includes(saved?.settings?.theme)?saved.settings.theme:(["dark","light"].includes(localStorage.getItem("treeGrow:theme"))?localStorage.getItem("treeGrow:theme"):"dark");const resolved=preference==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):preference;document.documentElement.dataset.theme=resolved;document.documentElement.dataset.themePreference=preference;document.getElementById("browser-theme-color").content=resolved==="light"?"#ECE9DD":"#171B16"}catch{}</script>
-<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css"><link rel="stylesheet" href="./css/campaign-mode.css"><link rel="stylesheet" href="./css/menu-experience.css"><link rel="stylesheet" href="./css/menu-visual-system.css"><link rel="stylesheet" href="./css/lobby.css">
+<link rel="icon" type="image/svg+xml" href="./assets/brand/logo.svg"><link rel="stylesheet" href="./css/design-tokens.css"><link rel="stylesheet" href="./css/style.css"><link rel="stylesheet" href="./css/campaign-mode.css"><link rel="stylesheet" href="./css/menu-experience.css"><link rel="stylesheet" href="./css/menu-visual-system.css"><link rel="stylesheet" href="./css/lobby.css"><link rel="stylesheet" href="./css/match.css"><link rel="stylesheet" href="./css/replay.css">
 </head>
 <body>
 <main id="app">
@@ -100,9 +100,9 @@
 <div class="map-setup-heading"><h2 id="map-setup-title">地图设置</h2></div>
 <div class="map-setup-fields">
 <div class="setup-field"><label for="area-count-input">区域数量</label><input id="area-count-input" type="number" min="20" max="100" step="1" value="50" required></div>
-<div class="setup-field"><label for="generation-seed-input">种子</label><input id="generation-seed-input" type="number" min="0" max="4294967295" step="1" placeholder="留空则随机生成"></div>
+<div class="setup-field"><label for="generation-seed-input">种子</label><input id="generation-seed-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" placeholder="输入任意长度的非负整数；留空则随机生成"></div>
 </div>
-<p class="map-setup-hint">相同区域数量和种子将生成相同地图与初始根节点；种子留空时自动生成。</p>
+<p class="map-setup-hint">相同区域数量和实际种子将生成相同地图与初始根节点；超出 32 位范围的输入会自动取模，留空时随机生成。</p>
 </section>
 <div class="setup-step-actions"><button class="button button-secondary" type="button" data-setup-prev>← 上一步</button><button class="button button-primary" type="button" data-setup-next>下一步：规则设置 →</button></div></div>
 <div class="setup-step-panel" data-setup-panel="rules" hidden><div class="setup-panel-heading"><span>RULESET CONFIGURATION</span><h2>模式规则与棋钟</h2><p>只显示当前模式实际支持的专属参数。</p></div><section class="mode-setup-panel" aria-labelledby="mode-setup-title">
@@ -173,13 +173,21 @@
     <details id="game-left-sidebar" class="match-sidebar match-sidebar-left" data-sidebar="left" open>
         <summary><span class="sidebar-expanded-label">对局分析</span><span class="sidebar-collapsed-label">分析</span></summary>
         <div class="match-sidebar-content">
-            <section class="info-slot info-slot-ai" aria-label="AI 行动分析">
-                <div class="info-slot-heading">AI 行动分析</div>
-                <div class="info-slot-content"><p class="slot-empty-state">等待 AI 决策信息</p><section id="ai-explanation" class="ai-explanation" aria-live="polite" hidden><div class="ai-explanation-heading"><span>决策依据</span><strong>AI 分析</strong></div><p id="ai-explanation-summary"></p><ul id="ai-explanation-details"></ul><small id="ai-explanation-stats"></small></section></div>
+            <section class="info-slot workspace-module workspace-context-module" data-workspace-module="context" aria-label="上下文检视">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="true"><span>上下文检视</span><span id="workspace-context-status">NO NODE FOCUSED</span></button>
+                <div class="workspace-module-content"><div id="workspace-node-context"><p class="workspace-empty">悬停地图节点或选择节点，查看结构信息。</p></div><div class="workspace-adjacency-label">邻接节点</div><div id="workspace-node-adjacency" class="workspace-adjacency"><span class="workspace-muted">邻接节点将在此列出</span></div></div>
             </section>
-            <section class="info-slot info-slot-combat" aria-label="战斗解析">
-                <div class="info-slot-heading">战斗解析</div>
-                <div class="info-slot-content"><p class="slot-empty-state">最近战斗结果将在此显示</p><section id="combat-explanation" class="combat-explanation" aria-live="polite" hidden><div class="combat-explanation-heading"><span>最近战斗 · 规则解析</span><strong id="combat-explanation-title"></strong></div><p id="combat-explanation-detail"></p><small id="combat-explanation-meta"></small></section></div>
+            <section class="info-slot workspace-module" data-workspace-module="events" aria-label="近期行动记录">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="true"><span>近期行动</span><span>HISTORY</span></button>
+                <div class="workspace-module-content"><ol id="workspace-event-list" class="workspace-event-list"><li class="workspace-empty">尚无已记录行动。</li></ol></div>
+            </section>
+            <section class="info-slot info-slot-ai workspace-module" data-workspace-module="ai" aria-label="AI 行动分析">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="true"><span>AI 行动分析</span><span>AI</span></button>
+                <div class="info-slot-content workspace-module-content"><p class="slot-empty-state">等待 AI 决策信息</p><section id="ai-explanation" class="ai-explanation" aria-live="polite" hidden><div class="ai-explanation-heading"><span>决策依据</span><strong>AI 分析</strong></div><p id="ai-explanation-summary"></p><ul id="ai-explanation-details"></ul><small id="ai-explanation-stats"></small></section></div>
+            </section>
+            <section class="info-slot info-slot-combat workspace-module" data-workspace-module="combat" aria-label="战斗解析">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="true"><span>战斗解析</span><span>COMBAT</span></button>
+                <div class="info-slot-content workspace-module-content"><p class="slot-empty-state">最近战斗结果将在此显示</p><section id="combat-explanation" class="combat-explanation" aria-live="polite" hidden><div class="combat-explanation-heading"><span>最近战斗 · 规则解析</span><strong id="combat-explanation-title"></strong></div><p id="combat-explanation-detail"></p><small id="combat-explanation-meta"></small></section><div id="workspace-combat-batch" class="workspace-combat-batch" hidden></div></div>
             </section>
             <section id="campaign-world-panel" class="info-slot campaign-world-panel" aria-label="战役世界演化" hidden>
                 <div class="info-slot-heading">世界演化 <span id="campaign-world-phase" class="campaign-tactics-side">苏醒期</span></div>
@@ -195,15 +203,27 @@
     <div class="sidebar-resize-handle" data-resize-handle="left" role="separator" aria-orientation="vertical" aria-label="调整左侧面板宽度" aria-valuemin="180" aria-valuemax="420" aria-valuenow="260" tabindex="0"></div>
     <section class="game-stage" aria-label="游戏地图">
         <div class="stage-caption"><span class="stage-indicator"></span><span id="stage-caption-text">基地部署</span><span class="stage-caption-note">默认完整显示 · 可缩放查看细节</span><div class="map-zoom-controls"><button id="viewport-mode-btn" class="zoom-button viewport-mode-button" type="button" aria-pressed="false">解锁地图</button><button id="zoom-out-btn" class="zoom-button" aria-label="缩小地图">−</button><span id="zoom-level" class="zoom-level">100%</span><button id="zoom-in-btn" class="zoom-button" aria-label="放大地图">+</button><button id="fit-map-btn" class="zoom-button fit-button">适应窗口</button><button id="reset-viewport-btn" class="zoom-button fit-button" type="button">恢复默认</button></div></div>
-        <div id="canvas-container" data-viewport-mode="locked"><span id="viewport-mode-hint" class="viewport-mode-hint">锁定状态：点击地图进行游戏操作</span><span id="fullscreen-tip" class="fullscreen-tip" role="status">建议按 F11 进入全屏模式，以获得更大的地图视野和更好的游戏体验。</span><canvas id="gameCanvas" width="1800" height="1200" aria-label="生长树对局地图，地图已锁定，可进行游戏操作"></canvas></div>
+        <div id="canvas-container" data-viewport-mode="locked"><span id="viewport-mode-hint" class="viewport-mode-hint">锁定状态：点击地图进行游戏操作</span><span id="fullscreen-tip" class="fullscreen-tip" role="status">建议按 F11 进入全屏模式，以获得更大的地图视野和更好的游戏体验。<button id="fullscreen-tip-dismiss" type="button" aria-label="关闭全屏提示">×</button></span><canvas id="gameCanvas" width="1800" height="1200" aria-label="生长树对局地图，地图已锁定，可进行游戏操作"></canvas></div>
     </section>
     <div class="sidebar-resize-handle" data-resize-handle="right" role="separator" aria-orientation="vertical" aria-label="调整右侧面板宽度" aria-valuemin="180" aria-valuemax="420" aria-valuenow="280" tabindex="0"></div>
     <details id="game-right-sidebar" class="match-sidebar match-sidebar-right" data-sidebar="right" open>
         <summary><span class="sidebar-expanded-label">状态与提示</span><span class="sidebar-collapsed-label">提示</span></summary>
         <div class="match-sidebar-content">
-            <section class="info-slot info-slot-status" aria-label="即时反馈">
-                <div class="info-slot-heading">即时反馈</div>
-                <div class="info-slot-content status-slot-content"><p id="game-hint" class="game-hint" role="status" aria-live="polite">点击地图区域，为红方选择基地。</p><div id="action-feedback" class="action-feedback" role="status" aria-live="polite" hidden></div><div class="node-legend" aria-label="节点图例"><span><i class="legend-dot red"></i>红方</span><span><i class="legend-dot blue"></i>蓝方</span><span><i class="legend-ring branch"></i>分叉</span><span><i class="legend-ring fortress"></i>堡垒</span><span><i class="legend-ring frozen"></i>冻结</span></div></div>
+            <section class="info-slot info-slot-status workspace-module" data-workspace-module="feedback" aria-label="即时反馈">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="true"><span>即时反馈</span><span>STATUS</span></button>
+                <div class="info-slot-content status-slot-content workspace-module-content"><p id="game-hint" class="game-hint" role="status" aria-live="polite">点击地图区域，为红方选择基地。</p><div id="action-feedback" class="action-feedback" role="status" aria-live="polite" hidden></div></div>
+            </section>
+            <section class="info-slot workspace-module workspace-situation-module" data-workspace-module="situation" aria-label="双方局势摘要">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="true"><span>双方局势</span><span>LIVE</span></button>
+                <div id="workspace-situation" class="workspace-module-content workspace-situation">
+                    <div data-side="red"><span>红方</span><strong data-value="nodes">0</strong><small>节点</small><em>根 <b data-value="roots">0</b></em></div>
+                    <div data-side="blue"><span>蓝方</span><strong data-value="nodes">0</strong><small>节点</small><em>根 <b data-value="roots">0</b></em></div>
+                    <p><span>行动方</span><strong data-value="turn">等待开局</strong><span data-value="phase">基地部署</span></p>
+                </div>
+            </section>
+            <section class="info-slot workspace-module" data-workspace-module="legend" data-user-collapsed="true" aria-label="地图图例">
+                <button class="workspace-module-heading" type="button" data-workspace-toggle aria-expanded="false"><span>地图图例</span><span>KEY</span></button>
+                <div class="workspace-module-content" hidden><div class="node-legend" aria-label="节点图例"><span><i class="legend-dot red"></i>红方</span><span><i class="legend-dot blue"></i>蓝方</span><span><i class="legend-ring branch"></i>分叉</span><span><i class="legend-ring fortress"></i>堡垒</span><span><i class="legend-ring frozen"></i>冻结</span></div></div>
             </section>
             <section id="campaign-hud" class="info-slot campaign-hud" aria-label="战役模式状态" hidden>
                 <div class="info-slot-heading">战役状态 · 完整轮次 <strong id="campaign-round-value">0</strong></div>
@@ -240,9 +260,14 @@
         </div>
     </details>
 </div>
-<div id="statusbar-resize-handle" class="statusbar-resize-handle" role="separator" aria-orientation="horizontal" aria-label="调整底部状态栏高度" aria-valuemin="56" aria-valuemax="220" aria-valuenow="76" tabindex="0"></div>
+<div id="statusbar-resize-handle" class="statusbar-resize-handle" role="separator" aria-orientation="horizontal" aria-label="调整底部状态栏高度" aria-valuemin="56" aria-valuemax="110" aria-valuenow="64" tabindex="0"></div>
 <div id="game-status-area" class="game-statusbar" aria-label="对局实时状态">
-    <div class="status-row"><span class="status-chip" id="mode-indicator">双人对战</span><span class="status-chip map-seed-chip" id="map-seed-indicator" title="当前地图的复现种子">地图 50 · Seed —</span><span id="phase-indicator" class="status-chip phase-chip" data-state="setup">基地部署</span><span id="selection-indicator" class="status-chip selection-chip">等待红方部署基地</span><span id="threat-indicator" class="status-chip threat-chip" role="status" hidden></span><span class="status-chip red-chip">红方节点 <strong id="red-node-count">0</strong></span><span class="status-chip blue-chip">蓝方节点 <strong id="blue-node-count">0</strong></span></div>
+    <div class="status-row" aria-label="对局状态信息">
+        <div class="hud-group" data-hud-group="match" aria-label="对局信息"><span class="status-chip" id="mode-indicator">双人对战</span><span class="status-chip map-seed-chip" id="map-seed-indicator" title="当前地图的复现种子">地图 50 · Seed —</span></div>
+        <div class="hud-group" data-hud-group="action" aria-label="当前行动状态"><span id="phase-indicator" class="status-chip phase-chip" data-state="setup">基地部署</span><span id="selection-indicator" class="status-chip selection-chip">等待红方部署基地</span><span id="threat-indicator" class="status-chip threat-chip" role="status" hidden></span></div>
+        <div class="hud-group" data-hud-group="situation" aria-label="双方局势"><span class="status-chip red-chip">红方节点 <strong id="red-node-count">0</strong></span><span class="status-chip blue-chip">蓝方节点 <strong id="blue-node-count">0</strong></span></div>
+        <div class="hud-group" data-hud-group="topology" aria-label="图结构统计"></div>
+    </div>
     <section id="clock-hud" class="clock-hud" aria-label="双方棋钟" hidden><div class="clock-side clock-side-red" data-side="red"><span>红方</span><strong id="red-clock-value">05:00</strong></div><div class="clock-side clock-side-blue" data-side="blue"><span>蓝方</span><strong id="blue-clock-value">05:00</strong></div><p id="clock-hud-status" class="clock-hud-status" aria-live="polite">等待开局</p></section>
     <section id="frontier-score-hud" class="frontier-score-hud" aria-label="边境争夺实时计分" hidden>
         <div class="frontier-score-side frontier-score-red"><span>红方分数</span><strong id="frontier-red-score">0</strong></div>
@@ -272,15 +297,22 @@
     </div>
     <div class="replay-header-actions">
         <span id="replay-file-name">尚未导入存档</span>
-        <button id="replay-import-btn" class="button button-primary" type="button">导入 .sav 存档</button><button class="toolbar-button settings-open-btn" type="button" data-open-settings aria-haspopup="dialog">设置</button>
+        <button id="replay-import-btn" class="replay-icon-button" type="button" aria-label="导入 .sav 存档" title="导入存档"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="replay-icon-button settings-open-btn" type="button" data-open-settings aria-haspopup="dialog" aria-label="全局设置" title="全局设置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l1.5-1.2-1.5-2.6-1.9.7a7.4 7.4 0 0 0-2.6-1.5L14.6 4h-3.1l-.3 1.9a7.4 7.4 0 0 0-2.6 1.5l-1.9-.7-1.5 2.6 1.5 1.2a7.7 7.7 0 0 0 0 3l-1.5 1.2 1.5 2.6 1.9-.7a7.4 7.4 0 0 0 2.6 1.5l.3 1.9h3.1l.3-1.9a7.4 7.4 0 0 0 2.6-1.5l1.9.7 1.5-2.6z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
         <input id="replay-file-input" type="file" accept=".sav,.json,application/json" hidden>
     </div>
 </header>
 <div id="replay-empty" class="replay-empty">
-    <div class="replay-empty-mark">↗</div>
-    <h1>导入一份对局存档</h1>
-    <p>回放模式只读取存档中的棋谱，不会修改正式对局，也不会执行 AI。</p>
-    <button id="replay-empty-import-btn" class="button button-primary" type="button">选择存档文件</button>
+    <svg class="replay-empty-topology" viewBox="0 0 760 360" role="presentation" aria-hidden="true">
+        <path d="M380 286 L260 220 L170 126 M260 220 L355 128 L450 64 M355 128 L510 190 L622 104 M510 190 L580 292 L690 250 M260 220 L170 300 M450 64 L620 30" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <path d="M380 286 L260 220 L355 128 L510 190 L580 292" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 10"/>
+        <g fill="#172a34" stroke="currentColor" stroke-width="2"><circle cx="380" cy="286" r="13"/><circle cx="260" cy="220" r="8"/><circle cx="170" cy="126" r="6"/><circle cx="355" cy="128" r="9"/><circle cx="450" cy="64" r="6"/><circle cx="510" cy="190" r="10"/><circle cx="622" cy="104" r="6"/><circle cx="580" cy="292" r="7"/><circle cx="690" cy="250" r="5"/><circle cx="170" cy="300" r="5"/><circle cx="620" cy="30" r="5"/></g>
+        <circle cx="380" cy="286" r="24" fill="none" stroke="currentColor" stroke-width="1" opacity=".35"/>
+    </svg>
+    <div class="replay-empty-mark" aria-hidden="true"><span></span></div>
+    <p class="replay-empty-kicker">MATCH ARCHIVE / READ ONLY</p>
+    <h1>从一份棋谱，回看整场生长</h1>
+    <p>导入本地 .sav 存档，沿着行动时间枝逐步回溯结构变化。回放只读取历史，不会修改正式对局。</p>
+    <button id="replay-empty-import-btn" class="button button-primary replay-empty-cta" type="button"><span class="replay-core-mark" aria-hidden="true"></span>选择存档文件 <span aria-hidden="true">↗</span></button>
 </div>
 <div id="replay-error" class="replay-error" role="alert" hidden></div>
 <div id="replay-import-progress" class="replay-import-progress" role="status" aria-live="polite" hidden>
@@ -306,14 +338,17 @@
     <div class="sidebar-resize-handle" data-resize-handle="left" role="separator" aria-orientation="vertical" aria-label="调整左侧面板宽度" aria-valuemin="180" aria-valuemax="420" aria-valuenow="260" tabindex="0"></div>
     <section class="replay-board-column">
         <div class="replay-board-heading"><div><strong id="replay-position-title">开局</strong><span id="replay-position-meta">第 0 / 0 步</span><span id="replay-playback-status" class="replay-playback-status" role="status" aria-live="polite">回放就绪</span></div><div class="replay-board-tools"><span class="replay-readonly-tag">只读回放</span><div class="replay-viewport-controls" aria-label="回放地图视口控制"><button id="replay-zoom-out-btn" class="zoom-button" type="button" aria-label="缩小回放地图">−</button><span id="replay-zoom-level" class="zoom-level">100%</span><button id="replay-zoom-in-btn" class="zoom-button" type="button" aria-label="放大回放地图">+</button><button id="replay-fit-map-btn" class="zoom-button fit-button" type="button">适应地图</button><button id="replay-reset-viewport-btn" class="zoom-button fit-button" type="button">恢复默认</button></div></div></div>
-        <div id="replay-canvas-container" class="replay-canvas-container"><canvas id="replayCanvas" width="1800" height="1200" aria-label="只读对局回放棋盘；按住鼠标中键可临时平移地图"></canvas></div>
+        <div id="replay-canvas-container" class="replay-canvas-container"><canvas id="replayCanvas" width="1800" height="1200" aria-label="只读对局回放棋盘；按住鼠标中键可临时平移地图"></canvas><svg class="replay-map-outline" viewBox="0 0 1800 1200" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M138 30 C360 8 545 28 720 20 L1060 24 C1285 30 1480 5 1660 58 L1748 130 C1780 300 1764 420 1782 590 L1750 880 C1740 1035 1650 1158 1495 1170 L1180 1180 C930 1160 720 1190 500 1172 L210 1152 C72 1140 28 1030 32 900 L18 610 C35 420 18 280 52 145 C68 82 92 48 138 30 Z" fill="none" stroke="currentColor" stroke-width="5" vector-effect="non-scaling-stroke"/></svg></div>
         <div class="replay-control-panel">
             <div class="replay-transport">
                 <button id="replay-first-btn" class="toolbar-button" type="button" aria-label="回到开局" title="回到开局">|◀</button><button id="replay-prev-btn" class="toolbar-button" type="button">上一步</button><button id="replay-play-btn" class="toolbar-button toolbar-primary" type="button">播放</button><button id="replay-next-btn" class="toolbar-button" type="button">下一步</button><button id="replay-last-btn" class="toolbar-button" type="button" aria-label="跳到终局" title="跳到终局">▶|</button>
                 <label class="replay-speed-label" for="replay-speed-select">速度</label><select id="replay-speed-select" class="replay-speed-select"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
-                <div class="audio-controls replay-audio-controls" aria-label="回放音效设置"><button id="replay-audio-mute-btn" class="toolbar-button audio-mute-button" type="button" aria-pressed="false">音效：开</button><label class="audio-volume-label" for="replay-audio-volume">音量</label><input id="replay-audio-volume" class="audio-volume" type="range" min="0" max="1" step="0.05" value="0.32" aria-label="回放音效音量"></div>
+                <details class="replay-audio-popover">
+                    <summary class="replay-icon-button replay-audio-trigger" aria-label="回放音效设置" title="回放音效设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 9a4 4 0 0 1 0 6m2-9a7 7 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
+                    <div class="replay-audio-popover-panel"><div class="audio-controls replay-audio-controls" aria-label="回放音效设置"><button id="replay-audio-mute-btn" class="toolbar-button audio-mute-button" type="button" aria-pressed="false">音效：开</button><label class="audio-volume-label" for="replay-audio-volume">音量</label><input id="replay-audio-volume" class="audio-volume" type="range" min="0" max="1" step="0.05" value="0.32" aria-label="回放音效音量"></div></div>
+                </details>
             </div>
-            <div class="replay-progress-row"><span id="replay-current-step">0</span><input id="replay-progress" type="range" min="0" max="0" value="0" step="1" aria-label="回放进度"><span id="replay-total-steps">0</span></div>
+            <div class="replay-time-branch"><div class="replay-time-branch-heading"><span>行动时间枝</span><span id="replay-time-branch-summary">等待棋谱</span></div><canvas id="replay-time-branch-canvas" class="replay-time-branch-canvas" aria-hidden="true"></canvas><div class="replay-time-branch-legend"><span class="red"><i></i>红方行动</span><span class="blue"><i></i>蓝方行动</span><span class="played"><i></i>已回放</span></div></div><div class="replay-progress-row"><span id="replay-current-step">0</span><input id="replay-progress" type="range" min="0" max="0" value="0" step="1" aria-label="回放进度" aria-valuetext="尚无行动"><span id="replay-total-steps">0</span></div>
         </div>
     </section>
     <div class="sidebar-resize-handle" data-resize-handle="right" role="separator" aria-orientation="vertical" aria-label="调整右侧面板宽度" aria-valuemin="180" aria-valuemax="420" aria-valuenow="280" tabindex="0"></div>
@@ -328,6 +363,7 @@
 
 </main>
 <script type="module" src="./js/main.js"></script>
+<script type="module" src="./js/replay/ReplayVisualTimeline.js"></script>
 <script type="module" src="./js/menu/MenuExperience.js"></script>
 <script type="module" src="./js/menu/LobbyBootstrap.js"></script>
 </body></html>
