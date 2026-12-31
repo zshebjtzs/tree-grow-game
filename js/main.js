@@ -1099,7 +1099,7 @@ function finishMatch(winner, reason, { deferHistorySnapshot = false } = {}) {
     // overwrite its after-state with a state that already includes the pending action.
     if (!deferHistorySnapshot) matchHistory?.updateCurrentSnapshot(captureHistorySnapshot());
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
-    if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); }
+    if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); audio.play('victory'); }
 }
 function formatMatchDuration(milliseconds) {
     const seconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -1198,6 +1198,7 @@ function renderMatchResult(result) {
     resultScreen.dataset.resultOutcome = result.winner === null ? 'draw' : result.winner;
     resultWinnerBadge.dataset.side = result.winner === null ? 'draw' : result.winner;
     resultWinnerBadge.textContent = result.winner === null ? '最终结果：平局' : '获胜方：' + winnerLabel;
+    setResultSaveStatus('', 'info');
     resultMeta.replaceChildren();
     const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
@@ -1222,7 +1223,7 @@ function renderMatchResult(result) {
         const card = document.createElement('div');
         card.className = 'result-overview-card';
         if (side) card.dataset.side = side;
-        if (side && result.players[side].survivingNodes === 0) card.dataset.empty = 'true';
+        if (side && label.includes('最终存活') && result.players[side].survivingNodes === 0) card.dataset.empty = 'true';
         appendResultText(card, 'small', '', label);
         appendResultText(card, 'strong', '', value);
         resultOverview.appendChild(card);
@@ -1251,16 +1252,17 @@ function renderMatchResult(result) {
 
     resultEvents.replaceChildren();
     const important = result.events.filter(event => event.type !== 'GROWTH' || event.isAttack).slice(-5).reverse();
-    resultEventsEmpty.hidden = important.length > 0;
+    let renderedEventCount = 0;
     important.forEach((event, index) => {
         const description = describeMatchEvent(event, result);
         if (!description) return;
+        renderedEventCount++;
         const item = document.createElement('li');
         item.className = 'result-event';
         item.tabIndex = 0;
         item.setAttribute('role', 'button');
         item.setAttribute('aria-pressed', 'false');
-        item.dataset.side = event.side === null ? 'draw' : event.side;
+        item.dataset.side = event.side == null ? 'draw' : event.side;
         const nodeIds = resultEventNodeIds(event);
         item.dataset.nodeIds = nodeIds.join(',');
         const indexLabel = document.createElement('span');
@@ -1307,6 +1309,7 @@ function renderMatchResult(result) {
         });
         resultEvents.appendChild(item);
     });
+    resultEventsEmpty.hidden = renderedEventCount > 0;
 }
 
 function flashTurnIndicator() {
@@ -2368,12 +2371,12 @@ async function saveGame({ silent = false } = {}) {
             const writable = await handle.createWritable();
             await writable.write(blob);
             await writable.close();
-            if (silent) setResultSaveStatus(`存档已保存：${handle.name}`, 'success');
+            if (silent) { setResultSaveStatus(`存档已保存：${handle.name}`, 'success'); audio.play('turn'); }
             else alert(`✅ 存档已成功保存到：${handle.name}`);
             return true;
         }
         fallbackDownload(blob, { silent });
-        if (silent) setResultSaveStatus('已开始下载 .sav 存档文件。', 'success');
+        if (silent) { setResultSaveStatus('已开始下载 .sav 存档文件。', 'success'); audio.play('turn'); }
         return true;
     } catch (err) {
         if (err.name === 'AbortError') {
@@ -2710,6 +2713,10 @@ function showAppScreen(screen, { fromHistory = false } = {}) {
     mountThemeToggle();
     if (screen !== 'game') finishPanGesture();
     if (screen !== 'replay') finishReplayPanGesture();
+    if (screen === 'result') {
+        const resultScroll = resultScreen.querySelector('.result-scroll');
+        if (resultScroll) resultScroll.scrollTop = 0;
+    }
     if (screen === 'game') requestAnimationFrame(() => fitGameCanvas());
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
     if (screen === 'menu') updateMenuUI();
@@ -3628,9 +3635,11 @@ document.getElementById('tutorial-menu-btn').addEventListener('click', () => {
     tutorialController.open();
 });
 
-resultMenuBtn.addEventListener('click', () => { isPaused = false; showAppScreen('menu'); });
+resultMenuBtn.addEventListener('click', () => { audio.play('resume'); isPaused = false; showAppScreen('menu'); });
 resultRematchBtn.addEventListener('click', () => {
     if (!activeMatchConfig) return;
+    audio.play('growth');
+    lastResultTopologySnapshot = null;
     beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed },
         matchLifecycle.current?.config?.clock ?? null, activeModeConfig);
 });
@@ -4025,6 +4034,8 @@ for (const [button, side] of [[undoRedBtn, 'red'], [undoBlueBtn, 'blue'], [undoP
     button?.addEventListener('click', () => {
         if (!undoMatchAction(side || 'red')) {
             showFeedback('当前无法悔棋：请检查行动记录、冷却状态或对局状态。', 'warning');
+        } else if (button === resultUndoRedBtn || button === resultUndoBlueBtn || button === resultUndoPlayerBtn) {
+            audio.play('pause');
         }
     });
 }
