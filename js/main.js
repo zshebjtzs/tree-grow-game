@@ -1138,8 +1138,19 @@ function renderResultComparison(container, result, rows) {
         const redRaw = getter(result.players.red, 'red', result);
         const blueRaw = getter(result.players.blue, 'blue', result);
         appendResultText(row, 'span', '', label);
-        appendResultText(row, 'strong', '', redRaw);
-        appendResultText(row, 'strong', '', blueRaw);
+        const redCell = appendResultText(row, 'strong', '', redRaw);
+        const blueCell = appendResultText(row, 'strong', '', blueRaw);
+        redCell.dataset.side = 'red';
+        blueCell.dataset.side = 'blue';
+        const highlightSide = side => highlightResultTopology(
+            lastResultTopologySnapshot?.nodes?.filter(node => node.owner === side).map(node => node.id) || []
+        );
+        for (const [cell, side] of [[redCell, 'red'], [blueCell, 'blue']]) {
+            cell.addEventListener('mouseenter', () => highlightSide(side));
+            cell.addEventListener('mouseleave', () => highlightResultTopology([]));
+            cell.addEventListener('focus', () => highlightSide(side));
+            cell.addEventListener('blur', () => highlightResultTopology([]));
+        }
         const redValue = Number.parseFloat(String(redRaw));
         const blueValue = Number.parseFloat(String(blueRaw));
         const maxValue = Math.max(Number.isFinite(redValue) ? redValue : 0, Number.isFinite(blueValue) ? blueValue : 0);
@@ -1224,7 +1235,7 @@ function renderMatchResult(matchResult) {
     ];
     if (result.frontierScores?.scores) overview.push(
         ['红方最终区域分数', result.frontierScores.scores.red, 'red'],
-        ['蓝方最终区域分数', result.frontierScores.scores.blue, 'blue'
+        ['蓝方最终区域分数', result.frontierScores.scores.blue, 'blue']
     ]);
     resultOverview.replaceChildren();
     for (const [label, value, side] of overview) {
@@ -1280,13 +1291,20 @@ function renderMatchResult(matchResult) {
         appendResultText(content, 'strong', '', description.title);
         appendResultText(content, 'small', '', '第 ' + event.turn + ' 回合 · ' + description.detail);
         item.append(indexLabel, content);
+        const relatedCombatRows = [...resultCombat.querySelectorAll('.result-compare-row')].filter(row => {
+            const label = row.querySelector('span')?.textContent || '';
+            return event.type === 'COMBAT' ? label.includes('摧毁') :
+                event.type === 'ROOT_DESTROYED' ? label.includes('根节点') : false;
+        });
         const activate = () => {
             item.classList.add('is-active');
+            relatedCombatRows.forEach(row => row.classList.add('is-linked'));
             highlightResultTopology(nodeIds);
         };
         const deactivate = () => {
             if (item.getAttribute('aria-pressed') !== 'true') {
                 item.classList.remove('is-active');
+                relatedCombatRows.forEach(row => row.classList.remove('is-linked'));
                 highlightResultTopology([]);
             }
         };
@@ -1296,6 +1314,7 @@ function renderMatchResult(matchResult) {
                 other.setAttribute('aria-pressed', 'false');
                 other.classList.remove('is-active');
             });
+            resultCombat.querySelectorAll('.result-compare-row').forEach(row => row.classList.remove('is-linked'));
             item.setAttribute('aria-pressed', String(next));
             if (next) activate();
             else highlightResultTopology([]);
@@ -1312,6 +1331,7 @@ function renderMatchResult(matchResult) {
             } else if (eventKey.key === 'Escape') {
                 item.setAttribute('aria-pressed', 'false');
                 item.classList.remove('is-active');
+                relatedCombatRows.forEach(row => row.classList.remove('is-linked'));
                 highlightResultTopology([]);
             }
         });
@@ -1714,6 +1734,7 @@ function updateUndoControls() {
         if (!visible || !undoManager) { button.disabled = true; continue; }
         const state = undoManager.getState(side);
         button.replaceChildren();
+        appendResultText(button, 'span', 'undo-action-icon', '↶');
         appendResultText(button, 'span', 'undo-label', `${side === 'red' ? '红方' : '蓝方'}悔棋 · 剩余 ${state.remaining}`);
         const uses = document.createElement('span');
         uses.className = 'undo-uses';
