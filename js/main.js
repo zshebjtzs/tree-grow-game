@@ -1236,7 +1236,7 @@ function renderMatchResult(matchResult) {
     if (result.frontierScores?.scores) overview.push(
         ['红方最终区域分数', result.frontierScores.scores.red, 'red'],
         ['蓝方最终区域分数', result.frontierScores.scores.blue, 'blue']
-    ]);
+    );
     resultOverview.replaceChildren();
     for (const [label, value, side] of overview) {
         const card = document.createElement('div');
