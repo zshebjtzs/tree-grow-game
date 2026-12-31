@@ -19,10 +19,13 @@ export function captureResultTopology(gameState) {
             isFrozen: node.isFrozen === true
         }));
     if (!nodes.length) return Object.freeze({ nodes: Object.freeze([]), bounds: null });
-    const xs = nodes.map(node => node.x);
-    const ys = nodes.map(node => node.y);
-    const minX = Math.min(...xs), maxX = Math.max(...xs);
-    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const node of nodes) {
+        minX = Math.min(minX, node.x);
+        maxX = Math.max(maxX, node.x);
+        minY = Math.min(minY, node.y);
+        maxY = Math.max(maxY, node.y);
+    }
     return Object.freeze({
         nodes: Object.freeze(nodes),
         bounds: Object.freeze({
