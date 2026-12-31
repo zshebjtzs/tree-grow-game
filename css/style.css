@@ -1209,3 +1209,9 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
     .result-screen *{scroll-behavior:auto!important;animation:none!important;transition:none!important}
     .result-compare-meter span{transition:none!important}
 }
+
+.result-action .undo-label{overflow:hidden;text-overflow:ellipsis}
+.result-action .undo-uses{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:2px}
+.result-action .undo-uses i{display:block;width:4px;height:4px;border:1px solid currentColor;border-radius:50%;opacity:.35}
+.result-action .undo-uses i.is-available{opacity:1;background:currentColor}
+.result-event.is-active{background:rgba(198,227,154,.045)}
