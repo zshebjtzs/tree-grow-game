@@ -1214,7 +1214,7 @@ function renderMatchResult(matchResult) {
             : result.winReason === 'timeout' ? '胜利条件：对方棋钟耗尽'
                 : result.winReason === 'all_roots_destroyed' ? '胜利条件：摧毁对方全部根节点'
                     : '对局已结束';
-    resultScreen.dataset.resultOutcome = result.winner === null ? 'draw' : result.winner;
+    resultScreen.dataset.resultOutcome = result.winner === null ? 'draw' : aiSides.length === 1 && !playerWon ? 'loss' : 'win';
     resultWinnerBadge.dataset.side = result.winner === null ? 'draw' : result.winner;
     resultWinnerBadge.textContent = result.winner === null ? '最终结果：平局' : '获胜方：' + winnerLabel;
     setResultSaveStatus('', 'info');
