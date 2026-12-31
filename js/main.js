@@ -1,6 +1,7 @@
 // js/main.js
 import { ASSETS } from './config/assets.js';
 import { deriveMatchWorkspaceView, createMatchWorkspaceController } from './app/MatchWorkspaceViewModel.js';
+import { createResultPresentationData } from './app/ResultPresentationData.js';
 import { getTopologyBoundsCenter } from './presentation/lobby/TopologySummary.js';
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
@@ -1181,7 +1182,14 @@ function describeMatchEvent(event, result) {
         default: return null;
     }
 }
-function renderMatchResult(result) {
+function renderMatchResult(matchResult) {
+    const presentationData = createResultPresentationData({
+        matchResult,
+        matchConfig: activeMatchConfig,
+        mapMetadata: { areaCount: mapAreaCount, seed: generationSeed },
+        finalTopology: lastResultTopologySnapshot
+    });
+    const result = presentationData.result;
     const winnerLabel = resultSideLabel(result.winner, result);
     const aiSides = activeMatchConfig ? getAISides(activeMatchConfig) : [];
     const humanSides = ['red', 'blue'].filter(side => !aiSides.includes(side));
@@ -1204,7 +1212,7 @@ function renderMatchResult(result) {
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
         `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
     const gameModeLabel = result.modeId === 'frontier' ? '边境争夺' : result.modeId === 'quick' ? '快攻模式' : result.modeId === 'single-trunk' ? '单干线模式' : result.modeId === 'campaign' ? '战役模式' : '经典模式';
-    const meta = [modeLabel, gameModeLabel, ...aiSummary, `地图 ${mapAreaCount} 区域`, `Seed ${generationSeed ?? '未知'}`];
+    const meta = [modeLabel, gameModeLabel, ...aiSummary, `地图 ${presentationData.map.areaCount ?? '未知'} 区域`, `Seed ${presentationData.map.seed ?? '未知'}`];
     if (result.historyIncomplete) meta.push('部分历史数据不可用');
     meta.forEach(value => appendResultText(resultMeta, 'span', '', value));
 
@@ -1244,10 +1252,10 @@ function renderMatchResult(result) {
         ['根节点损失数', p => p.rootDestroyedCount]
     ]);
 
-    drawResultTopology(resultTopologyCanvas, lastResultTopologySnapshot);
-    drawResultTopologyHighlights(resultTopologyHighlight, lastResultTopologySnapshot, []);
-    resultTopologyCount.textContent = lastResultTopologySnapshot?.nodes?.length
-        ? `${lastResultTopologySnapshot.nodes.length} NODES`
+    drawResultTopology(resultTopologyCanvas, presentationData.topology);
+    drawResultTopologyHighlights(resultTopologyHighlight, presentationData.topology, []);
+    resultTopologyCount.textContent = presentationData.topology?.nodes?.length
+        ? `${presentationData.topology.nodes.length} NODES`
         : 'STATIC PLACEHOLDER';
 
     resultEvents.replaceChildren();
