@@ -1215,3 +1215,9 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 .result-action .undo-uses i{display:block;width:4px;height:4px;border:1px solid currentColor;border-radius:50%;opacity:.35}
 .result-action .undo-uses i.is-available{opacity:1;background:currentColor}
 .result-event.is-active{background:rgba(198,227,154,.045)}
+
+.result-overview-card[data-side="red"] small:before{content:"";display:inline-block;width:6px;height:6px;margin:0 7px 1px 0;background:var(--faction-red);transform:rotate(45deg)}
+.result-overview-card[data-side="blue"] small:before{content:"";display:inline-block;width:7px;height:7px;margin:0 7px 0 0;border:1.5px solid var(--faction-blue);border-radius:50%}
+.result-compare-row strong[data-side="red"]{color:var(--faction-red-bright)}
+.result-compare-row strong[data-side="blue"]{color:var(--faction-blue-bright)}
+.result-action .undo-action-icon{font-size:15px;line-height:1}
