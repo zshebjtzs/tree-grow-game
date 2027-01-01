@@ -16,8 +16,11 @@ test('lower metrics invert advantage while preserving raw values', () => {
     const result = createComparisonBarData(0, 3, { polarity: 'lower', unit: 1 });
     assert.equal(result.redValue, 0);
     assert.equal(result.blueValue, 3);
-    assert.equal(result.redShare, 0.8);
+    assert.equal(result.redShare, 1);
+    assert.equal(result.blueShare, 0);
     assert.equal(createComparisonBarData(1, 3, { polarity: 'lower' }).redShare, 0.75);
+    assert.equal(createComparisonBarData(3, 1, { polarity: 'lower' }).redShare, 0.25);
+    assert.equal(createComparisonBarData(2, 2, { polarity: 'lower' }).redShare, 0.5);
     assert.equal(createComparisonBarData(0, 0, { polarity: 'lower' }).state, 'neutral');
 });
 
