@@ -60,11 +60,9 @@ function buildForest(side, seedOffset = 0) {
         nodes.push(root);
         let cursor = 0;
         for (let count = 1; count < allocations[rootIndex]; count++) {
-            let parent = local[cursor];
-            while (parent.children.length >= side.branching && cursor < local.length - 1) {
-                parent = local[++cursor];
-            }
-            if (parent.children.length >= side.branching) parent = local[local.length - 1];
+            const parent = local.find(candidate =>
+                candidate.depth < side.depth && candidate.children.length < side.branching);
+            if (!parent) break;
             const child = {
                 id: globalIndex++, parent, rootIndex,
                 depth: Math.min(parent.depth + 1, side.depth),
