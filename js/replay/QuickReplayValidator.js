@@ -76,7 +76,7 @@ function validateQuickV2Ledger(quick, areaCount, label) {
             throw new TypeError(`${label}的${side}方预算流水与余额不一致`);
         }
     }
-    const growths = { red: 0, blue: 0 }, attacks = { red: 0, blue: 0 };
+    const growths = { red: 0, blue: 0 };
     for (const event of quick.eventLog) {
         if (!event || typeof event.type !== 'string' || !Number.isSafeInteger(event.round) || event.round < 1) {
             throw new TypeError(`${label}包含无效的 Quick 规则事件`);
@@ -84,12 +84,11 @@ function validateQuickV2Ledger(quick, areaCount, label) {
         if (event.type === 'growth') {
             if (!['red', 'blue'].includes(event.side)) throw new TypeError(`${label}包含无效生长事件`);
             growths[event.side]++;
-            if (event.isAttack === true) attacks[event.side]++;
         }
     }
     for (const side of ['red', 'blue']) {
         if (growths[side] !== quick.statistics.growths[side] ||
-            attacks[side] !== quick.statistics.attacks[side]) {
+            quick.statistics.attacks[side] > quick.statistics.growths[side]) {
             throw new TypeError(`${label}的行动统计与事件日志不一致`);
         }
     }
@@ -152,6 +151,7 @@ function validateQuickV2({ data, history, mapManager }) {
 
     const engine = new QuickRuleEngine(mapManager, 1);
     let previousGame = validateQuickV2Snapshot(history.initialSnapshot, areaCount, mapManager, '棋谱初始局面').game;
+    const replayedGrowths = { red: 0, blue: 0 }, replayedAttacks = { red: 0, blue: 0 };
     for (const [index, record] of history.actions.entries()) {
         const before = validateQuickV2Snapshot(record.before, areaCount, mapManager, `棋谱第 ${index + 1} 步行动前`);
         const after = validateQuickV2Snapshot(record.after, areaCount, mapManager, `棋谱第 ${index + 1} 步行动后`);
@@ -160,6 +160,8 @@ function validateQuickV2({ data, history, mapManager }) {
         }
         if (record.action.type === 'growth') {
             const action = record.action;
+            replayedGrowths[record.side]++;
+            if (action.isAttack === true) replayedAttacks[record.side]++;
             const parent = before.game.getNode(action.parentNodeId);
             if (!parent || parent.owner !== record.side || action.nodeId !== before.game.nodeIdCounter + 1 ||
                 after.game.nodeIdCounter !== action.nodeId) {
@@ -192,7 +194,13 @@ function validateQuickV2({ data, history, mapManager }) {
         matchTracker: data.matchTracker ?? null,
         lastMatchResult: data.lastMatchResult ?? null
     }, areaCount, mapManager, '当前对局');
-    if (history.actions.length && !isPrefix(previousGame.quickState.eventLog, current.quick.eventLog)) {
+    for (const side of ['red', 'blue']) {
+        if (replayedGrowths[side] !== current.quick.statistics.growths[side] ||
+            replayedAttacks[side] !== current.quick.statistics.attacks[side]) {
+            throw new TypeError(`棋谱第 ${history.actions.length} 步后的行动统计与 Quick 统计不一致`);
+        }
+    }
+    if (!isPrefix(previousGame.quickState.eventLog, current.quick.eventLog)) {
         throw new TypeError('当前对局的 Quick 事件日志与棋谱末端不一致');
     }
     return current.game;
