@@ -195,8 +195,12 @@ export class QuickRuleset extends ClassicRuleset {
                 excluded.add(node.areaId);
                 for (const neighbor of this.adjacency[node.areaId] || []) excluded.add(neighbor);
             }
+            const rootsBySide = {
+                red: gameState.getPlayerRootNodes('red').map(node => node.areaId),
+                blue: gameState.getPlayerRootNodes('blue').map(node => node.areaId)
+            };
             const candidates = selectQuickBeaconCandidates(
-                this.mapManager, QUICK_DEFAULTS.beaconCount, this.beaconSeed, [...excluded]
+                this.mapManager, QUICK_DEFAULTS.beaconCount, this.beaconSeed, [...excluded], rootsBySide
             );
             state.beacons = state.beacons.map((beacon, index) => ({ ...beacon, areaId: candidates[index] }));
             state.phase = 'open';

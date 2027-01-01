@@ -18,17 +18,29 @@ function graphDistance(adjacency, start, target, limit = Infinity) {
     }
     return Infinity;
 }
-export function selectQuickBeaconCandidates(mapManager, count = QUICK_DEFAULTS.beaconCount, seed = 0, excludedAreaIds = []) {
+export function selectQuickBeaconCandidates(mapManager, count = QUICK_DEFAULTS.beaconCount, seed = 0, excludedAreaIds = [], baseAreaIds = null) {
     const areas = mapManager?.areas, adjacency = mapManager?.adjacency;
     if (!Array.isArray(areas) || areas.length < count || !adjacency || typeof adjacency !== 'object' || !Array.isArray(excludedAreaIds)) {
         throw new TypeError('Quick beacon selection requires enough map areas and adjacency');
     }
     const center = areas.reduce((sum, area) => [sum[0]+area.center[0]/areas.length,sum[1]+area.center[1]/areas.length],[0,0]);
     const excluded = new Set(excludedAreaIds);
-    const allRanked = areas.map(area => ({
-        id: area.id, centrality: Math.hypot(area.center[0]-center[0],area.center[1]-center[1]),
-        tie: hash(String(seed)+':'+area.id)
-    })).sort((a,b)=>a.centrality-b.centrality||a.tie-b.tie||a.id-b.id);
+    const sideDistance = (side, areaId) => {
+        const bases = Array.isArray(baseAreaIds?.[side]) ? baseAreaIds[side] : [];
+        if (!bases.length) return null;
+        const distances = bases.map(baseId => graphDistance(adjacency, baseId, areaId));
+        return Math.min(...distances.map(value => Number.isFinite(value) ? value : areas.length + 1));
+    };
+    const allRanked = areas.map(area => {
+        const redDistance = sideDistance('red', area.id);
+        const blueDistance = sideDistance('blue', area.id);
+        return {
+            id: area.id,
+            centrality: Math.hypot(area.center[0]-center[0],area.center[1]-center[1]),
+            distanceBalance: redDistance === null || blueDistance === null ? 0 : Math.abs(redDistance-blueDistance),
+            tie: hash(String(seed)+':'+area.id)
+        };
+    }).sort((a,b)=>a.distanceBalance-b.distanceBalance||a.centrality-b.centrality||a.tie-b.tie||a.id-b.id);
     const ranked = allRanked.filter(area => !excluded.has(area.id));
     const selected=[];
     for(const candidate of ranked) {
