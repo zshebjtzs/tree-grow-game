@@ -29,6 +29,7 @@ export function createQuickTopologyState(areaCount, beaconCandidates = []) {
             growths: { red: 0, blue: 0 }, attacks: { red: 0, blue: 0 },
             destroyedNodes: { red: 0, blue: 0 }, fortressCreations: { red: 0, blue: 0 },
             beaconsCaptured: { red: 0, blue: 0 }, beaconsExpired: 0,
+            terminalRootReward: { red: 0, blue: 0 },
             budgetSpent: { red: 0, blue: 0 }, budgetGained: { red: 0, blue: 0 }
         }, eventLog: [], result: null
     };

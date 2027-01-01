@@ -220,7 +220,13 @@ export class QuickRuleset extends ClassicRuleset {
         for (const node of deleted) {
             if (node.owner === gameState.currentTurn) continue;
             state.statistics.destroyedNodes[gameState.currentTurn]++;
-            if (rootDestroyed || node.isRoot) continue;
+            if (node.isRoot) {
+                state.statistics.terminalRootReward[gameState.currentTurn] += 10;
+                state.eventLog.push({ type: 'terminal-root-reward', round: state.round,
+                    side: gameState.currentTurn, nodeId: node.id, amount: 10 });
+                continue;
+            }
+            if (rootDestroyed) continue;
             const branch = node.childrenIds.length >= 2;
             this.#gainBudget(state, gameState.currentTurn, branch ? 6 : 4,
                 branch ? 'branch-destroyed' : 'node-destroyed');

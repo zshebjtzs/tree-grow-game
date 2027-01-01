@@ -133,3 +133,31 @@ test('beacon control loss resets the continuous-control owner', () => {
     assert.equal(quick.beacons[0].progressOwner, null);
     assert.equal(quick.beacons[0].stableRounds, 0);
 });
+
+test('combat rewards ordinary nodes, while root destruction is recorded only as terminal reward', () => {
+    const map = gridMap();
+    const ruleset = new QuickRuleset({ mapManager: map });
+    const state = ruleset.createInitialState();
+    const redRoot = ruleset.placeRootNode(state, 0, 0, 1, 'red');
+    state.currentTurn = 'blue';
+    const blueRoot = ruleset.placeRootNode(state, 1, 0, 8, 'blue');
+    const blueChild = state.addNode(blueRoot.id, 0, 1, 7, 'blue');
+    state.currentTurn = 'red';
+    const before = state.quickState.budgets.red.current;
+    ruleset.applyCombatResult(state, { nodesToDelete: [blueChild.id], protectedRootIds: [], freezeTargetId: null });
+    assert.equal(state.quickState.budgets.red.current, before + 4);
+    assert.equal(state.quickState.statistics.destroyedNodes.red, 1);
+
+    state.currentTurn = 'blue';
+    const blueRootAgain = state.addNode(null, 2, 0, 9, 'blue');
+    const blueDescendant = state.addNode(blueRootAgain.id, 3, 0, 10, 'blue');
+    state.currentTurn = 'red';
+    const beforeTerminal = state.quickState.budgets.red.current;
+    ruleset.applyCombatResult(state, {
+        nodesToDelete: [blueRootAgain.id, blueDescendant.id],
+        protectedRootIds: [], freezeTargetId: null
+    });
+    assert.equal(state.quickState.budgets.red.current, beforeTerminal);
+    assert.equal(state.quickState.statistics.terminalRootReward.red, 10);
+    assert.ok(redRoot);
+});
