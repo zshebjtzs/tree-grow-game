@@ -78,7 +78,7 @@ test('Quick v2 topology survives clone, JSON save/load, history and undo snapsho
     });
     history.recordAction({
         side: 'red',
-        action: { type: 'skip', owner: 'red', reason: 'test' },
+        action: { type: 'growth', owner: 'red', parentNodeId: 1, targetAreaId: 2, nodeId: 1, isAttack: false },
         beforeSnapshot: before,
         afterSnapshot: after
     });
