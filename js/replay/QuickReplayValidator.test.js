@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { MapManager } from '../core/MapManager.js';
 import { GameState } from '../game/GameState.js';
 import { MatchHistory } from '../game/MatchHistory.js';
+import { ReplaySession } from './ReplaySession.js';
+import { formatReplayEvent } from './ReplayFormatter.js';
 import { createQuickTopologyState } from '../modes/QuickTopologyState.js';
 import { QuickReplayValidator, readQuickConfig } from './QuickReplayValidator.js';
 
@@ -85,4 +87,35 @@ test('Quick v2 topology survives clone, JSON save/load, history and undo snapsho
     const restoredHistory = MatchHistory.fromJSON(history.toJSON());
     const undo = restoredHistory.undoLatestAction('red');
     assert.deepEqual(undo.snapshot.gameState.quickState, original.quickState);
+});
+
+test('Quick v2 rule events are preserved in the replay timeline and formatted', () => {
+    const input = fixture();
+    const game = GameState.fromJSON(input.data.gameState);
+    const history = MatchHistory.start({
+        gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
+    }, { rulesetId: 'quick', rulesetVersion: 2 });
+    const before = MatchHistory.capture({
+        gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    const afterGame = game.clone();
+    afterGame.quickState.eventLog.push({
+        type: 'beacon-captured', round: 4, beaconId: 1, areaId: 7, side: 'red'
+    });
+    const after = MatchHistory.capture({
+        gameState: afterGame.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    history.recordAction({
+        side: 'red',
+        action: { type: 'growth', owner: 'red', parentNodeId: 1, targetAreaId: 7, nodeId: 1, isAttack: false },
+        beforeSnapshot: before,
+        afterSnapshot: after
+    });
+    const session = new ReplaySession({
+        schemaVersion: 3, modeId: 'quick', rulesetId: 'quick', rulesVersion: 2
+    }, { history });
+    const event = session.getTimelineEntryAt(1).events[0];
+    assert.equal(event.type, 'beacon-captured');
+    assert.equal(event.source, 'quick');
+    assert.match(formatReplayEvent(event).title, /夺取信标/);
 });
