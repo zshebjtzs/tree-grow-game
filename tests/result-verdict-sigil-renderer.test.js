@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildVerdictSigilModel } from '../js/presentation/ResultVerdictSigilRenderer.js';
+import {
+    buildVerdictSigilModel,
+    buildVerdictSigilForestLayout
+} from '../js/presentation/ResultVerdictSigilRenderer.js';
 
 function result(winner = 'red', red = {}, blue = {}, extra = {}) {
     const defaults = {
@@ -99,4 +102,50 @@ test('forest visualization compresses when historical branching/depth bounds can
     assert.equal(model.sides[0].visibleNodes, 6);
     assert.equal(model.sides[0].nodes, 24);
     assert.equal(model.sides[0].compressed, true);
+});
+
+
+test('forest crown grows upward in distinct tiers with clear root clearance', () => {
+    const match = result('red',
+        { survivingRoots: 3, survivingNodes: 24, maxBranching: 3, maxDepth: 3 },
+        { survivingRoots: 0, survivingNodes: 0 });
+    const forest = buildVerdictSigilForestLayout(match, 'red');
+    const roots = forest.filter(node => node.parentId === null);
+    const firstTier = forest.filter(node => node.depth === 1);
+    const secondTier = forest.filter(node => node.depth === 2);
+    const thirdTier = forest.filter(node => node.depth === 3);
+    assert.equal(roots.length, 3);
+    assert.ok(firstTier.length > 0 && secondTier.length > 0 && thirdTier.length > 0);
+    assert.ok(roots.every(root => root.y === 112));
+    assert.ok(firstTier.every(node => node.y === 88));
+    assert.ok(secondTier.every(node => node.y === 70));
+    assert.ok(thirdTier.every(node => node.y === 52));
+    assert.ok(roots.every(root => firstTier.some(node => node.rootIndex === root.rootIndex)));
+    assert.ok(firstTier.every(node => {
+        const parent = roots.find(root => root.rootIndex === node.rootIndex);
+        return parent.y - node.y >= 24;
+    }));
+});
+
+test('forest crown remains vertically layered when maximum depth changes', () => {
+    const shallow = buildVerdictSigilForestLayout(result('blue',
+        { survivingRoots: 0, survivingNodes: 0 },
+        { survivingRoots: 1, survivingNodes: 12, maxBranching: 3, maxDepth: 1 }), 'blue');
+    const deep = buildVerdictSigilForestLayout(result('blue',
+        { survivingRoots: 0, survivingNodes: 0 },
+        { survivingRoots: 1, survivingNodes: 12, maxBranching: 3, maxDepth: 3 }), 'blue');
+    assert.ok(shallow.filter(node => node.depth === 1).every(node => node.y === 88));
+    assert.ok(deep.filter(node => node.depth === 1).every(node => node.y === 88));
+    assert.ok(deep.some(node => node.depth === 3 && node.y === 52));
+});
+
+test('forest layout rejects unknown factions and keeps blue roots on the blue side', () => {
+    const match = result('blue',
+        { survivingRoots: 0, survivingNodes: 0 },
+        { survivingRoots: 3, survivingNodes: 24, maxBranching: 3, maxDepth: 3 });
+    assert.deepEqual(buildVerdictSigilForestLayout(match, 'green'), []);
+    const forest = buildVerdictSigilForestLayout(match, 'blue');
+    const roots = forest.filter(node => node.parentId === null);
+    assert.equal(roots.length, 3);
+    assert.ok(roots.every(root => root.x > 130));
 });
