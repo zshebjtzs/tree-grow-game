@@ -58,18 +58,24 @@ function buildForest(side, seedOffset = 0) {
         };
         const local = [root];
         nodes.push(root);
-        for (let count = 1; count < allocations[rootIndex]; count++) {
-            const parent = local.find(candidate =>
-                candidate.depth < side.depth && candidate.children.length < side.branching);
-            if (!parent) break;
-            const child = {
-                id: globalIndex++, parent, rootIndex,
-                depth: Math.min(parent.depth + 1, side.depth),
-                x: 0, y: 0, children: []
-            };
-            parent.children.push(child);
-            local.push(child);
-            nodes.push(child);
+        let remainingForRoot = allocations[rootIndex] - 1;
+        for (let level = 0; level < side.depth && remainingForRoot > 0; level++) {
+            const parents = local.filter(candidate => candidate.depth === level);
+            for (const parent of parents) {
+                for (let childIndex = 0;
+                    childIndex < side.branching && remainingForRoot > 0;
+                    childIndex++) {
+                    const child = {
+                        id: globalIndex++, parent, rootIndex,
+                        depth: level + 1,
+                        x: 0, y: 0, children: []
+                    };
+                    parent.children.push(child);
+                    local.push(child);
+                    nodes.push(child);
+                    remainingForRoot--;
+                }
+            }
         }
         const placeChildren = node => node.children.forEach(child => place(child));
         const place = node => {
