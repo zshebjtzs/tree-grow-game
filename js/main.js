@@ -1289,7 +1289,6 @@ function renderMatchResult(matchResult) {
     }
     renderResultComparison(resultStrategy, result, [
         ['历史最大存活节点数', p => p.maxTreeSize, 'higher'],
-        ['根节点存活数', p => p.survivingRoots, 'higher'],
         ['最大分支数', p => p.maxBranching, 'higher'],
         ['最大生长深度', p => p.maxDepth, 'higher'],
         ['历史覆盖区域数', p => p.uniqueAreas.length, 'higher']
