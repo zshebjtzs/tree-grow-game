@@ -486,15 +486,16 @@ function syncModeSetupFields() {
     const campaignMode = mode.id === 'campaign';
     const campaignModeOptions = document.getElementById('campaign-mode-options');
     if (campaignModeOptions) campaignModeOptions.hidden = !campaignMode;
-    areaCountInput.min = campaignMode ? '100' : '20';
-    areaCountInput.max = '100';
+    areaCountInput.min = campaignMode ? '100' : mode.id === 'quick' ? '24' : '20';
+    areaCountInput.max = mode.id === 'quick' ? '40' : '100';
     if (campaignMode) areaCountInput.value = '100';
+    else if (mode.id === 'quick' && (Number(areaCountInput.value) < 24 || Number(areaCountInput.value) > 40)) areaCountInput.value = '32';
     else if (Number(areaCountInput.value) > 100) areaCountInput.value = '100';
     quickModeOptions.hidden = !quickMode;
     const modeHint = quickModeOptions.querySelector('.map-setup-hint');
     if (modeHint) modeHint.textContent = frontierMode
         ? '边境争夺沿用快攻生长与堡垒规则；双方专属领土各约 15%，控制中立区域获得分数。整局棋钟为 1 分钟 + 0 秒，每回合另有 4 秒决策时限，超时自动跳过。'
-        : '可选范围根据地图区域数量动态计算。快攻模式支持双人及人机对战、存档、读档、对局回放与可选棋钟。';
+        : '地图规模 24–40 区域，标准规模为 32；每方固定 1 个堡垒上限。通过拓扑预算与周期信标争夺决定胜负。';
     if (clockSetupPanel) clockSetupPanel.hidden = mode.capabilities.clock !== true;
     if (frontierMode) {
         clockEnabledInput.checked = true;
@@ -508,6 +509,8 @@ function syncModeSetupFields() {
         syncClockSetupFields();
     }
 
+    const fortressSetupField = maxFortressesSelect.closest('.setup-field');
+    if (fortressSetupField) fortressSetupField.hidden = !frontierMode;
     const areaCount = Number(areaCountInput.value);
     const resolvedAreaCount = Number.isSafeInteger(areaCount) && areaCount > 0 ? areaCount : 50;
     const maximum = getQuickFortressLimit(resolvedAreaCount);
@@ -569,7 +572,8 @@ function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
         };
     }
     if (modeId === 'classic' || modeId === 'single-trunk') return { modeId, rulesetConfig: {} };
-    if (!['quick', 'frontier'].includes(modeId)) throw new RangeError(`未知游戏模式：${modeId}`);
+    if (modeId === 'quick') return { modeId, rulesetConfig: { maxFortresses: 1 } };
+    if (modeId !== 'frontier') throw new RangeError(`未知游戏模式：${modeId}`);
     const maximum = getQuickFortressLimit(areaCount);
     const maxFortresses = Number(maxFortressesSelect.value);
     if (!Number.isSafeInteger(maxFortresses) || maxFortresses < 0 || maxFortresses > maximum) {
@@ -629,9 +633,10 @@ function applySetupConfig(config) {
 }
 function readMapSetupConfig() {
     const areaCount = Number(areaCountInput.value);
-    const minimum = modeSelect.value === 'campaign' ? 100 : 20;
-    if (!Number.isInteger(areaCount) || areaCount < minimum || areaCount > 100) {
-        throw new TypeError('当前模式的区域数量必须是 ' + minimum + '–100 之间的整数。');
+    const minimum = modeSelect.value === 'campaign' ? 100 : modeSelect.value === 'quick' ? 24 : 20;
+    const maximum = modeSelect.value === 'quick' ? 40 : 100;
+    if (!Number.isInteger(areaCount) || areaCount < minimum || areaCount > maximum) {
+        throw new TypeError('当前模式的区域数量必须是 ' + minimum + '–' + maximum + ' 之间的整数。');
     }
     const rawSeed = generationSeedInput.value.trim();
     if (rawSeed !== '' && !/^[0-9]+$/.test(rawSeed)) {
