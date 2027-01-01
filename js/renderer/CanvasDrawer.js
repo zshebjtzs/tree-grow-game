@@ -236,7 +236,7 @@ export class CanvasDrawer {
         return {x:(displayX-bounds.x)/renderScale.x,y:(displayY-bounds.y)/renderScale.y};
     }
 
-    renderMap(areas, redBaseId = null, blueBaseId = null, shortEdges = [], legalAreaIds = new Set(), hoverAreaId = null, highlightAreaId = null, frontierTerritories = null, portals = {}) {
+    renderMap(areas, redBaseId = null, blueBaseId = null, shortEdges = [], legalAreaIds = new Set(), hoverAreaId = null, highlightAreaId = null, frontierTerritories = null, portals = {}, quickState = null) {
         const ctx=this.mapCtx,palette=getMapPalette(this.canvas);
         const worldWidth=this.logicalWidth||1800,worldHeight=this.logicalHeight||1200;
         const compactEffects = Boolean(this.canvas?.closest?.('#game-screen'))
@@ -476,6 +476,31 @@ export class CanvasDrawer {
             ctx.fillStyle=palette.label;ctx.font=`600 ${fontSize}px ui-monospace, "Cascadia Code", Consolas, monospace`;
             ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(area.id),area.center[0],area.center[1]);
         });
+        if (quickState?.beacons?.length) {
+            for (const beacon of quickState.beacons) {
+                const area = areas.find(item => item.id === beacon.areaId);
+                if (!area?.center || beacon.status === 'captured' || beacon.status === 'expired') continue;
+                const [x, y] = area.center;
+                const active = beacon.status === 'active';
+                const ownerColor = beacon.progressOwner === 'red' ? '#ff6672'
+                    : beacon.progressOwner === 'blue' ? '#73a6ff' : '#c6e39a';
+                ctx.save();
+                ctx.globalAlpha = active ? 1 : .5;
+                ctx.beginPath(); ctx.arc(x, y, active ? 25 : 18, 0, Math.PI * 2);
+                ctx.strokeStyle = ownerColor; ctx.lineWidth = active ? 3.2 : 1.8;
+                ctx.setLineDash(active ? [] : [4, 5]); ctx.stroke(); ctx.setLineDash([]);
+                if (active) {
+                    ctx.beginPath(); ctx.arc(x, y, 31, -Math.PI / 2,
+                        -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1,
+                            (beacon.expiresRound - quickState.round + 1) / beacon.durationRounds)));
+                    ctx.strokeStyle = 'rgba(235,245,220,.82)'; ctx.lineWidth = 2.2; ctx.stroke();
+                }
+                ctx.fillStyle = ownerColor; ctx.font = '700 12px ui-monospace,monospace';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('B' + beacon.id, x, y);
+                ctx.restore();
+            }
+        }
         if (frontierTerritories && Number.isSafeInteger(frontierTerritories.centralAreaId)) {
             const central=areas.find(area=>area.id===frontierTerritories.centralAreaId);
             if(central?.center){ctx.save();ctx.beginPath();ctx.arc(central.center[0],central.center[1],27,0,Math.PI*2);

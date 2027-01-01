@@ -2218,6 +2218,72 @@ function renderCampaignWorldPanel() {
     }
 }
 
+function renderQuickHUD() {
+    const visible = activeModeConfig?.modeId === 'quick' && Boolean(game?.quickState);
+    let panel = document.getElementById('quick-topology-hud');
+    if (!panel) {
+        const content = document.querySelector('#game-right-sidebar .match-sidebar-content');
+        if (!content) return;
+        panel = document.createElement('section');
+        panel.id = 'quick-topology-hud';
+        panel.className = 'info-slot quick-topology-hud';
+        panel.setAttribute('aria-label', '快攻模式拓扑预算与信标');
+        panel.innerHTML = `
+            <div class="info-slot-heading">时限拓扑 · QUICK V2</div>
+            <div class="quick-phase-line"><strong data-quick="phase">部署阶段</strong><span data-quick="round">第 1 轮</span></div>
+            <div class="quick-budget-grid">
+                <div class="quick-budget-side quick-red"><span>红方预算</span><strong data-quick="red-budget">0 / 0</strong><i><b data-quick="red-bar"></b></i></div>
+                <div class="quick-budget-side quick-blue"><span>蓝方预算</span><strong data-quick="blue-budget">0 / 0</strong><i><b data-quick="blue-bar"></b></i></div>
+            </div>
+            <div class="quick-score-line"><span>信标得分</span><strong><b data-quick="red-score">0</b> <em>:</em> <b data-quick="blue-score">0</b> <small>/ 3</small></strong></div>
+            <div class="quick-beacon-list" data-quick="beacons"></div>
+            <p class="quick-action-cost" data-quick="cost">选择己方节点查看行动预算成本。</p>
+            <p class="quick-phase-note" data-quick="note" role="status" aria-live="polite"></p>
+        `;
+        const anchor = content.querySelector('[data-workspace-module="situation"]');
+        content.insertBefore(panel, anchor?.nextSibling || content.firstChild);
+    }
+    panel.hidden = !visible;
+    if (!visible) return;
+    const state = game.quickState;
+    const labels = { deploy: '根节点部署', open: '拓扑扩张', beacon_window: '信标争夺', sudden_death: '终局加速', settled: '对局结算' };
+    const set = (key, value) => { const element = panel.querySelector('[data-quick="' + key + '"]'); if (element) element.textContent = String(value); };
+    set('phase', labels[state.phase] || state.phase);
+    set('round', '第 ' + state.round + ' 轮');
+    for (const side of ['red', 'blue']) {
+        const budget = state.budgets[side];
+        set(side + '-budget', budget.current + ' / ' + budget.maximum);
+        const bar = panel.querySelector('[data-quick="' + side + '-bar"]');
+        if (bar) bar.style.width = Math.max(0, Math.min(100, budget.current / budget.maximum * 100)) + '%';
+        set(side + '-score', state.beaconScore[side]);
+    }
+    const list = panel.querySelector('[data-quick="beacons"]');
+    if (list) {
+        list.replaceChildren();
+        for (const beacon of state.beacons) {
+            const row = document.createElement('div');
+            row.className = 'quick-beacon-row';
+            const status = beacon.status === 'scheduled' ? '待激活 · 第 ' + beacon.activationRound + ' 轮'
+                : beacon.status === 'active' ? '争夺中 · 剩余 ' + Math.max(0, beacon.expiresRound - state.round + 1) + ' 轮'
+                : beacon.status === 'captured' ? (beacon.capturedBy === 'red' ? '红方已夺取' : '蓝方已夺取') : '已过期';
+            row.innerHTML = '<span class="quick-beacon-index">B' + beacon.id + '</span><span class="quick-beacon-copy"><strong>区域 #' + beacon.areaId + '</strong><small>' + status + '</small></span>';
+            if (beacon.progressOwner) row.dataset.owner = beacon.progressOwner;
+            list.append(row);
+        }
+    }
+    const selected = selectedNodeId ? game.getNode(selectedNodeId) : null;
+    const cost = selected && !selected.isDestroyed && selected.owner === game.currentTurn
+        ? (selected.getDegree() === 3 && !selected.isRoot ? 10 : 6)
+        : null;
+    set('cost', cost === null ? '选择己方节点查看行动预算成本。' : '当前节点生长成本：' + cost + ' 点预算；攻击不消耗预算。');
+    const note = state.phase === 'sudden_death'
+        ? '终局加速：预算持续衰减，扩张空间正在收缩。'
+        : state.beacons.some(beacon => beacon.status === 'active')
+            ? '信标必须保持控制至窗口结算；连接链可被攻击切断。'
+            : '下一信标按既定轮次激活，提前布局可争取先手。';
+    set('note', note);
+}
+
 function renderFrontierScoreHUD() {
     const territories = activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
     const visible = Boolean(territories && gamePhase === 'playing');
@@ -2273,6 +2339,7 @@ function updateUI() {
     renderClockHUD();
     renderDecisionClockHUD();
     renderFrontierScoreHUD();
+    renderQuickHUD();
     renderCampaignHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
@@ -4268,7 +4335,8 @@ function renderGame() {
     }
     drawer.renderMap(
         mapAreas, redBaseId, blueBaseId, mapManager.shortEdges || [],
-        legalAreaIds, hoverAreaId, aiTargetAreaId, mapOverlay, mapManager.portals
+        legalAreaIds, hoverAreaId, aiTargetAreaId, mapOverlay, mapManager.portals,
+        activeModeConfig?.modeId === 'quick' ? game.quickState : null
     );
     drawer.renderNodes(
         ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
@@ -4276,6 +4344,7 @@ function renderGame() {
         tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null, hoverNodeId
     );
     renderCampaignHUD();
+    renderQuickHUD();
     persistLastMatch();
 }
 // Expose a lightweight startup diagnostic after the game module and UI event
