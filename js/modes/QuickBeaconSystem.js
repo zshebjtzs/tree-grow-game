@@ -25,16 +25,17 @@ export function selectQuickBeaconCandidates(mapManager, count = QUICK_DEFAULTS.b
     }
     const center = areas.reduce((sum, area) => [sum[0]+area.center[0]/areas.length,sum[1]+area.center[1]/areas.length],[0,0]);
     const excluded = new Set(excludedAreaIds);
-    const ranked = areas.filter(area => !excluded.has(area.id)).map(area => ({
+    const allRanked = areas.map(area => ({
         id: area.id, centrality: Math.hypot(area.center[0]-center[0],area.center[1]-center[1]),
         tie: hash(String(seed)+':'+area.id)
     })).sort((a,b)=>a.centrality-b.centrality||a.tie-b.tie||a.id-b.id);
+    const ranked = allRanked.filter(area => !excluded.has(area.id));
     const selected=[];
     for(const candidate of ranked) {
         if(selected.every(id=>graphDistance(adjacency,id,candidate.id,1)>1)) selected.push(candidate.id);
         if(selected.length===count) break;
     }
-    if(selected.length<count) for(const candidate of ranked) {
+    if(selected.length<count) for(const candidate of allRanked) {
         if(!selected.includes(candidate.id)) selected.push(candidate.id);
         if(selected.length===count) break;
     }

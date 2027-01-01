@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GameState } from '../game/GameState.js';
+import { getQuickBudgetConfig, createQuickTopologyState, validateQuickTopologyState } from './QuickTopologyState.js';
+import { selectQuickBeaconCandidates, settleQuickRound } from './QuickBeaconSystem.js';
+import { QuickRuleset } from './QuickRuleset.js';
+
+function gridMap(size = 24) {
+    const areas = Array.from({ length: size }, (_, i) => ({ id: i + 1, center: [i % 6, Math.floor(i / 6)] }));
+    const adjacency = Object.fromEntries(areas.map(area => [area.id, areas
+        .filter(other => other.id !== area.id &&
+            Math.abs(other.center[0] - area.center[0]) + Math.abs(other.center[1] - area.center[1]) === 1)
+        .map(other => other.id)]));
+    return { areas, adjacency };
+}
+
+test('Quick v2 derives the standard topology budgets from map size', () => {
+    assert.deepEqual(getQuickBudgetConfig(24), { initial: 45, maximum: 60 });
+    assert.deepEqual(getQuickBudgetConfig(32), { initial: 60, maximum: 80 });
+    assert.deepEqual(getQuickBudgetConfig(40), { initial: 75, maximum: 100 });
+});
+
+test('beacon candidates are deterministic, unique, and spatially separated where possible', () => {
+    const map = gridMap();
+    const first = selectQuickBeaconCandidates(map, 3, 123);
+    const second = selectQuickBeaconCandidates(map, 3, 123);
+    assert.deepEqual(first, second);
+    assert.equal(new Set(first).size, 3);
+    for (let i = 0; i < first.length; i++) {
+        for (let j = i + 1; j < first.length; j++) {
+            assert.equal(map.adjacency[first[i]].includes(first[j]), false);
+        }
+    }
+});
+
+test('Quick topology state validates and survives GameState cloning and serialization', () => {
+    const map = gridMap();
+    const state = new GameState();
+    state.quickState = createQuickTopologyState(24, [2, 12, 23]);
+    validateQuickTopologyState(state.quickState, 24);
+    assert.deepEqual(state.clone().quickState, state.quickState);
+    assert.deepEqual(GameState.fromJSON(state.toJSON()).quickState, state.quickState);
+    assert.throws(() => validateQuickTopologyState({ ...state.quickState, phase: 'unknown' }, 24), TypeError);
+});
+
+test('a beacon scores only after four complete rounds of continuous control', () => {
+    const state = new GameState();
+    state.quickState = createQuickTopologyState(24, [2, 12, 23]);
+    const quick = state.quickState;
+    quick.phase = 'beacon_window';
+    quick.round = 4;
+    Object.assign(quick.beacons[0], {
+        status: 'active', startedRound: 4, expiresRound: 7
+    });
+    const root = state.addNode(null, 0, 0, 1, 'red');
+    state.addNode(root.id, 1, 0, 2, 'red');
+    for (let round = 4; round <= 7; round++) settleQuickRound(state, quick);
+    assert.equal(quick.beaconScore.red, 1);
+    assert.equal(quick.beacons[0].status, 'captured');
+    assert.equal(quick.beacons[0].capturedBy, 'red');
+    assert.equal(quick.budgets.red.current, quick.budgets.red.maximum);
+});
+
+test('an expired beacon penalizes both sides and never destroys nodes', () => {
+    const state = new GameState();
+    state.quickState = createQuickTopologyState(24, [2, 12, 23]);
+    const quick = state.quickState;
+    quick.phase = 'beacon_window';
+    quick.round = 4;
+    Object.assign(quick.beacons[0], { status: 'active', startedRound: 4, expiresRound: 7 });
+    const root = state.addNode(null, 0, 0, 1, 'red');
+    const node = state.addNode(root.id, 1, 0, 2, 'red');
+    for (let round = 4; round <= 7; round++) {
+        if (round === 6) state.deleteNodes([node.id]);
+        settleQuickRound(state, quick);
+    }
+    assert.equal(quick.beacons[0].status, 'expired');
+    assert.equal(quick.beaconScore.red, 0);
+    assert.equal(quick.budgets.red.current, quick.budgets.red.maximum - 4);
+    assert.equal(quick.budgets.blue.current, quick.budgets.blue.maximum - 4);
+});
+
+test('four root placements finish deployment and initialize Quick v2 runtime state', () => {
+    const map = gridMap();
+    const ruleset = new QuickRuleset({ mapManager: map, seed: 9 });
+    const state = ruleset.createInitialState();
+    assert.equal(state.quickState.phase, 'deploy');
+    ruleset.placeRootNode(state, 0, 0, 1, 'red');
+    ruleset.placeRootNode(state, 1, 0, 2, 'red');
+    ruleset.placeRootNode(state, 2, 0, 3, 'blue');
+    ruleset.placeRootNode(state, 3, 0, 4, 'blue');
+    assert.equal(state.quickState.phase, 'open');
+    assert.equal(state.quickState.beacons.length, 3);
+    assert.equal(ruleset.rulesVersion, 2);
+});
+
+test('ordinary growth spends six budget while attacks are free', () => {
+    const map = gridMap();
+    const ruleset = new QuickRuleset({ mapManager: map });
+    const state = ruleset.createInitialState();
+    const red = ruleset.placeRootNode(state, 0, 0, 1, 'red');
+    ruleset.placeRootNode(state, 1, 0, 2, 'red');
+    const blue = ruleset.placeRootNode(state, 2, 0, 3, 'blue');
+    const blueChild = state.addNode(blue.id, 3, 0, 4, 'blue');
+    ruleset.placeRootNode(state, 4, 0, 5, 'blue');
+    const before = state.quickState.budgets.red.current;
+    const growth = ruleset.executeGrowthAction({
+        gameState: state, mapAreas: map.areas, parentNodeId: red.id,
+        targetAreaId: 6, owner: 'red', enemyBaseId: 5
+    });
+    assert.equal(growth.ok, true);
+    assert.equal(state.quickState.budgets.red.current, before - 6);
+    state.currentTurn = 'blue';
+    const redRoot = state.getNode(red.id);
+    const beforeAttack = state.quickState.budgets.blue.current;
+    const attack = ruleset.executeGrowthAction({
+        gameState: state, mapAreas: map.areas, parentNodeId: blueChild.id,
+        targetAreaId: 6, owner: 'blue', enemyBaseId: 1
+    });
+    assert.equal(attack.ok, true);
+    assert.equal(state.quickState.budgets.blue.current, beforeAttack);
+    assert.equal(state.quickState.statistics.attacks.blue, 1);
+    assert.ok(redRoot);
+});
