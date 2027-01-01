@@ -21,9 +21,11 @@ export function createComparisonBarData(redRaw, blueRaw, { polarity = 'higher', 
     }
     let redWeight = red, blueWeight = blue;
     if (polarity === 'lower') {
-        const max = Math.max(red, blue);
-        redWeight = max - red + unit;
-        blueWeight = max - blue + unit;
+        // For a loss metric, the opponent's loss count is the positive
+        // advantage weight: 0 losses versus 3 maps to 100% versus 0%.
+        // Equal non-zero losses naturally remain a 50/50 tie.
+        redWeight = blue;
+        blueWeight = red;
     }
     const total = redWeight + blueWeight;
     const redShare = redWeight / total;
@@ -33,7 +35,7 @@ export function createComparisonBarData(redRaw, blueRaw, { polarity = 'higher', 
     const redPct = (redShare * 100).toFixed(1);
     const bluePct = (blueShare * 100).toFixed(1);
     const semantic = polarity === 'lower' ? '越小越优' : polarity === 'higher' ? '越大越优' : '仅表示活跃程度';
-    const shareMeaning = polarity === 'lower' ? '优势分占比' : '原始数据占比';
+    const shareMeaning = polarity === 'lower' ? '反向原始数据占比' : '原始数据占比';
     const winner = polarity === 'neutral' ? '不评价优劣'
         : state === 'tie' ? '双方相当' : state === 'red-leading' ? '红方占优' : '蓝方占优';
     return {
