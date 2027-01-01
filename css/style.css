@@ -1288,3 +1288,40 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
     .result-scroll{padding-bottom:calc(244px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(244px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){.result-dock::before{transition:none}}
+
+
+/* Result comparison: continuous tug-of-war track with a data-driven split. */
+.result-compare-meter{
+    position:relative;display:block;grid-column:1/-1;height:4px;margin-top:2px;
+    overflow:visible;border-radius:999px;background:rgba(255,255,255,.055);
+    isolation:isolate;
+}
+.result-compare-meter::before{
+    content:"";position:absolute;z-index:0;left:50%;top:-2px;bottom:-2px;
+    width:1px;border-left:1px dashed rgba(220,235,220,.22);pointer-events:none;
+}
+.result-compare-meter .meter-red,.result-compare-meter .meter-blue{
+    position:absolute;top:0;display:block;height:100%;min-width:0;border-radius:999px;
+    transition:width 360ms cubic-bezier(.2,.8,.2,1),opacity 180ms ease;
+}
+.result-compare-meter .meter-red{left:0;width:50%;background:var(--faction-red);border-radius:999px 0 0 999px}
+.result-compare-meter .meter-blue{right:0;width:50%;background:var(--faction-blue);border-radius:0 999px 999px 0}
+.result-compare-meter.is-animated .meter-red{width:var(--red-share)}
+.result-compare-meter.is-animated .meter-blue{width:var(--blue-share)}
+.result-compare-meter .split-marker{
+    position:absolute;z-index:3;left:var(--split-position);top:50%;
+    width:6px;height:6px;border:1px solid #D9E3D6;border-radius:50%;
+    background:#142019;box-shadow:0 0 0 2px rgba(210,226,210,.12),0 0 9px rgba(210,226,210,.2);
+    transform:translate(-50%,-50%);transition:left 360ms cubic-bezier(.2,.8,.2,1),transform 180ms ease;
+}
+.result-compare-meter.is-neutral .split-marker{border-color:rgba(210,226,210,.5);box-shadow:none}
+.result-compare-meter.is-empty .meter-red,.result-compare-meter.is-empty .meter-blue{opacity:0}
+.result-compare-meter.is-zero-red .meter-red,.result-compare-meter.is-zero-blue .meter-blue{opacity:0}
+.result-compare-row:hover .result-compare-meter,
+.result-compare-row:focus-visible .result-compare-meter{background:rgba(255,255,255,.1)}
+.result-compare-row:hover .split-marker,
+.result-compare-row:focus-visible .split-marker{transform:translate(-50%,-50%) scale(1.35)}
+.result-compare-meter[role="img"]{cursor:help}
+@media(prefers-reduced-motion:reduce){
+    .result-compare-meter .meter-red,.result-compare-meter .meter-blue,.result-compare-meter .split-marker{transition:none}
+}
