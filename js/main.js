@@ -1239,8 +1239,12 @@ function describeMatchEvent(event, result) {
         case 'FREEZE': return { title: side + ' 的节点被冻结', detail: '节点 #' + event.nodeId + ' · 由' + resultSideLabel(event.causedBy, result) + '的攻击造成' };
         case 'ROOT_DESTROYED': return { title: side + ' 根节点被摧毁', detail: '本次损失 ' + event.count + ' 个，剩余 ' + event.remaining + ' 个' };
         case 'VICTORY': return event.side === null
-            ? { title: '双方平局', detail: '棋钟耗尽，双方当前区域分数相同' }
-            : { title: side + ' 获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地' : event.reason === 'timeout' ? '对方棋钟耗尽' : '摧毁对方全部根节点' };
+            ? { title: '双方平局', detail: event.reason === 'sudden_death_draw' ? '突袭决胜结束，双方拓扑指标完全相同' : '棋钟耗尽，双方当前区域分数相同' }
+            : { title: side + ' 获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地'
+                : event.reason === 'timeout' ? '对方棋钟耗尽'
+                    : event.reason === 'beacon-score' ? '率先达到信标胜利分数'
+                        : event.reason === 'sudden_death_tiebreak' ? '突袭决胜结束，拓扑指标领先'
+                            : '摧毁对方全部根节点' };
         default: return null;
     }
 }
@@ -1265,7 +1269,10 @@ function renderMatchResult(matchResult) {
         : result.winReason === 'enemy_base_reached' ? '胜利条件：成功突入敌方基地'
             : result.winReason === 'timeout' ? '胜利条件：对方棋钟耗尽'
                 : result.winReason === 'all_roots_destroyed' ? '胜利条件：摧毁对方全部根节点'
-                    : '对局已结束';
+                    : result.winReason === 'beacon-score' ? '胜利条件：率先获得 3 个信标分数'
+                        : result.winReason === 'sudden_death_tiebreak' ? '胜利条件：突袭决胜结束，按信标分数、存活根节点、占领区域和存活节点依次比较'
+                            : result.winReason === 'sudden_death_draw' ? '胜利条件：突袭决胜结束，双方拓扑指标完全相同'
+                                : '对局已结束';
     const resultOutcome = result.winner === null ? 'draw' : aiSides.length === 1 && !playerWon ? 'loss' : 'win';
     resultScreen.dataset.resultOutcome = resultOutcome;
     resultWinnerBadge.dataset.side = result.winner === null ? 'draw' : result.winner;
