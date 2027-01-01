@@ -58,7 +58,6 @@ function buildForest(side, seedOffset = 0) {
         };
         const local = [root];
         nodes.push(root);
-        let cursor = 0;
         for (let count = 1; count < allocations[rootIndex]; count++) {
             const parent = local.find(candidate =>
                 candidate.depth < side.depth && candidate.children.length < side.branching);
@@ -123,7 +122,7 @@ function nodeMarker(side, x, y, { root = false, hollow = false, opacity = 1 } = 
     });
 }
 
-function drawForest(svg, side, winner) {
+function drawForest(svg, side) {
     const nodes = buildForest(side, side.side === 'red' ? 0 : 1);
     if (!nodes.length) return;
     const opacity = side.winner ? .94 : .32;
@@ -233,11 +232,11 @@ export function renderVerdictSigil(container, result, { reducedMotion = false } 
     drawTerritory(svg, model.winner);
     const [red, blue] = model.sides;
     if (model.outcome === 'draw') {
-        drawForest(svg, red, null);
-        drawForest(svg, blue, null);
+        drawForest(svg, red);
+        drawForest(svg, blue);
     } else {
         const loser = model.winner === 'red' ? blue : red;
-        drawForest(svg, model.winner === 'red' ? red : blue, model.winner);
+        drawForest(svg, model.winner === 'red' ? red : blue);
         if (loser.roots === 0 && loser.hasTerminalData) drawBrokenRemnants(svg, loser);
         else drawLivingLoserRoots(svg, loser);
     }
@@ -245,7 +244,7 @@ export function renderVerdictSigil(container, result, { reducedMotion = false } 
     container.appendChild(svg);
     container.hidden = false;
     container.dataset.state = 'sigil';
-    container.title = '由结算指标生成的终局拓扑图印，非精确地图缩略；节点数量过大时采用簇状压缩';
+    container.title = '由结算指标生成的终局拓扑图印，非精确地图缩略；根数或节点数量过大时采用簇状压缩；断裂符号仅作状态示意';
     container.setAttribute('role', 'img');
     container.setAttribute('aria-label', '程序化终局拓扑图印；真实根数、节点数与回合数，抽象枝条与前线不代表实际地图');
     container.classList.toggle('is-static', reducedMotion);
