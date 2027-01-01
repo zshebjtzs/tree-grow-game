@@ -6,7 +6,7 @@ import {
     getQuickBudgetConfig, validateQuickTopologyState
 } from './QuickTopologyState.js';
 import {
-    activateDueQuickBeacons, selectQuickBeaconCandidates, settleQuickRound
+    activateDueQuickBeacons, refreshQuickBeaconControl, selectQuickBeaconCandidates, settleQuickRound
 } from './QuickBeaconSystem.js';
 
 export function getQuickFortressLimit(areaCount) {
@@ -168,6 +168,7 @@ export class QuickRuleset extends ClassicRuleset {
         if (!result.ok) return result;
         this.#spendBudget(state, options.owner, cost, targetEnemy ? 'attack' : cost === 10 ? 'fortress-growth' : 'growth');
         state.ply++;
+        refreshQuickBeaconControl(options.gameState, state);
         state.statistics.growths[options.owner]++;
         if (result.action.isAttack) state.statistics.attacks[options.owner]++;
         if (!parent.isRoot && parent.getDegree() === 4) state.statistics.fortressCreations[options.owner]++;
@@ -215,6 +216,7 @@ export class QuickRuleset extends ClassicRuleset {
         const deleted = combatResult.nodesToDelete.map(id => gameState.getNode(id)).filter(Boolean);
         const rootDestroyed = deleted.some(node => node.isRoot);
         const mutation = super.applyCombatResult(gameState, combatResult);
+        refreshQuickBeaconControl(gameState, state);
         for (const node of deleted) {
             if (node.owner === gameState.currentTurn) continue;
             state.statistics.destroyedNodes[gameState.currentTurn]++;

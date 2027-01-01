@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameState } from '../game/GameState.js';
 import { getQuickBudgetConfig, createQuickTopologyState, validateQuickTopologyState } from './QuickTopologyState.js';
-import { selectQuickBeaconCandidates, settleQuickRound } from './QuickBeaconSystem.js';
+import { refreshQuickBeaconControl, selectQuickBeaconCandidates, settleQuickRound } from './QuickBeaconSystem.js';
 import { QuickRuleset } from './QuickRuleset.js';
 
 function gridMap(size = 24) {
@@ -115,4 +115,21 @@ test('ordinary growth spends six budget while attacks are free', () => {
     assert.equal(state.quickState.budgets.red.current, before);
     assert.equal(state.quickState.statistics.attacks.red, 1);
     assert.ok(blueChild);
+});
+
+test('beacon control loss resets the continuous-control owner', () => {
+    const state = new GameState();
+    state.quickState = createQuickTopologyState(24, [2, 12, 23]);
+    const quick = state.quickState;
+    quick.phase = 'beacon_window';
+    quick.round = 4;
+    Object.assign(quick.beacons[0], { status: 'active', startedRound: 4, expiresRound: 7 });
+    const root = state.addNode(null, 0, 0, 1, 'red');
+    const node = state.addNode(root.id, 1, 0, 2, 'red');
+    refreshQuickBeaconControl(state, quick);
+    assert.equal(quick.beacons[0].progressOwner, 'red');
+    state.deleteNodes([node.id]);
+    refreshQuickBeaconControl(state, quick);
+    assert.equal(quick.beacons[0].progressOwner, null);
+    assert.equal(quick.beacons[0].stableRounds, 0);
 });

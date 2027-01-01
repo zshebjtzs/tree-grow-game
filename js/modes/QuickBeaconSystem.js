@@ -47,6 +47,25 @@ export function getQuickBeaconController(gameState, areaId) {
     const owners=new Set(occupants.map(node=>node.owner));
     return owners.size===1?occupants[0].owner:null;
 }
+export function refreshQuickBeaconControl(gameState, state) {
+    const changes = [];
+    for (const beacon of state.beacons) {
+        if (beacon.status !== 'active') continue;
+        const controller = getQuickBeaconController(gameState, beacon.areaId);
+        if (controller === beacon.progressOwner) continue;
+        const previous = beacon.progressOwner;
+        beacon.progressOwner = controller;
+        beacon.stableRounds = 0;
+        const event = {
+            type: 'beacon-control-changed', round: state.round,
+            beaconId: beacon.id, areaId: beacon.areaId, previous, controller
+        };
+        state.eventLog.push(event);
+        changes.push(Object.freeze(event));
+    }
+    return Object.freeze(changes);
+}
+
 export function activateDueQuickBeacons(state) {
     const activated=[];
     for(const beacon of state.beacons) if(beacon.status==='scheduled'&&beacon.activationRound===state.round) {
@@ -77,10 +96,15 @@ export function settleQuickRound(gameState,state) {
     for(const beacon of state.beacons) {
         if(beacon.status!=='active'||beacon.startedRound>completedRound) continue;
         const controller=getQuickBeaconController(gameState,beacon.areaId);
-        if(controller===beacon.progressOwner&&controller!==null) beacon.stableRounds++;
-        else { beacon.progressOwner=controller; beacon.stableRounds=controller===null?0:1; }
+        if(controller!==beacon.progressOwner) {
+            beacon.progressOwner=controller;
+            beacon.stableRounds=0;
+        } else if(controller!==null) beacon.stableRounds++;
         if(completedRound<beacon.expiresRound) continue;
-        if(beacon.progressOwner!==null&&beacon.stableRounds>=beacon.durationRounds) {
+        // Control is sampled after every authoritative growth/combat mutation.
+        // Holding the same connected ownership through the window is sufficient;
+        // the number of completed rounds is retained for statistics only.
+        if(beacon.progressOwner!==null&&controller===beacon.progressOwner) {
             const winner=beacon.progressOwner; beacon.status='captured'; beacon.capturedBy=winner;
             state.beaconScore[winner]+=QUICK_DEFAULTS.beaconScore; state.statistics.beaconsCaptured[winner]++;
             changeBudget(state,winner,QUICK_DEFAULTS.beaconReward,'beacon-captured');
