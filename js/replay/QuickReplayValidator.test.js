@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MapManager } from '../core/MapManager.js';
 import { GameState } from '../game/GameState.js';
+import { MatchHistory } from '../game/MatchHistory.js';
 import { createQuickTopologyState } from '../modes/QuickTopologyState.js';
 import { QuickReplayValidator, readQuickConfig } from './QuickReplayValidator.js';
 
@@ -52,4 +53,36 @@ test('Quick v1 config keeps its historical map-derived fortress range', () => {
     assert.equal(readQuickConfig({
         areaCount: 40, rulesetConfig: { maxFortresses: 2 }
     }), 2);
+});
+
+test('Quick v2 topology survives clone, JSON save/load, history and undo snapshots', () => {
+    const input = fixture();
+    const original = GameState.fromJSON(input.data.gameState);
+    const clone = original.clone();
+    clone.quickState.budgets.red.current -= 1;
+    assert.notEqual(original.quickState.budgets.red.current, clone.quickState.budgets.red.current);
+
+    const restored = GameState.fromJSON(original.toJSON());
+    assert.deepEqual(restored.quickState, original.quickState);
+
+    const history = MatchHistory.start({
+        gameState: original.toJSON(), matchTracker: null, lastMatchResult: null
+    }, { rulesetId: 'quick', rulesetVersion: 2 });
+    const before = MatchHistory.capture({
+        gameState: original.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    const afterState = original.clone();
+    afterState.quickState.round++;
+    const after = MatchHistory.capture({
+        gameState: afterState.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    history.recordAction({
+        side: 'red',
+        action: { type: 'skip', owner: 'red', reason: 'test' },
+        beforeSnapshot: before,
+        afterSnapshot: after
+    });
+    const restoredHistory = MatchHistory.fromJSON(history.toJSON());
+    const undo = restoredHistory.undoLatestAction('red');
+    assert.deepEqual(undo.snapshot.gameState.quickState, original.quickState);
 });
