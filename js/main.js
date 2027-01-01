@@ -2219,7 +2219,9 @@ function renderCampaignWorldPanel() {
 }
 
 function renderQuickHUD() {
-    const visible = activeModeConfig?.modeId === 'quick' && Boolean(game?.quickState);
+    const quickSnapshot = activeModeConfig?.modeId === 'quick' && game
+        ? ruleset.getPresentationSnapshot(game).quick : null;
+    const visible = Boolean(quickSnapshot);
     let panel = document.getElementById('quick-topology-hud');
     if (!panel) {
         const content = document.querySelector('#game-right-sidebar .match-sidebar-content');
@@ -2245,7 +2247,7 @@ function renderQuickHUD() {
     }
     panel.hidden = !visible;
     if (!visible) return;
-    const state = game.quickState;
+    const state = quickSnapshot;
     const labels = { deploy: '根节点部署', open: '拓扑扩张', beacon_window: '信标争夺', sudden_death: '终局加速', settled: '对局结算' };
     const set = (key, value) => { const element = panel.querySelector('[data-quick="' + key + '"]'); if (element) element.textContent = String(value); };
     set('phase', labels[state.phase] || state.phase);
@@ -4336,7 +4338,7 @@ function renderGame() {
     drawer.renderMap(
         mapAreas, redBaseId, blueBaseId, mapManager.shortEdges || [],
         legalAreaIds, hoverAreaId, aiTargetAreaId, mapOverlay, mapManager.portals,
-        activeModeConfig?.modeId === 'quick' ? game.quickState : null
+        activeModeConfig?.modeId === 'quick' ? ruleset.getPresentationSnapshot(game).quick : null
     );
     drawer.renderNodes(
         ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,

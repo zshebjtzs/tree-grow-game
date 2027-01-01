@@ -1,5 +1,5 @@
 import { TreeGrowAIAdapter } from './TreeGrowAIAdapter.js';
-import { QuickRuleset } from '../modes/QuickRuleset.js';
+import { QuickRuleset, QuickRuleEngine } from '../modes/QuickRuleset.js';
 
 /**
  * Quick v2 search adapter. Every simulated action is resolved by the same
@@ -8,12 +8,21 @@ import { QuickRuleset } from '../modes/QuickRuleset.js';
  */
 export class QuickAIAdapter extends TreeGrowAIAdapter {
     constructor({ adjacency, areaCenters, profile, rulesetConfig = {} } = {}) {
-        if (!Array.isArray(areaCenters) || areaCenters.length < 24 || areaCenters.length > 40) {
+        this.legacyMode = Number.isSafeInteger(arguments[0]?.maxFortresses);
+        if (!Array.isArray(areaCenters) || areaCenters.length < 1 ||
+            (!this.legacyMode && (areaCenters.length < 24 || areaCenters.length > 40))) {
             throw new TypeError('Quick v2 AI requires 24–40 area centers');
+        }
+        super({ adjacency, areaCenters, profile });
+        if (this.legacyMode) {
+            this.ruleEngine = new QuickRuleEngine({ adjacency: this.adjacency },
+                arguments[0].maxFortresses);
+            this.mapAreas = null;
+            this.quickRuleset = null;
+            return;
         }
         const mapAreas = areaCenters.map((center, index) => ({ id: index + 1, center }));
         const mapManager = { areas: mapAreas, adjacency: adjacency || {} };
-        super({ adjacency, areaCenters, profile });
         this.mapAreas = mapAreas;
         this.quickRuleset = new QuickRuleset({
             mapManager, areaCount: mapAreas.length,
@@ -37,6 +46,7 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
     }
 
     getPositionKey(state) {
+        if (this.legacyMode) return super.getPositionKey(state);
         const base = super.getPositionKey(state);
         return state.quickState ? base + ':' + JSON.stringify({
             phase: state.quickState.phase, round: state.quickState.round,
@@ -48,6 +58,7 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
     }
 
     getQuickStrategicValue(game, side) {
+        if (this.legacyMode) return 0;
         const quick = game.quickState;
         if (!quick) return 0;
         const enemy = side === 'red' ? 'blue' : 'red';
@@ -85,6 +96,7 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
     }
 
     generateMoves(game, side, bases) {
+        if (this.legacyMode) return super.generateMoves(game, side, bases);
         const aliveNodes = game.getAliveNodes();
         const occupiedBySide = new Set(game.getAliveNodesByOwner(side).map(node => node.areaId));
         const enemyAreas = new Set(aliveNodes.filter(node => node.owner !== side).map(node => node.areaId));
@@ -118,6 +130,7 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
     }
 
     simulateMove(game, move, side, bases, { alreadyValidated = false } = {}) {
+        if (this.legacyMode) return super.simulateMove(game, move, side, bases, { alreadyValidated });
         const next = game.clone();
         next.currentTurn = side;
         const enemy = side === 'red' ? 'blue' : 'red';
@@ -150,6 +163,7 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
     }
 
     simulatePass(game, side) {
+        if (this.legacyMode) return super.simulatePass(game, side);
         const next = game.clone();
         next.currentTurn = side;
         this.quickRuleset.advanceTurn(next);
