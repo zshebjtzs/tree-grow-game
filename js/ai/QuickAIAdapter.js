@@ -13,6 +13,12 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
             (!legacyMode && (areaCenters.length < 24 || areaCenters.length > 40))) {
             throw new TypeError('Quick v2 AI requires 24–40 area centers');
         }
+        if (legacyMode) {
+            const maximum = Math.floor(Math.sqrt(areaCenters.length / 10));
+            if (maxFortresses < 0 || maxFortresses > maximum) {
+                throw new RangeError(`Quick AI maxFortresses must be between 0 and ${maximum}`);
+            }
+        }
         super({ adjacency, areaCenters, profile });
         this.legacyMode = legacyMode;
         if (this.legacyMode) {
