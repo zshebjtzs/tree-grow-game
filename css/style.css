@@ -1370,7 +1370,8 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 .result-hero-connector i{position:absolute;right:15%;top:-8px;width:1px;height:9px;background:rgba(198,227,154,.28);transform:rotate(32deg)}
 .result-subtitle{margin:14px 0 12px;color:var(--result-text-2,#A7B3A3);font-size:13px;line-height:1.6;letter-spacing:.02em}
 .result-winner-row{display:flex;align-items:center;gap:13px;min-height:34px}
-.result-winner-badge{display:inline-flex;align-items:center;gap:9px;padding:0;color:var(--result-text,#DCE5D8);font-size:14px;font-weight:600}
+.result-winner-badge{display:inline-flex;align-items:center;gap:9px;min-height:0;margin:0;padding:0;border:0!important;border-radius:0;background:transparent!important;color:var(--result-text,#DCE5D8);font-size:14px;font-weight:600}
+.result-winner-badge:before,.result-winner-badge[data-side="blue"]:before,.result-winner-badge[data-side="draw"]:before{display:none!important}
 .result-winner-badge .result-faction-symbol{display:inline-block;width:10px;height:10px;flex:0 0 10px}
 .result-winner-badge[data-side="red"] .result-faction-symbol{background:var(--faction-red,#D98A62);transform:rotate(45deg)}
 .result-winner-badge[data-side="blue"] .result-faction-symbol{border:1.6px solid var(--faction-blue,#7FA8C9);border-radius:50%}
