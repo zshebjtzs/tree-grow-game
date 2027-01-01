@@ -17,6 +17,7 @@ function makeSideModel(player, side, outcome, winner) {
     const nodes = safeCount(player?.survivingNodes);
     const branching = safeCount(player?.maxBranching);
     const depth = safeCount(player?.maxDepth);
+    const hasData = roots !== null || nodes !== null || branching !== null || depth !== null;
     const active = outcome === 'draw' || side === winner;
     return {
         side,
