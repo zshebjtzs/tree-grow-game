@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildVerdictSigilModel } from '../js/presentation/ResultVerdictSigilRenderer.js';
 
-function result(winner = 'red', red = {}, blue = {}) {
+function result(winner = 'red', red = {}, blue = {}, extra = {}) {
     const defaults = {
         survivingRoots: 1,
         survivingNodes: 8,
@@ -11,22 +11,28 @@ function result(winner = 'red', red = {}, blue = {}) {
     };
     return {
         winner,
+        winReason: winner === null ? 'draw' : 'all_roots_destroyed',
+        totalTurns: 93,
         players: {
             red: { ...defaults, ...red },
             blue: { ...defaults, ...blue }
-        }
+        },
+        ...extra
     };
 }
 
-test('verdict sigil model identifies the winning side and preserves real terminal metrics', () => {
-    const model = buildVerdictSigilModel(result('red', { survivingRoots: 3, survivingNodes: 24 }, { survivingRoots: 0, survivingNodes: 0 }));
+test('sigil preserves exact root/node/turn metrics and winner identity', () => {
+    const model = buildVerdictSigilModel(result('red',
+        { survivingRoots: 3, survivingNodes: 24 },
+        { survivingRoots: 0, survivingNodes: 0 }));
     assert.equal(model.winner, 'red');
+    assert.equal(model.totalTurns, 93);
     assert.equal(model.sides[0].roots, 3);
     assert.equal(model.sides[0].nodes, 24);
-    assert.equal(model.sides[0].active, true);
+    assert.equal(model.sides[0].visibleNodes, 24);
+    assert.equal(model.sides[0].compressed, false);
     assert.equal(model.sides[1].roots, 0);
-    assert.equal(model.sides[1].active, false);
-    assert.equal(model.sides[1].branchCount, 0);
+    assert.equal(model.sides[1].nodes, 0);
 });
 
 test('draw sigil keeps both factions active and balanced', () => {
@@ -36,7 +42,7 @@ test('draw sigil keeps both factions active and balanced', () => {
     assert.equal(model.sides[1].active, true);
 });
 
-test('sigil complexity is bounded for extreme match metrics', () => {
+test('extreme counts retain truthful labels and use bounded visual representation', () => {
     const model = buildVerdictSigilModel(result('blue', {}, {
         survivingRoots: 999,
         survivingNodes: 100000,
@@ -45,36 +51,41 @@ test('sigil complexity is bounded for extreme match metrics', () => {
     }));
     assert.equal(model.sides[1].branching, 4);
     assert.equal(model.sides[1].depth, 3);
-    assert.equal(model.sides[1].terminalCount, 12);
-    assert.equal(model.sides[1].branchCount, 7);
     assert.equal(model.sides[1].roots, 999);
+    assert.equal(model.sides[1].nodes, 100000);
+    assert.equal(model.sides[1].visibleNodes, 32);
+    assert.equal(model.sides[1].compressed, true);
 });
 
-test('missing or invalid match data does not fabricate a sigil model', () => {
+test('missing or invalid terminal data does not fabricate a sigil model', () => {
     assert.equal(buildVerdictSigilModel(null), null);
     assert.equal(buildVerdictSigilModel({ winner: 'red', players: {} }), null);
-    const model = buildVerdictSigilModel(result('red', {
-        survivingRoots: null,
-        survivingNodes: null,
-        maxBranching: null,
-        maxDepth: null
-    }, {
-        survivingRoots: null,
-        survivingNodes: null,
-        maxBranching: null,
-        maxDepth: null
-    }));
+    const model = buildVerdictSigilModel(result('red',
+        { survivingRoots: null, survivingNodes: null },
+        { survivingRoots: null, survivingNodes: null }));
     assert.equal(model, null);
 });
 
 test('missing metrics on one side do not generate a fabricated branch structure', () => {
-    const model = buildVerdictSigilModel(result('red', {}, {
-        survivingRoots: null,
-        survivingNodes: null,
-        maxBranching: null,
-        maxDepth: null
-    }));
-    assert.equal(model.sides[1].hasData, false);
-    assert.equal(model.sides[1].branchCount, 0);
+    const model = buildVerdictSigilModel(result('red', {},
+        { survivingRoots: null, survivingNodes: null, maxBranching: null, maxDepth: null }));
+    assert.equal(model.sides[1].hasTerminalData, false);
+    assert.equal(model.sides[1].visibleNodes, null);
     assert.equal(model.sides[1].active, false);
+});
+
+test('root/node inconsistencies are rejected rather than drawn as a false forest', () => {
+    const model = buildVerdictSigilModel(result('red',
+        { survivingRoots: 4, survivingNodes: 2 }, {}));
+    assert.equal(model.sides[0].hasTerminalData, false);
+});
+
+test('a resignation does not imply destroyed roots when the loser still has survivors', () => {
+    const model = buildVerdictSigilModel(result('red',
+        { survivingRoots: 2, survivingNodes: 11 },
+        { survivingRoots: 1, survivingNodes: 5 },
+        { winReason: 'resignation' }));
+    assert.equal(model.winReason, 'resignation');
+    assert.equal(model.sides[1].roots, 1);
+    assert.equal(model.sides[1].nodes, 5);
 });
