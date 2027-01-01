@@ -1171,8 +1171,8 @@ function renderResultComparison(container, result, rows) {
         redEndpoint.className = 'meter-endpoint meter-endpoint-red';
         const blueEndpoint = document.createElement('span');
         blueEndpoint.className = 'meter-endpoint meter-endpoint-blue';
-        redBar.style.width = '50%';
-        blueBar.style.width = '50%';
+        // CSS owns the 50% animation start state; inline widths would override
+        // the data-driven widths in the .is-animated state.
         meter.style.setProperty('--red-share', comparison.redShare * 100 + '%');
         meter.style.setProperty('--blue-share', comparison.blueShare * 100 + '%');
         meter.style.setProperty('--split-position', '50%');
