@@ -30,6 +30,7 @@ test('sigil preserves exact root/node/turn metrics and winner identity', () => {
     assert.equal(model.sides[0].roots, 3);
     assert.equal(model.sides[0].nodes, 24);
     assert.equal(model.sides[0].visibleNodes, 24);
+    assert.equal(model.sides[0].visibleRoots, 3);
     assert.equal(model.sides[0].compressed, false);
     assert.equal(model.sides[1].roots, 0);
     assert.equal(model.sides[1].nodes, 0);
@@ -88,4 +89,14 @@ test('a resignation does not imply destroyed roots when the loser still has surv
     assert.equal(model.winReason, 'resignation');
     assert.equal(model.sides[1].roots, 1);
     assert.equal(model.sides[1].nodes, 5);
+});
+
+test('forest visualization compresses when historical branching/depth bounds cannot fit all nodes', () => {
+    const model = buildVerdictSigilModel(result('red',
+        { survivingRoots: 3, survivingNodes: 24, maxBranching: 1, maxDepth: 1 },
+        { survivingRoots: 0, survivingNodes: 0 }));
+    assert.equal(model.sides[0].visibleRoots, 3);
+    assert.equal(model.sides[0].visibleNodes, 6);
+    assert.equal(model.sides[0].nodes, 24);
+    assert.equal(model.sides[0].compressed, true);
 });
