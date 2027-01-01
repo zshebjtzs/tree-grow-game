@@ -18,13 +18,14 @@ function graphDistance(adjacency, start, target, limit = Infinity) {
     }
     return Infinity;
 }
-export function selectQuickBeaconCandidates(mapManager, count = QUICK_DEFAULTS.beaconCount, seed = 0) {
+export function selectQuickBeaconCandidates(mapManager, count = QUICK_DEFAULTS.beaconCount, seed = 0, excludedAreaIds = []) {
     const areas = mapManager?.areas, adjacency = mapManager?.adjacency;
-    if (!Array.isArray(areas) || areas.length < count || !adjacency || typeof adjacency !== 'object') {
+    if (!Array.isArray(areas) || areas.length < count || !adjacency || typeof adjacency !== 'object' || !Array.isArray(excludedAreaIds)) {
         throw new TypeError('Quick beacon selection requires enough map areas and adjacency');
     }
     const center = areas.reduce((sum, area) => [sum[0]+area.center[0]/areas.length,sum[1]+area.center[1]/areas.length],[0,0]);
-    const ranked = areas.map(area => ({
+    const excluded = new Set(excludedAreaIds);
+    const ranked = areas.filter(area => !excluded.has(area.id)).map(area => ({
         id: area.id, centrality: Math.hypot(area.center[0]-center[0],area.center[1]-center[1]),
         tie: hash(String(seed)+':'+area.id)
     })).sort((a,b)=>a.centrality-b.centrality||a.tie-b.tie||a.id-b.id);

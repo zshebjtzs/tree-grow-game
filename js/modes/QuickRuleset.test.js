@@ -26,6 +26,7 @@ function createRuleset(maxFortresses = 1, areaCount = 20) {
 
 function addDegreeThreeBranch(state, owner = 'red', areaOffset = 0) {
     state.currentTurn = owner;
+    if (state.quickState) state.quickState.phase = 'open';
     const root = state.addNode(null, 0, 0, 1 + areaOffset, owner);
     const branch = state.addNode(root.id, 0, 0, 2 + areaOffset, owner);
     state.addNode(branch.id, 0, 0, 3 + areaOffset, owner);
