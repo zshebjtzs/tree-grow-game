@@ -34,6 +34,7 @@ import { getMatchCombatAnimationDurationMs } from './presentation/AnimationDurat
 import { normalizeAnimationStyle } from './presentation/AnimationStyle.js';
 import { AudioController } from './presentation/AudioController.js';
 import { captureResultTopology, drawResultTopology, drawResultTopologyHighlights } from './presentation/ResultTopologyRenderer.js';
+import { renderVerdictSigil } from './presentation/ResultVerdictSigilRenderer.js';
 import { ReplayTransitionController } from './replay/ReplayTransitionController.js';
 import { MatchTracker } from './game/MatchTracker.js';
 import { MatchHistory } from './game/MatchHistory.js';
@@ -791,6 +792,9 @@ const resultMenuBtn = document.getElementById('result-menu-btn');
 const resultSaveBtn = document.getElementById('result-save-btn');
 const resultSaveStatus = document.getElementById('result-save-status');
 const resultWinnerBadge = document.getElementById('result-winner-badge');
+const resultWinnerStatus = document.getElementById('result-winner-status');
+const resultTopologyLabel = document.getElementById('result-topology-label');
+const resultVerdictSigil = document.getElementById('result-verdict-sigil');
 const resultTopologyCanvas = document.getElementById('result-topology-canvas');
 const resultTopologyHighlight = document.getElementById('result-topology-highlight');
 const resultTopologyCount = document.getElementById('result-topology-count');
@@ -1253,18 +1257,42 @@ function renderMatchResult(matchResult) {
             : result.winReason === 'timeout' ? '胜利条件：对方棋钟耗尽'
                 : result.winReason === 'all_roots_destroyed' ? '胜利条件：摧毁对方全部根节点'
                     : '对局已结束';
-    resultScreen.dataset.resultOutcome = result.winner === null ? 'draw' : aiSides.length === 1 && !playerWon ? 'loss' : 'win';
+    const resultOutcome = result.winner === null ? 'draw' : aiSides.length === 1 && !playerWon ? 'loss' : 'win';
+    resultScreen.dataset.resultOutcome = resultOutcome;
     resultWinnerBadge.dataset.side = result.winner === null ? 'draw' : result.winner;
-    resultWinnerBadge.textContent = result.winner === null ? '最终结果：平局' : '获胜方：' + winnerLabel;
+    resultWinnerBadge.replaceChildren();
+    const winnerSymbol = document.createElement('i');
+    winnerSymbol.className = 'result-faction-symbol';
+    winnerSymbol.setAttribute('aria-hidden', 'true');
+    const winnerText = document.createElement('span');
+    winnerText.textContent = result.winner === null ? '双方 · 未分胜负' : winnerLabel;
+    resultWinnerBadge.append(winnerSymbol, winnerText);
+    resultWinnerStatus.textContent = resultOutcome === 'draw' ? '平局' : resultOutcome === 'loss' ? '落败' : '获胜';
     setResultSaveStatus('', 'info');
     resultMeta.replaceChildren();
-    const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
+    const modeLabel = result.mode === 'ai-vs-ai' ? 'AI 对战' : result.mode === 'pve' ? '人机对战' : '双人对战';
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
         `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
     const gameModeLabel = result.modeId === 'frontier' ? '边境争夺' : result.modeId === 'quick' ? '快攻模式' : result.modeId === 'single-trunk' ? '单干线模式' : result.modeId === 'campaign' ? '战役模式' : '经典模式';
-    const meta = [modeLabel, gameModeLabel, ...aiSummary, `地图 ${presentationData.map.areaCount ?? '未知'} 区域`, `Seed ${presentationData.map.seed ?? '未知'}`];
-    if (result.historyIncomplete) meta.push('部分历史数据不可用');
-    meta.forEach(value => appendResultText(resultMeta, 'span', '', value));
+    const opponentLabel = aiSummary.length ? aiSummary.join(' / ') : result.mode === 'pvp' ? '双方玩家' : '对手信息不可用';
+    const meta = [
+        ['MATCH', modeLabel],
+        ['RULESET', gameModeLabel],
+        ['OPPONENT', opponentLabel],
+        ['AREAS', presentationData.map.areaCount === null ? null : String(presentationData.map.areaCount)],
+        ['SEED', presentationData.map.seed === null ? null : String(presentationData.map.seed)],
+        ['TURN', Number.isFinite(result.totalTurns) ? String(result.totalTurns) : null]
+    ];
+    if (result.historyIncomplete) meta.push(['HISTORY', '部分历史数据不可用']);
+    meta.forEach(([label, value]) => {
+        if (value === null || value === undefined || value === '') return;
+        const item = document.createElement('span');
+        item.className = 'result-meta-item';
+        item.dataset.field = label.toLowerCase();
+        appendResultText(item, 'small', '', label);
+        appendResultText(item, 'strong', '', value);
+        resultMeta.appendChild(item);
+    });
 
     const overview = [
         ['对局时长', formatMatchDuration(result.durationMs), null],
@@ -1301,15 +1329,30 @@ function renderMatchResult(matchResult) {
         ['冻结次数', p => p.freezeCount, 'neutral']
     ]);
 
-    drawResultTopology(resultTopologyCanvas, presentationData.topology);
+    const topologyDrawn = drawResultTopology(resultTopologyCanvas, presentationData.topology);
     drawResultTopologyHighlights(resultTopologyHighlight, presentationData.topology, []);
     const topologyNodes = presentationData.topology?.nodes ?? [];
     const topologyRoots = topologyNodes.filter(node => node.isRoot).length;
-    const hasTopology = topologyNodes.length > 0 && Boolean(presentationData.topology?.bounds);
-    resultTopologyCount.textContent = hasTopology
-        ? `${topologyNodes.length} NODES · ${topologyRoots} ROOTS`
-        : 'FINAL SNAPSHOT UNAVAILABLE';
-    resultTopologyCount.dataset.state = hasTopology ? 'available' : 'unavailable';
+    resultTopologyCanvas.hidden = !topologyDrawn;
+    resultTopologyHighlight.hidden = !topologyDrawn;
+    resultVerdictSigil.hidden = topologyDrawn;
+    if (topologyDrawn) {
+        resultTopologyLabel.textContent = 'FINAL TOPOLOGY';
+        resultTopologyCount.textContent = `${topologyNodes.length} NODES · ${topologyRoots} ROOTS`;
+        resultTopologyCount.dataset.state = 'available';
+        resultVerdictSigil.replaceChildren();
+    } else {
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+        renderVerdictSigil(resultVerdictSigil, result, { reducedMotion });
+        resultTopologyLabel.textContent = 'VERDICT SIGIL';
+        const winnerStats = result.winner ? result.players[result.winner] : null;
+        const rootCount = winnerStats?.survivingRoots;
+        const nodeCount = winnerStats?.survivingNodes;
+        resultTopologyCount.textContent = result.winner === null
+            ? 'DERIVED FROM BOTH SIDES'
+            : `ROOT ${Number.isFinite(rootCount) ? rootCount : '—'} · NODE ${Number.isFinite(nodeCount) ? nodeCount : '—'}`;
+        resultTopologyCount.dataset.state = 'sigil';
+    }
 
     resultEvents.replaceChildren();
     const important = result.events.filter(event => event.type !== 'GROWTH' || event.isAttack).slice(-5).reverse();
