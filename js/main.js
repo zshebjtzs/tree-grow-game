@@ -1166,21 +1166,30 @@ function renderResultComparison(container, result, rows) {
         blueBar.className = 'meter-blue';
         const splitMarker = document.createElement('span');
         splitMarker.className = 'split-marker';
+        const redEndpoint = document.createElement('span');
+        redEndpoint.className = 'meter-endpoint meter-endpoint-red';
+        const blueEndpoint = document.createElement('span');
+        blueEndpoint.className = 'meter-endpoint meter-endpoint-blue';
         redBar.style.width = '50%';
         blueBar.style.width = '50%';
         meter.style.setProperty('--red-share', comparison.redShare * 100 + '%');
         meter.style.setProperty('--blue-share', comparison.blueShare * 100 + '%');
-        meter.style.setProperty('--split-position', comparison.redShare * 100 + '%');
+        meter.style.setProperty('--split-position', '50%');
         meter.setAttribute('aria-label', comparison.ariaLabel(label));
         meter.title = comparison.tooltip(label);
         if (comparison.state === 'neutral') meter.classList.add('is-empty');
         if (comparison.redShare === 0) meter.classList.add('is-zero-red');
         if (comparison.blueShare === 0) meter.classList.add('is-zero-blue');
-        meter.append(redBar, blueBar, splitMarker);
+        meter.append(redEndpoint, redBar, blueBar, blueEndpoint, splitMarker);
         row.appendChild(meter);
+        const animateComparison = () => {
+            meter.style.setProperty('--split-position', comparison.redShare * 100 + '%');
+            meter.classList.add('is-animated');
+        };
         if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-            requestAnimationFrame(() => meter.classList.add('is-animated'));
+            requestAnimationFrame(animateComparison);
         } else {
+            meter.style.setProperty('--split-position', comparison.redShare * 100 + '%');
             meter.classList.add('is-animated');
         }
         const activate = () => {
