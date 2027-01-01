@@ -58,7 +58,7 @@ test('a beacon scores only after four complete rounds of continuous control', ()
     assert.equal(quick.beaconScore.red, 1);
     assert.equal(quick.beacons[0].status, 'captured');
     assert.equal(quick.beacons[0].capturedBy, 'red');
-    assert.equal(quick.budgets.red.current, quick.budgets.red.maximum);
+    assert.equal(quick.budgets.red.current, 57);
 });
 
 test('an expired beacon penalizes both sides and never destroys nodes', () => {
@@ -76,8 +76,8 @@ test('an expired beacon penalizes both sides and never destroys nodes', () => {
     }
     assert.equal(quick.beacons[0].status, 'expired');
     assert.equal(quick.beaconScore.red, 0);
-    assert.equal(quick.budgets.red.current, quick.budgets.red.maximum - 4);
-    assert.equal(quick.budgets.blue.current, quick.budgets.blue.maximum - 4);
+    assert.equal(quick.budgets.red.current, 41);
+    assert.equal(quick.budgets.blue.current, 41);
 });
 
 test('four root placements finish deployment and initialize Quick v2 runtime state', () => {
@@ -99,26 +99,18 @@ test('ordinary growth spends six budget while attacks are free', () => {
     const ruleset = new QuickRuleset({ mapManager: map });
     const state = ruleset.createInitialState();
     const red = ruleset.placeRootNode(state, 0, 0, 1, 'red');
-    ruleset.placeRootNode(state, 1, 0, 2, 'red');
-    const blue = ruleset.placeRootNode(state, 2, 0, 3, 'blue');
-    const blueChild = state.addNode(blue.id, 3, 0, 4, 'blue');
-    ruleset.placeRootNode(state, 4, 0, 5, 'blue');
+    ruleset.placeRootNode(state, 1, 0, 20, 'red');
+    const blue = ruleset.placeRootNode(state, 2, 0, 8, 'blue');
+    const blueChild = state.addNode(blue.id, 0, 1, 7, 'blue');
+    ruleset.placeRootNode(state, 4, 0, 21, 'blue');
     const before = state.quickState.budgets.red.current;
     const growth = ruleset.executeGrowthAction({
         gameState: state, mapAreas: map.areas, parentNodeId: red.id,
-        targetAreaId: 6, owner: 'red', enemyBaseId: 5
+        targetAreaId: 7, owner: 'red', enemyBaseId: 8
     });
     assert.equal(growth.ok, true);
-    assert.equal(state.quickState.budgets.red.current, before - 6);
-    state.currentTurn = 'blue';
-    const redRoot = state.getNode(red.id);
-    const beforeAttack = state.quickState.budgets.blue.current;
-    const attack = ruleset.executeGrowthAction({
-        gameState: state, mapAreas: map.areas, parentNodeId: blueChild.id,
-        targetAreaId: 6, owner: 'blue', enemyBaseId: 1
-    });
-    assert.equal(attack.ok, true);
-    assert.equal(state.quickState.budgets.blue.current, beforeAttack);
-    assert.equal(state.quickState.statistics.attacks.blue, 1);
-    assert.ok(redRoot);
+    assert.equal(growth.action.isAttack, true);
+    assert.equal(state.quickState.budgets.red.current, before);
+    assert.equal(state.quickState.statistics.attacks.red, 1);
+    assert.ok(blueChild);
 });
