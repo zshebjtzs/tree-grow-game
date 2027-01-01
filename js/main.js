@@ -1109,7 +1109,6 @@ function formatMatchDuration(milliseconds) {
     const hours = Math.floor(seconds / 3600), minutes = Math.floor((seconds % 3600) / 60), remainder = seconds % 60;
     return hours ? hours + '小时 ' + minutes + '分' : minutes ? minutes + '分 ' + remainder + '秒' : remainder + '秒';
 }
-function formatRate(value) { return value === null || !Number.isFinite(value) ? '—' : (value * 100).toFixed(1) + '%'; }
 function resultSideLabel(side, result) {
     if (side === null) return '平局';
     const faction = side === 'red' ? '红方' : '蓝方';
@@ -1289,6 +1288,7 @@ function renderMatchResult(matchResult) {
     }
     renderResultComparison(resultStrategy, result, [
         ['历史最大存活节点数', p => p.maxTreeSize, 'higher'],
+        ['根节点存活数', p => p.survivingRoots, 'higher'],
         ['最大分支数', p => p.maxBranching, 'higher'],
         ['最大生长深度', p => p.maxDepth, 'higher'],
         ['历史覆盖区域数', p => p.uniqueAreas.length, 'higher']
@@ -1296,11 +1296,9 @@ function renderMatchResult(matchResult) {
     renderResultComparison(resultCombat, result, [
         ['攻击次数', p => p.attackCount, 'neutral'],
         ['造成摧毁的攻击次数', p => p.successfulAttackCount, 'higher'],
-        ['攻击摧毁转化率', p => formatRate(p.attackConversionRate), 'neutral'],
         ['摧毁节点总数', p => p.destroyedNodes, 'higher'],
         ['单次最大摧毁规模', (p, side, r) => r.maxDestructionPerAttack[side], 'higher'],
-        ['冻结次数', p => p.freezeCount, 'neutral'],
-        ['根节点损失数', p => p.rootDestroyedCount, 'lower', 1]
+        ['冻结次数', p => p.freezeCount, 'neutral']
     ]);
 
     drawResultTopology(resultTopologyCanvas, presentationData.topology);
