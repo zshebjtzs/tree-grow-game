@@ -14,7 +14,7 @@ export class FrontierRuleset extends QuickRuleset {
     #scoreTracker = null;
 
     constructor(options = {}) {
-        super({ ...options, allowRootRegrowth: true });
+        super({ ...options, allowRootRegrowth: true, _quickLegacyMode: true });
         this.mapManager = options.mapManager;
         this.id = 'frontier';
         this.rulesVersion = 1;

@@ -28,9 +28,10 @@ function validateQuickConfig({ mapManager, areaCount }) {
 
 /** Shared graph legality with Quick-specific budget and fortress constraints. */
 export class QuickRuleEngine extends RuleEngine {
-    constructor(mapManager, maxFortresses = QUICK_DEFAULTS.fortressLimit) {
+    constructor(mapManager, maxFortresses = QUICK_DEFAULTS.fortressLimit, { allowRootRegrowth = false } = {}) {
         super(mapManager);
         this.maxFortresses = maxFortresses;
+        this.allowRootRegrowth = allowRootRegrowth === true;
     }
 
     getFortressCount(gameState, owner) {
@@ -77,9 +78,17 @@ export class QuickRuleset extends ClassicRuleset {
         this.areaCount = config.areaCount;
         this.mapManager = options.mapManager;
         this.beaconSeed = Number.isSafeInteger(options.seed) ? options.seed : 0;
-        this.maxFortresses = QUICK_DEFAULTS.fortressLimit;
+        // Frontier deliberately keeps the pre-v2 Quick growth contract; only Quick itself
+        // receives budget/beacon state and the fixed v2 fortress cap.
+        this._quickLegacyMode = options._quickLegacyMode === true;
+        this.allowRootRegrowth = options.allowRootRegrowth === true;
+        this.maxFortresses = this._quickLegacyMode
+            ? (options.maxFortresses ?? getQuickFortressLimit(config.areaCount))
+            : QUICK_DEFAULTS.fortressLimit;
         this.initialRootCount = QUICK_DEFAULTS.rootCount;
-        this.#quickRuleEngine = new QuickRuleEngine(options.mapManager, this.maxFortresses);
+        this.#quickRuleEngine = new QuickRuleEngine(options.mapManager, this.maxFortresses, {
+            allowRootRegrowth: this.allowRootRegrowth
+        });
     }
 
     get adjacency() { return this.#quickRuleEngine.adjacency; }
@@ -87,11 +96,13 @@ export class QuickRuleset extends ClassicRuleset {
     #mapAreas() { return this.mapManager.areas; }
 
     #quickState(gameState) {
+        if (this.id !== 'quick') return null;
         if (!gameState?.quickState) throw new TypeError('Quick v2 GameState is missing topology state');
         return validateQuickTopologyState(gameState.quickState, this.areaCount);
     }
 
     createInitialState() {
+        if (this.id !== 'quick') return super.createInitialState();
         const state = super.createInitialState();
         const candidates = selectQuickBeaconCandidates(this.mapManager, QUICK_DEFAULTS.beaconCount, this.beaconSeed);
         state.quickState = createQuickTopologyState(this.areaCount, candidates);
@@ -100,7 +111,7 @@ export class QuickRuleset extends ClassicRuleset {
 
     restoreState(snapshot) {
         const state = super.restoreState(snapshot);
-        this.#quickState(state);
+        if (this.id === 'quick') this.#quickState(state);
         return state;
     }
 
@@ -140,6 +151,9 @@ export class QuickRuleset extends ClassicRuleset {
     }
 
     executeGrowthAction(options) {
+        if (this.id !== 'quick') {
+            return executeGrowthAction({ ...options, ruleEngine: this.#quickRuleEngine });
+        }
         const state = this.#quickState(options.gameState);
         const parent = options.gameState.getNode(options.parentNodeId);
         if (!parent) return { ok: false, reason: '生长起点不存在' };
@@ -165,6 +179,10 @@ export class QuickRuleset extends ClassicRuleset {
     }
 
     placeRootNode(gameState, x, y, areaId, owner) {
+        if (this.id !== 'quick') {
+            if (!['red', 'blue'].includes(owner) || gameState.getPlayerRootNodes(owner).length >= this.initialRootCount) return null;
+            return super.placeRootNode(gameState, x, y, areaId, owner);
+        }
         const state = this.#quickState(gameState);
         if (!['red', 'blue'].includes(owner) || gameState.getPlayerRootNodes(owner).length >= this.initialRootCount) return null;
         const root = super.placeRootNode(gameState, x, y, areaId, owner);
@@ -192,6 +210,7 @@ export class QuickRuleset extends ClassicRuleset {
     }
 
     applyCombatResult(gameState, combatResult) {
+        if (this.id !== 'quick') return super.applyCombatResult(gameState, combatResult);
         const state = this.#quickState(gameState);
         const deleted = combatResult.nodesToDelete.map(id => gameState.getNode(id)).filter(Boolean);
         const rootDestroyed = deleted.some(node => node.isRoot);
@@ -208,6 +227,7 @@ export class QuickRuleset extends ClassicRuleset {
     }
 
     getVictoryResult(gameState, options = {}) {
+        if (this.id !== 'quick') return super.getVictoryResult(gameState, options);
         const classic = super.getVictoryResult(gameState, options);
         if (classic) return classic;
         const state = this.#quickState(gameState);
@@ -217,6 +237,7 @@ export class QuickRuleset extends ClassicRuleset {
     }
 
     advanceTurn(gameState) {
+        if (this.id !== 'quick') return super.advanceTurn(gameState);
         const state = this.#quickState(gameState);
         const result = super.advanceTurn(gameState);
         const events = result.endingOwner === 'blue' ? settleQuickRound(gameState, state) : [];
@@ -228,10 +249,12 @@ export class QuickRuleset extends ClassicRuleset {
     }
 
     getQuickSnapshot(gameState) {
+        if (this.id !== 'quick') throw new TypeError('Quick snapshots are only available in Quick mode');
         return Object.freeze(JSON.parse(JSON.stringify(this.#quickState(gameState))));
     }
 
     getPresentationSnapshot(gameState, selectedNodeId = null) {
+        if (this.id !== 'quick') return super.getPresentationSnapshot(gameState, selectedNodeId);
         return Object.freeze({
             ...super.getPresentationSnapshot(gameState, selectedNodeId),
             quick: this.getQuickSnapshot(gameState)
