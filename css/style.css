@@ -1455,3 +1455,29 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 }
 
 .result-verdict-sigil[role="img"]:focus-visible{outline:1px solid var(--result-outcome,#C6E39A);outline-offset:3px}
+
+
+/* Verdict Sigil: faction glyphs aligned with the two truthful metric rows. */
+.result-topology figcaption #result-topology-count[data-state="sigil"]{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    white-space:normal;
+}
+.result-sigil-line{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    min-height:10px;color:var(--result-text-2,#A7B3A3);
+    font:8px/1.35 ui-monospace,SFMono-Regular,Consolas,monospace;
+    letter-spacing:.035em;font-variant-numeric:tabular-nums;
+}
+.result-sigil-symbol{
+    display:inline-block;flex:0 0 5px;width:5px;height:5px;
+}
+.result-sigil-line[data-side="red"] .result-sigil-symbol{
+    background:var(--faction-red,#D98A62);transform:rotate(45deg);
+}
+.result-sigil-line[data-side="blue"] .result-sigil-symbol{
+    border:1px solid var(--faction-blue,#7FA8C9);border-radius:50%;
+    background:transparent;
+}
+@media(max-width:620px){
+    .result-sigil-line{font-size:7px;gap:5px}
+}
