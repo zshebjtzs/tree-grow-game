@@ -2,6 +2,7 @@
 import { ASSETS } from './config/assets.js';
 import { deriveMatchWorkspaceView, createMatchWorkspaceController } from './app/MatchWorkspaceViewModel.js';
 import { createResultPresentationData } from './app/ResultPresentationData.js';
+import { createComparisonBarData } from './app/ResultComparisonBar.js';
 import { getTopologyBoundsCenter } from './presentation/lobby/TopologySummary.js';
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
@@ -1152,22 +1153,36 @@ function renderResultComparison(container, result, rows) {
             cell.addEventListener('focus', () => highlightSide(side));
             cell.addEventListener('blur', () => highlightResultTopology([]));
         }
-        const redValue = Number.parseFloat(String(redRaw));
-        const blueValue = Number.parseFloat(String(blueRaw));
-        const maxValue = Math.max(Number.isFinite(redValue) ? redValue : 0, Number.isFinite(blueValue) ? blueValue : 0);
+        const metric = rows.find(item => item[0] === label);
+        const polarity = metric?.[2] || 'higher';
+        const unit = metric?.[3] ?? 1;
+        const comparison = createComparisonBarData(redRaw, blueRaw, { polarity, unit });
         const meter = document.createElement('div');
-        meter.className = 'result-compare-meter' + (maxValue === 0 ? ' is-neutral' : '');
-        meter.setAttribute('aria-hidden', 'true');
+        meter.className = 'result-compare-meter' + (comparison.state === 'neutral' ? ' is-neutral' : '');
+        meter.setAttribute('role', 'img');
         const redBar = document.createElement('span');
         redBar.className = 'meter-red';
         const blueBar = document.createElement('span');
         blueBar.className = 'meter-blue';
-        redBar.style.width = maxValue > 0 && Number.isFinite(redValue) ? (redValue / maxValue * 100) + '%' : '0%';
-        blueBar.style.width = maxValue > 0 && Number.isFinite(blueValue) ? (blueValue / maxValue * 100) + '%' : '0%';
-        if (!(redValue > 0)) meter.classList.add('is-zero-red');
-        if (!(blueValue > 0)) meter.classList.add('is-zero-blue');
-        meter.append(redBar, blueBar);
+        const splitMarker = document.createElement('span');
+        splitMarker.className = 'split-marker';
+        redBar.style.width = '50%';
+        blueBar.style.width = '50%';
+        meter.style.setProperty('--red-share', comparison.redShare * 100 + '%');
+        meter.style.setProperty('--blue-share', comparison.blueShare * 100 + '%');
+        meter.style.setProperty('--split-position', comparison.redShare * 100 + '%');
+        meter.setAttribute('aria-label', comparison.ariaLabel(label));
+        meter.title = comparison.tooltip(label);
+        if (comparison.state === 'neutral') meter.classList.add('is-empty');
+        if (comparison.redShare === 0) meter.classList.add('is-zero-red');
+        if (comparison.blueShare === 0) meter.classList.add('is-zero-blue');
+        meter.append(redBar, blueBar, splitMarker);
         row.appendChild(meter);
+        if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            requestAnimationFrame(() => meter.classList.add('is-animated'));
+        } else {
+            meter.classList.add('is-animated');
+        }
         const activate = () => {
             row.classList.add('is-linked');
             highlightResultTopology(lastResultTopologySnapshot?.nodes?.map(node => node.id) || []);
@@ -1251,19 +1266,19 @@ function renderMatchResult(matchResult) {
         resultOverview.appendChild(card);
     }
     renderResultComparison(resultStrategy, result, [
-        ['历史最大存活节点数', p => p.maxTreeSize],
-        ['最大分支数', p => p.maxBranching],
-        ['最大生长深度', p => p.maxDepth],
-        ['历史覆盖区域数', p => p.uniqueAreas.length]
+        ['历史最大存活节点数', p => p.maxTreeSize, 'higher'],
+        ['最大分支数', p => p.maxBranching, 'higher'],
+        ['最大生长深度', p => p.maxDepth, 'higher'],
+        ['历史覆盖区域数', p => p.uniqueAreas.length, 'higher']
     ]);
     renderResultComparison(resultCombat, result, [
-        ['攻击次数', p => p.attackCount],
-        ['造成摧毁的攻击次数', p => p.successfulAttackCount],
-        ['攻击摧毁转化率', p => formatRate(p.attackConversionRate)],
-        ['摧毁节点总数', p => p.destroyedNodes],
-        ['单次最大摧毁规模', (p, side, r) => r.maxDestructionPerAttack[side]],
-        ['冻结次数', p => p.freezeCount],
-        ['根节点损失数', p => p.rootDestroyedCount]
+        ['攻击次数', p => p.attackCount, 'neutral'],
+        ['造成摧毁的攻击次数', p => p.successfulAttackCount, 'higher'],
+        ['攻击摧毁转化率', p => formatRate(p.attackConversionRate), 'neutral'],
+        ['摧毁节点总数', p => p.destroyedNodes, 'higher'],
+        ['单次最大摧毁规模', (p, side, r) => r.maxDestructionPerAttack[side], 'higher'],
+        ['冻结次数', p => p.freezeCount, 'neutral'],
+        ['根节点损失数', p => p.rootDestroyedCount, 'lower', 1]
     ]);
 
     drawResultTopology(resultTopologyCanvas, presentationData.topology);
