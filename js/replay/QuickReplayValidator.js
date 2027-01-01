@@ -93,6 +93,29 @@ function validateQuickV2Ledger(quick, areaCount, label) {
             throw new TypeError(`${label}的行动统计与事件日志不一致`);
         }
     }
+    const captured = { red: 0, blue: 0 };
+    let expired = 0;
+    for (const beacon of quick.beacons) {
+        if (beacon.status === 'captured') {
+            if (!['red', 'blue'].includes(beacon.capturedBy)) throw new TypeError(`${label}包含缺少夺取方的信标`);
+            captured[beacon.capturedBy]++;
+        } else if (beacon.capturedBy !== null) {
+            throw new TypeError(`${label}的未夺取信标包含非法夺取方`);
+        }
+        if (beacon.status === 'expired') expired++;
+        if (beacon.status === 'active' &&
+            (!Number.isSafeInteger(beacon.startedRound) || !Number.isSafeInteger(beacon.expiresRound) ||
+                beacon.expiresRound < beacon.startedRound)) {
+            throw new TypeError(`${label}包含无效的信标活动窗口`);
+        }
+    }
+    if (captured.red !== quick.beaconScore.red || captured.blue !== quick.beaconScore.blue ||
+        captured.red !== quick.statistics.beaconsCaptured.red ||
+        captured.blue !== quick.statistics.beaconsCaptured.blue ||
+        expired !== quick.statistics.beaconsExpired ||
+        quick.ply !== quick.statistics.growths.red + quick.statistics.growths.blue) {
+        throw new TypeError(`${label}的信标得分或行动统计与状态不一致`);
+    }
     if (quick.phase === 'settled' && (!quick.result ||
         !['red', 'blue', null].includes(quick.result.winner) ||
         !['sudden_death_tiebreak', 'sudden_death_draw'].includes(quick.result.reason))) {
@@ -146,6 +169,14 @@ function validateQuickV2({ data, history, mapManager }) {
             if (!legal.allowed) throw new TypeError(`棋谱第 ${index + 1} 步违反 Quick v2 规则：${legal.reason}`);
             const delta = after.quick.ply - before.quick.ply;
             if (delta !== 1) throw new TypeError(`棋谱第 ${index + 1} 步没有正确推进 Quick 行动序号`);
+            const newGrowthEvents = after.quick.eventLog.slice(before.quick.eventLog.length)
+                .filter(event => event.type === 'growth');
+            if (newGrowthEvents.length !== 1 ||
+                newGrowthEvents[0].side !== record.side ||
+                newGrowthEvents[0].nodeId !== action.nodeId ||
+                newGrowthEvents[0].targetAreaId !== action.targetAreaId) {
+                throw new TypeError(`棋谱第 ${index + 1} 步与 Quick 生长事件日志不一致`);
+            }
         } else if (record.action.type === 'skip') {
             if (after.game.nodeIdCounter !== before.game.nodeIdCounter ||
                 after.quick.ply !== before.quick.ply) {
