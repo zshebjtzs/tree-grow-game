@@ -1231,6 +1231,8 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 /* Result screen final polish: preserve readable data and keep the fixed dock clear. */
 .result-overview-card strong{white-space:nowrap;overflow-wrap:normal;font-size:clamp(15px,2.15vw,22px)}
 .result-topology figcaption [data-state="unavailable"]{color:var(--result-muted);letter-spacing:.045em}
+.result-topology figcaption{flex-wrap:wrap;bottom:-24px;line-height:1.4;font-size:7px}
+
 .result-scroll{
     padding-bottom:calc(190px + env(safe-area-inset-bottom));
     scroll-padding-bottom:calc(190px + env(safe-area-inset-bottom));
