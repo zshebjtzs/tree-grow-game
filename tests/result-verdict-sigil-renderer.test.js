@@ -37,7 +37,7 @@ test('draw sigil keeps both factions active and balanced', () => {
 });
 
 test('sigil complexity is bounded for extreme match metrics', () => {
-    const model = buildVerdictSigilModel(result('blue', {
+    const model = buildVerdictSigilModel(result('blue', {}, {
         survivingRoots: 999,
         survivingNodes: 100000,
         maxBranching: 999,
