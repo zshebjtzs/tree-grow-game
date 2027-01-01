@@ -1160,6 +1160,7 @@ function renderResultComparison(container, result, rows) {
         const meter = document.createElement('div');
         meter.className = 'result-compare-meter' + (comparison.state === 'neutral' ? ' is-neutral' : '');
         meter.setAttribute('role', 'img');
+        meter.tabIndex = 0;
         const redBar = document.createElement('span');
         redBar.className = 'meter-red';
         const blueBar = document.createElement('span');
@@ -1177,6 +1178,18 @@ function renderResultComparison(container, result, rows) {
         meter.style.setProperty('--split-position', '50%');
         meter.setAttribute('aria-label', comparison.ariaLabel(label));
         meter.title = comparison.tooltip(label);
+        meter.dataset.tooltip = comparison.tooltip(label);
+        meter.addEventListener('click', () => {
+            meter.dataset.tooltipVisible = meter.dataset.tooltipVisible === 'true' ? 'false' : 'true';
+        });
+        meter.addEventListener('keydown', event => {
+            if (event.key === 'Escape') meter.dataset.tooltipVisible = 'false';
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                meter.dataset.tooltipVisible = meter.dataset.tooltipVisible === 'true' ? 'false' : 'true';
+            }
+        });
+        meter.addEventListener('blur', () => { meter.dataset.tooltipVisible = 'false'; });
         if (comparison.state === 'neutral') meter.classList.add('is-empty');
         if (comparison.redShare === 0) meter.classList.add('is-zero-red');
         if (comparison.blueShare === 0) meter.classList.add('is-zero-blue');
