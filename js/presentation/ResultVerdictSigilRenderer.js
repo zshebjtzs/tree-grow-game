@@ -89,12 +89,12 @@ function buildForest(side, seedOffset = 0) {
 
 function drawTerritory(svg, winner) {
     const polygons = [
-        { d: 'M 12 94 L 32 28 L 82 18 L 104 66 L 88 126 L 20 126 Z', side: 'red' },
-        { d: 'M 208 94 L 188 28 L 138 18 L 116 66 L 132 126 L 200 126 Z', side: 'blue' },
-        { d: 'M 82 18 L 110 8 L 138 18 L 116 66 L 104 66 Z', side: null }
+        { d: 'M 12 94 L 32 28 L 82 18 L 104 66 L 88 126 L 20 126 Z' },
+        { d: 'M 208 94 L 188 28 L 138 18 L 116 66 L 132 126 L 200 126 Z' },
+        { d: 'M 82 18 L 110 8 L 138 18 L 116 66 L 104 66 Z' }
     ];
     for (const polygon of polygons) {
-        const fill = polygon.side ? FACTIONS[polygon.side].fill : 'rgba(198,227,154,.025)';
+        const fill = 'rgba(198,227,154,.025)';
         svg.appendChild(element('path', {
             d: polygon.d, fill, stroke: 'rgba(185,207,185,.12)',
             'stroke-width': .65, 'stroke-linejoin': 'round'
@@ -170,9 +170,10 @@ function drawBrokenRemnants(svg, side) {
 
 function drawLivingLoserRoots(svg, side) {
     if (!side.hasTerminalData || side.roots === 0) return;
-    const count = Math.min(side.roots, 3);
+    const count = Math.min(side.roots, MAX_VISIBLE_ROOTS);
+    const gap = count > 1 ? 54 / (count - 1) : 0;
     for (let i = 0; i < count; i++) {
-        const x = side.side === 'red' ? 28 + i * 13 : 192 - i * 13;
+        const x = side.side === 'red' ? 28 + i * gap : 192 - i * gap;
         svg.appendChild(nodeMarker(side, x, 111, { root: true, hollow: true, opacity: .56 }));
         svg.appendChild(element('path', {
             d: side.side === 'red' ? `M ${x} 105 Q ${x + 5} 96 ${x + 9} 91` : `M ${x} 105 Q ${x - 5} 96 ${x - 9} 91`,
@@ -244,7 +245,7 @@ export function renderVerdictSigil(container, result, { reducedMotion = false } 
     container.appendChild(svg);
     container.hidden = false;
     container.dataset.state = 'sigil';
-    container.title = '由结算指标生成的终局拓扑图印，非精确地图缩略';
+    container.title = '由结算指标生成的终局拓扑图印，非精确地图缩略；节点数量过大时采用簇状压缩';
     container.setAttribute('role', 'img');
     container.setAttribute('aria-label', '程序化终局拓扑图印；真实根数、节点数与回合数，抽象枝条与前线不代表实际地图');
     container.classList.toggle('is-static', reducedMotion);
