@@ -1,6 +1,5 @@
 import { TreeGrowAIAdapter } from './TreeGrowAIAdapter.js';
 import { QuickRuleset } from '../modes/QuickRuleset.js';
-import { QUICK_DEFAULTS } from '../modes/QuickTopologyState.js';
 
 /**
  * Quick v2 search adapter. Every simulated action is resolved by the same
@@ -89,16 +88,13 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
         const aliveNodes = game.getAliveNodes();
         const occupiedBySide = new Set(game.getAliveNodesByOwner(side).map(node => node.areaId));
         const enemyAreas = new Set(aliveNodes.filter(node => node.owner !== side).map(node => node.areaId));
-        const context = this.quickRuleset.getLegalGrowthAreas
-            ? null : this.quickRuleset.adjacency;
-        const growthContext = this.quickRuleset['__unused'] || this.ruleEngine.createGrowthContext?.(game, side);
         const moves = [];
         for (const parent of game.getAliveNodesByOwner(side)) {
             if (parent.isFrozen || (parent.isRoot && parent.hasUsedRootGrowth && !this.quickRuleset.allowRootRegrowth)) continue;
             const firstRootBranch = parent.isRoot && !parent.hasUsedRootGrowth && parent.childrenIds.length === 0;
             const targets = firstRootBranch
                 ? this.getRootGrowthTargets(parent, {
-                    ownAreaCount: game.getAliveNodesByOwner(side).length,
+                    ownAreaCount: new Set(game.getAliveNodesByOwner(side).map(node => node.areaId)).size,
                     occupiedAreas: new Set(aliveNodes.map(node => node.areaId))
                 })
                 : (this.adjacency[parent.areaId] || []);
@@ -107,7 +103,6 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
                 const result = this.quickRuleset.canGrow(game, parent, targetAreaId, {
                     ownBaseId: bases[side],
                     enemyBaseId: bases[side === 'red' ? 'blue' : 'red'],
-                    context: growthContext
                 });
                 if (!result.allowed) continue;
                 const center = this.areaCenters[targetAreaId - 1];
@@ -149,7 +144,6 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
             next.isGameOver = true;
             return next;
         }
-        this.quickRuleset.completePlayerTurn(next, side);
         this.quickRuleset.advanceTurn(next);
         if (this.quickRuleset.getVictoryResult(next)) next.isGameOver = true;
         return next;
@@ -158,7 +152,6 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
     simulatePass(game, side) {
         const next = game.clone();
         next.currentTurn = side;
-        this.quickRuleset.completePlayerTurn(next, side);
         this.quickRuleset.advanceTurn(next);
         if (this.quickRuleset.getVictoryResult(next)) next.isGameOver = true;
         return next;
