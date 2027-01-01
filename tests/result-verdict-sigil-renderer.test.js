@@ -66,3 +66,15 @@ test('missing or invalid match data does not fabricate a sigil model', () => {
     }));
     assert.equal(model, null);
 });
+
+test('missing metrics on one side do not generate a fabricated branch structure', () => {
+    const model = buildVerdictSigilModel(result('red', {}, {
+        survivingRoots: null,
+        survivingNodes: null,
+        maxBranching: null,
+        maxDepth: null
+    }));
+    assert.equal(model.sides[1].hasData, false);
+    assert.equal(model.sides[1].branchCount, 0);
+    assert.equal(model.sides[1].active, false);
+});
