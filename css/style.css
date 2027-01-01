@@ -1339,8 +1339,9 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 
 .result-compare-meter:focus-visible{outline:1px solid rgba(220,235,220,.45);outline-offset:5px}
 .result-compare-meter[data-tooltip-visible="true"]::after{
-    content:attr(data-tooltip);position:absolute;z-index:10;left:50%;bottom:calc(100% + 9px);
-    width:max-content;max-width:min(360px,80vw);padding:7px 9px;
+    content:attr(data-tooltip);position:absolute;z-index:10;inset:auto auto calc(100% + 9px) 50%;
+    width:max-content;max-width:min(360px,80vw);padding:7px 9px;background:var(--result-surface-deep);
+    opacity:1;
     border:1px solid var(--result-border);border-radius:5px;
     color:var(--result-text);background:var(--result-surface-deep);
     box-shadow:0 8px 24px rgba(0,0,0,.3);font:10px/1.5 "Microsoft YaHei",sans-serif;
