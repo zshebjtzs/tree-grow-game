@@ -1336,3 +1336,13 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 .result-compare-meter .meter-endpoint-blue{
     right:-1px;border:1px solid var(--faction-blue);border-radius:50%;background:transparent;
 }
+
+.result-compare-meter:focus-visible{outline:1px solid rgba(220,235,220,.45);outline-offset:5px}
+.result-compare-meter[data-tooltip-visible="true"]::after{
+    content:attr(data-tooltip);position:absolute;z-index:10;left:50%;bottom:calc(100% + 9px);
+    width:max-content;max-width:min(360px,80vw);padding:7px 9px;
+    border:1px solid var(--result-border);border-radius:5px;
+    color:var(--result-text);background:var(--result-surface-deep);
+    box-shadow:0 8px 24px rgba(0,0,0,.3);font:10px/1.5 "Microsoft YaHei",sans-serif;
+    white-space:normal;transform:translateX(-50%);pointer-events:none;
+}
