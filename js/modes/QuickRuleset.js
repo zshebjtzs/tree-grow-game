@@ -58,7 +58,7 @@ export class QuickRuleEngine extends RuleEngine {
 
         const result = super.canGrow(gameState, canonicalParent, childAreaId, options);
         if (!result.allowed) return result;
-        if (!targetEnemy && !canonicalParent.isRoot && canonicalParent.getDegree() === 3 &&
+        if (!canonicalParent.isRoot && canonicalParent.getDegree() === 3 &&
             this.getFortressCount(gameState, canonicalParent.owner) >= this.maxFortresses) {
             return { allowed: false, reason: '已达到快攻模式堡垒数量上限' };
         }

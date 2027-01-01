@@ -111,7 +111,8 @@ test('at the limit, only growth that would create another fortress is blocked', 
     state.currentTurn = 'red';
 
     assert.equal(ruleset.getFortressCount(state, 'red'), 1);
-    assert.equal(ruleset.canGrow(state, candidate.branch, 11).allowed, false);
+    state.addNode(null, 0, 0, 11, 'blue');
+    assert.equal(ruleset.canGrow(state, candidate.branch, 11).allowed, false, 'attacks cannot bypass the fortress cap');
     const ordinaryParent = state.getNode(candidate.branch.childrenIds[0]);
     state.addNode(ordinaryParent.id, 0, 0, 12, 'red');
     assert.equal(ordinaryParent.getDegree(), 2);
