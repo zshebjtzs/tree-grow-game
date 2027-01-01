@@ -320,6 +320,7 @@ let pendingDecisionTimeoutSide = null;
 let undoManager = null;
 let lastMatchResult = null;
 let lastResultTopologySnapshot = null;
+let lastResultQuickSnapshot = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
 let mapManager = new MapManager(1800, 1200);
 // Declare before the initial ruleset is created; the factory's default parameter
@@ -1076,6 +1077,7 @@ function undoMatchAction(side) {
         });
     }
     lastResultTopologySnapshot = null;
+    lastResultQuickSnapshot = null;
     if (game.isGameOver || appState.screen === 'result') showAppScreen('game');
     updateUI(); renderGame();
     if (isAIMode && gamePhase === 'playing' && !game.isGameOver &&
@@ -1096,6 +1098,7 @@ function finishMatch(winner, reason, { deferHistorySnapshot = false } = {}) {
     }
     if (!ruleset.markGameOver(game)) return;
     lastResultTopologySnapshot = captureResultTopology(game);
+    lastResultQuickSnapshot = activeModeConfig?.modeId === 'quick' ? ruleset.getQuickSnapshot(game) : null;
     matchClock?.finish();
     decisionClock?.finish();
     const context = matchLifecycle.current;
@@ -1246,7 +1249,8 @@ function renderMatchResult(matchResult) {
         matchResult,
         matchConfig: activeMatchConfig,
         mapMetadata: { areaCount: mapAreaCount, seed: generationSeed },
-        finalTopology: lastResultTopologySnapshot
+        finalTopology: lastResultTopologySnapshot,
+        quickState: lastResultQuickSnapshot
     });
     const result = presentationData.result;
     const winnerLabel = resultSideLabel(result.winner, result);
@@ -1308,7 +1312,18 @@ function renderMatchResult(matchResult) {
     if (result.frontierScores?.scores) overview.push(
         ['红方最终区域分数', result.frontierScores.scores.red, 'red'],
         ['蓝方最终区域分数', result.frontierScores.scores.blue, 'blue']
-    );
+    );    if (presentationData.quickStatistics) {
+        const quick = presentationData.quickStatistics;
+        overview.push(
+            ['红方剩余预算', quick.sides.red.budget + ' / ' + quick.sides.red.budgetMaximum, 'red'],
+            ['蓝方剩余预算', quick.sides.blue.budget + ' / ' + quick.sides.blue.budgetMaximum, 'blue'],
+            ['红方信标得分', quick.sides.red.beaconScore, 'red'],
+            ['蓝方信标得分', quick.sides.blue.beaconScore, 'blue'],
+            ['双方累计预算消耗', quick.sides.red.budgetSpent + quick.sides.blue.budgetSpent, null],
+            ['信标过期次数', quick.beaconsExpired, null],
+            ['终局阶段', quick.phase === 'sudden_death' ? '突袭决胜' : quick.phase === 'settled' ? '已结算' : '常规阶段', null]
+        );
+    }
     resultOverview.replaceChildren();
     for (const [label, value, side] of overview) {
         const card = document.createElement('div');
@@ -3867,6 +3882,7 @@ resultRematchBtn.addEventListener('click', () => {
     if (!activeMatchConfig) return;
     audio.play('growth');
     lastResultTopologySnapshot = null;
+    lastResultQuickSnapshot = null;
     beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed },
         matchLifecycle.current?.config?.clock ?? null, activeModeConfig);
 });
