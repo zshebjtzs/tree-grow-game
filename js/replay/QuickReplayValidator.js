@@ -115,6 +115,20 @@ function validateQuickV2Ledger(quick, areaCount, label) {
         quick.ply !== quick.statistics.growths.red + quick.statistics.growths.blue) {
         throw new TypeError(`${label}的信标得分或行动统计与状态不一致`);
     }
+    const activeCount = quick.beacons.filter(beacon => beacon.status === 'active').length;
+    const unresolvedCount = quick.beacons.filter(beacon => beacon.status === 'scheduled' || beacon.status === 'active').length;
+    const activatedEvents = quick.eventLog.filter(event => event.type === 'beacon-activated').length;
+    const capturedEvents = quick.eventLog.filter(event => event.type === 'beacon-captured').length;
+    const expiredEvents = quick.eventLog.filter(event => event.type === 'beacon-expired').length;
+    if (activatedEvents !== 3 - quick.beacons.filter(beacon => beacon.status === 'scheduled').length ||
+        capturedEvents !== captured.red + captured.blue || expiredEvents !== expired ||
+        (quick.phase === 'deploy' && quick.beacons.some(beacon => beacon.status !== 'scheduled')) ||
+        (quick.phase === 'beacon_window' && activeCount === 0) ||
+        (quick.phase === 'open' && (activeCount > 0 || unresolvedCount === 0)) ||
+        (quick.phase === 'sudden_death' && unresolvedCount !== 0) ||
+        (quick.phase === 'settled' && (unresolvedCount !== 0 || quick.suddenDeathRounds < 6))) {
+        throw new TypeError(`${label}的信标阶段与事件日志不一致`);
+    }
     if (quick.phase === 'settled' && (!quick.result ||
         !['red', 'blue', null].includes(quick.result.winner) ||
         !['sudden_death_tiebreak', 'sudden_death_draw'].includes(quick.result.reason))) {
