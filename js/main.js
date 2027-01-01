@@ -3051,6 +3051,10 @@ function summarizeReplayEvents(events) {
         else if (event.type === 'FREEZE') summaries.push(`冻结节点 #${event.nodeId}`);
         else if (event.type === 'ROOT_DESTROYED') summaries.push(`根节点损失 ${event.count} 个`);
         else if (event.type === 'VICTORY') summaries.push(event.side === null ? '双方平局' : `${event.side === 'red' ? '红方' : '蓝方'}获胜`);
+        else if (event.type === 'beacon-captured') summaries.push(`${event.side === 'red' ? '红方' : '蓝方'}夺取信标 #${event.beaconId}`);
+        else if (event.type === 'beacon-expired') summaries.push(`信标 #${event.beaconId} 过期`);
+        else if (event.type === 'sudden-death-started') summaries.push('进入突袭决胜');
+        else if (event.type === 'sudden-death-settled') summaries.push('突袭决胜结算');
     }
     return summaries.join(' · ');
 }
@@ -3145,6 +3149,18 @@ function renderReplayStats(gameState, snapshot) {
         ['当前行动方', gameState.currentTurn === 'red' ? '红方' : '蓝方'],
         ['对局状态', winner ? (winner === 'red' ? '红方获胜' : '蓝方获胜') : gameState.isGameOver ? '已结束' : '进行中']
     ];
+    const quick = snapshot?.gameState?.quickState;
+    if (replayMetadata?.modeId === 'quick' && quick?.version === 2) {
+        values.push(
+            ['红方预算', quick.budgets.red.current + ' / ' + quick.budgets.red.maximum],
+            ['蓝方预算', quick.budgets.blue.current + ' / ' + quick.budgets.blue.maximum],
+            ['红方信标分', quick.beaconScore.red],
+            ['蓝方信标分', quick.beaconScore.blue],
+            ['拓扑阶段', quick.phase],
+            ['完整轮次', quick.round],
+            ['行动序号', quick.ply]
+        );
+    }
     if (replayMetadata?.modeId === 'frontier' && replayMetadata.rulesetConfig?.territories) {
         const score = new FrontierScoreTracker(replayMetadata.rulesetConfig.territories).getSnapshot(gameState);
         values.push(['红方区域分数', score.scores.red], ['蓝方区域分数', score.scores.blue]);
