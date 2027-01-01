@@ -172,6 +172,10 @@ function validateQuickV2({ data, history, mapManager }) {
         if (before.game.currentTurn !== record.side || before.game.isGameOver) {
             throw new TypeError(`棋谱第 ${index + 1} 步的行动方与行动前状态不一致`);
         }
+        const nextSide = record.side === 'red' ? 'blue' : 'red';
+        if (!after.game.isGameOver && after.game.currentTurn !== nextSide) {
+            throw new TypeError(`棋谱第 ${index + 1} 步结束后没有正确切换行动方`);
+        }
         if (record.action.type === 'growth') {
             const action = record.action;
             replayedGrowths[record.side]++;
@@ -183,6 +187,11 @@ function validateQuickV2({ data, history, mapManager }) {
             }
             const legal = engine.canGrow(before.game, parent, action.targetAreaId);
             if (!legal.allowed) throw new TypeError(`棋谱第 ${index + 1} 步违反 Quick v2 规则：${legal.reason}`);
+            const created = after.game.getNode(action.nodeId);
+            if (!created || created.parentId !== parent.id || created.owner !== record.side ||
+                created.areaId !== action.targetAreaId) {
+                throw new TypeError(`棋谱第 ${index + 1} 步的新节点与行动描述不一致`);
+            }
             const delta = after.quick.ply - before.quick.ply;
             if (delta !== 1) throw new TypeError(`棋谱第 ${index + 1} 步没有正确推进 Quick 行动序号`);
             const newGrowthEvents = after.quick.eventLog.slice(before.quick.eventLog.length)
@@ -195,7 +204,7 @@ function validateQuickV2({ data, history, mapManager }) {
             }
         } else if (record.action.type === 'skip') {
             if (after.game.nodeIdCounter !== before.game.nodeIdCounter ||
-                after.quick.ply !== before.quick.ply) {
+                after.quick.ply !== before.quick.ply || after.game.isGameOver || after.game.currentTurn !== nextSide) {
                 throw new TypeError(`棋谱第 ${index + 1} 步的跳过行动状态无效`);
             }
         } else {
