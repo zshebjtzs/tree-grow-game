@@ -1352,7 +1352,7 @@ function renderMatchResult(matchResult) {
         const redNodes = Number.isSafeInteger(redStats?.survivingNodes) ? redStats.survivingNodes : '—';
         const blueNodes = Number.isSafeInteger(blueStats?.survivingNodes) ? blueStats.survivingNodes : '—';
         const turns = Number.isSafeInteger(result.totalTurns) ? result.totalTurns : '—';
-        resultTopologyCount.textContent = `RED ROOT ${redRoots} · NODE ${redNodes} / BLUE ROOT ${blueRoots} · NODE ${blueNodes} · TURN ${turns}`;
+        resultTopologyCount.textContent = `RED ROOT ${redRoots} · NODE ${redNodes}\nBLUE ROOT ${blueRoots} · NODE ${blueNodes} · TURN ${turns}`;
         resultTopologyCount.title = '根数、节点数与回合数来自真实结算数据；枝条、领地与前线为程序化示意';
         resultTopologyCount.dataset.state = 'sigil';
     }
