@@ -66,21 +66,7 @@ export function drawResultTopology(canvas, snapshot) {
     const prepared = prepareCanvas(canvas);
     if (!prepared) return false;
     const { context: ctx, width, height } = prepared;
-    if (!snapshot?.bounds || !snapshot.nodes?.length) {
-        ctx.strokeStyle = 'rgba(198,227,154,.18)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(width * .18, height * .72);
-        ctx.lineTo(width * .42, height * .42);
-        ctx.lineTo(width * .62, height * .55);
-        ctx.lineTo(width * .84, height * .24);
-        ctx.stroke();
-        for (const [x, y] of [[.18,.72],[.42,.42],[.62,.55],[.84,.24]]) {
-            ctx.beginPath(); ctx.arc(width*x, height*y, 3, 0, Math.PI*2);
-            ctx.fillStyle = 'rgba(198,227,154,.38)'; ctx.fill();
-        }
-        return true;
-    }
+    if (!snapshot?.bounds || !snapshot.nodes?.length) return false;
     const byId = new Map(snapshot.nodes.map(node => [node.id, node]));
     const positions = new Map(snapshot.nodes.map(node => [node.id, project(node, snapshot.bounds, width, height)]));
     ctx.lineWidth = 1;

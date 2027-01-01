@@ -1161,8 +1161,10 @@ function renderResultComparison(container, result, rows) {
         redBar.className = 'meter-red';
         const blueBar = document.createElement('span');
         blueBar.className = 'meter-blue';
-        redBar.style.width = maxValue > 0 && Number.isFinite(redValue) ? (redValue / maxValue * 50) + '%' : '0%';
-        blueBar.style.width = maxValue > 0 && Number.isFinite(blueValue) ? (blueValue / maxValue * 50) + '%' : '0%';
+        redBar.style.width = maxValue > 0 && Number.isFinite(redValue) ? (redValue / maxValue * 100) + '%' : '0%';
+        blueBar.style.width = maxValue > 0 && Number.isFinite(blueValue) ? (blueValue / maxValue * 100) + '%' : '0%';
+        if (!(redValue > 0)) meter.classList.add('is-zero-red');
+        if (!(blueValue > 0)) meter.classList.add('is-zero-blue');
         meter.append(redBar, blueBar);
         row.appendChild(meter);
         const activate = () => {
@@ -1230,8 +1232,8 @@ function renderMatchResult(matchResult) {
     const overview = [
         ['对局时长', formatMatchDuration(result.durationMs), null],
         ['总回合数', result.totalTurns + ' TURN', null],
-        ['红方最终存活', result.players.red.survivingNodes + ' 节点 / ' + result.players.red.survivingRoots + ' 根', 'red'],
-        ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 / ' + result.players.blue.survivingRoots + ' 根', 'blue']
+        ['红方最终存活', result.players.red.survivingNodes + ' 节点 · ' + result.players.red.survivingRoots + ' 根', 'red'],
+        ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 · ' + result.players.blue.survivingRoots + ' 根', 'blue']
     ];
     if (result.frontierScores?.scores) overview.push(
         ['红方最终区域分数', result.frontierScores.scores.red, 'red'],
@@ -1265,9 +1267,13 @@ function renderMatchResult(matchResult) {
 
     drawResultTopology(resultTopologyCanvas, presentationData.topology);
     drawResultTopologyHighlights(resultTopologyHighlight, presentationData.topology, []);
-    resultTopologyCount.textContent = presentationData.topology?.nodes?.length
-        ? `${presentationData.topology.nodes.length} NODES`
-        : 'STATIC PLACEHOLDER';
+    const topologyNodes = presentationData.topology?.nodes ?? [];
+    const topologyRoots = topologyNodes.filter(node => node.isRoot).length;
+    const hasTopology = topologyNodes.length > 0 && Boolean(presentationData.topology?.bounds);
+    resultTopologyCount.textContent = hasTopology
+        ? `${topologyNodes.length} NODES · ${topologyRoots} ROOTS`
+        : 'FINAL SNAPSHOT UNAVAILABLE';
+    resultTopologyCount.dataset.state = hasTopology ? 'available' : 'unavailable';
 
     resultEvents.replaceChildren();
     const important = result.events.filter(event => event.type !== 'GROWTH' || event.isAttack).slice(-5).reverse();
@@ -1281,7 +1287,7 @@ function renderMatchResult(matchResult) {
         item.tabIndex = 0;
         item.setAttribute('role', 'button');
         item.setAttribute('aria-pressed', 'false');
-        item.dataset.side = event.side == null ? 'draw' : event.side;
+        item.dataset.side = ['red', 'blue'].includes(event.side) ? event.side : 'draw';
         const nodeIds = resultEventNodeIds(event);
         item.dataset.nodeIds = nodeIds.join(',');
         const indexLabel = document.createElement('span');
@@ -1745,9 +1751,20 @@ function updateUndoControls() {
             uses.appendChild(tick);
         }
         button.appendChild(uses);
-        button.disabled = Boolean(matchClock) || !undoManager.canUndo(side, { history: matchHistory, gamePhase, isAnimating, isAIThinking, isPaused });
-        button.title = matchClock ? '启用棋钟时暂不支持悔棋' : state.coolingDown ? '完成一次新的有效生长后才能再次悔棋' :
-            state.remaining === 0 ? '本方悔棋次数已用完' : '撤销本方最近一次行动及其后的所有行动';
+        const undoContext = { history: matchHistory, gamePhase, isAnimating, isAIThinking, isPaused };
+        const canUndo = !matchClock && undoManager.canUndo(side, undoContext);
+        const disabledReason = matchClock ? '启用棋钟时暂不支持悔棋'
+            : state.remaining === 0 ? '本方悔棋次数已用完'
+                : state.coolingDown ? '完成一次新的有效生长后才能再次悔棋'
+                    : !matchHistory?.canUndo(side) ? '没有可撤销的本方行动记录'
+                        : gamePhase !== 'playing' ? '当前对局阶段不允许悔棋'
+                            : isAnimating ? '动画执行期间不能悔棋'
+                                : isAIThinking ? 'AI 正在思考，暂时不能悔棋'
+                                    : isPaused ? '对局暂停期间不能悔棋'
+                                        : !canUndo ? '当前规则状态不允许悔棋' : '撤销本方最近一次行动及其后的所有行动';
+        button.disabled = !canUndo;
+        button.title = disabledReason;
+        button.setAttribute('aria-label', `${side === 'red' ? '红方' : '蓝方'}悔棋，剩余 ${state.remaining} 次。${disabledReason}`);
     }
 }
 

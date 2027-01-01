@@ -72,8 +72,9 @@ test('result topology renderer draws a static graph and an independent highlight
     assert.ok(overlay.calls.some(call => call[0] === 'arc'));
 });
 
-test('result topology renderer degrades to a non-data placeholder', () => {
+test('result topology renderer clears the canvas and reports unavailable data without drawing a fake graph', () => {
     const canvas = createCanvas();
-    assert.equal(drawResultTopology(canvas, { nodes: [], bounds: null }), true);
-    assert.ok(canvas.calls.some(call => call[0] === 'lineTo'));
+    assert.equal(drawResultTopology(canvas, { nodes: [], bounds: null }), false);
+    assert.ok(canvas.calls.some(call => call[0] === 'clearRect'));
+    assert.equal(canvas.calls.some(call => call[0] === 'lineTo'), false);
 });
