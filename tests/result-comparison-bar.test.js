@@ -8,6 +8,9 @@ test('higher metrics use the true shared-track ratio', () => {
     assert.equal(createComparisonBarData(9, 3).redShare, 0.75);
     assert.equal(createComparisonBarData(3, 0, { polarity: 'higher' }).redShare, 1);
     assert.equal(createComparisonBarData(3, 0, { polarity: 'higher' }).blueShare, 0);
+    assert.equal(createComparisonBarData(3, 0, { polarity: 'higher' }).redShare, 1);
+    assert.equal(createComparisonBarData(0, 3, { polarity: 'lower' }).redShare, 1);
+    assert.equal(createComparisonBarData(0, 3, { polarity: 'lower' }).blueShare, 0);
     assert.equal(createComparisonBarData(4, 4).redShare, 0.5);
     assert.equal(createComparisonBarData(100, 100).blueShare, 0.5);
 });
