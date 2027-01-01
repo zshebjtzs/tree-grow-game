@@ -91,6 +91,8 @@ test('four root placements finish deployment and initialize Quick v2 runtime sta
     ruleset.placeRootNode(state, 3, 0, 4, 'blue');
     assert.equal(state.quickState.phase, 'open');
     assert.equal(state.quickState.beacons.length, 3);
+    const excluded = new Set([1, 2, 3, 4, ...map.adjacency[1], ...map.adjacency[2], ...map.adjacency[3], ...map.adjacency[4]]);
+    assert.ok(state.quickState.beacons.every(beacon => !excluded.has(beacon.areaId)));
     assert.equal(ruleset.rulesVersion, 2);
 });
 
@@ -160,4 +162,27 @@ test('combat rewards ordinary nodes, while root destruction is recorded only as 
     assert.equal(state.quickState.budgets.red.current, beforeTerminal);
     assert.equal(state.quickState.statistics.terminalRootReward.red, 10);
     assert.ok(redRoot);
+});
+
+test('sudden death decays both budgets for six full rounds and settles deterministically', () => {
+    const state = new GameState();
+    state.quickState = createQuickTopologyState(24, [2, 12, 23]);
+    state.quickState.phase = 'sudden_death';
+    state.quickState.round = 20;
+    for (const beacon of state.quickState.beacons) beacon.status = 'expired';
+    state.addNode(null, 0, 0, 1, 'red');
+    state.currentTurn = 'blue';
+    state.addNode(null, 0, 0, 24, 'blue');
+    for (let i = 0; i < 6; i++) settleQuickRound(state, state.quickState);
+    assert.equal(state.quickState.phase, 'settled');
+    assert.equal(state.quickState.suddenDeathRounds, 6);
+    assert.equal(state.quickState.budgets.red.current, 33);
+    assert.equal(state.quickState.budgets.blue.current, 33);
+    assert.deepEqual(state.quickState.result, {
+        winner: null, reason: 'sudden_death_draw',
+        metrics: {
+            red: { score: 0, roots: 1, areas: 1, nodes: 1 },
+            blue: { score: 0, roots: 1, areas: 1, nodes: 1 }
+        }
+    });
 });
