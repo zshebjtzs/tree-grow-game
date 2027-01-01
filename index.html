@@ -280,15 +280,80 @@
 </div>
 </section>
 <section id="result-screen" class="app-screen result-screen" aria-labelledby="result-title" hidden>
+<div class="result-backdrop" aria-hidden="true">
+    <svg class="result-voronoi" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+        <g fill="none" stroke="currentColor" stroke-width="1">
+            <path d="M0 0 190 0 250 142 110 230 0 180ZM190 0 410 0 470 120 250 142ZM410 0 650 0 690 168 470 120ZM650 0 870 0 930 128 690 168ZM870 0 1100 0 1140 160 930 128ZM1100 0 1340 0 1390 142 1140 160ZM1340 0 1600 0 1600 210 1390 142ZM0 180 110 230 150 420 0 470ZM110 230 250 142 470 120 520 330 330 420 150 420ZM470 120 690 168 740 360 520 330ZM690 168 930 128 980 330 740 360ZM930 128 1140 160 1200 360 980 330ZM1140 160 1390 142 1450 360 1200 360ZM1390 142 1600 210 1600 470 1450 360ZM0 470 150 420 330 420 360 650 170 740 0 690ZM330 420 520 330 740 360 760 590 560 700 360 650ZM740 360 980 330 1030 560 760 590ZM980 330 1200 360 1260 600 1030 560ZM1200 360 1450 360 1500 620 1260 600ZM1450 360 1600 470 1600 690 1500 620ZM0 690 170 740 260 900 0 900ZM170 740 360 650 560 700 610 900 260 900ZM560 700 760 590 1030 560 1080 900 610 900ZM1030 560 1260 600 1320 900 1080 900ZM1260 600 1500 620 1600 690 1600 900 1320 900Z"/>
+        </g>
+    </svg>
+</div>
+<div class="result-scroll" tabindex="-1">
 <div class="result-shell">
-
-<header class="result-hero"><h1 id="result-title">对局结束</h1><p id="result-subtitle" class="result-subtitle"></p><div id="result-meta" class="result-meta"></div></header>
-<section class="result-panel result-overview-panel"><div class="result-section-heading"><h2>对局概览</h2><span>Match Overview</span></div><div id="result-overview" class="result-overview"></div></section>
-<section class="result-panel"><div class="result-section-heading"><h2>战略表现</h2><span>Strategic Performance</span></div><div id="result-strategy" class="result-comparison"></div></section>
-<section class="result-panel"><div class="result-section-heading"><h2>战斗表现</h2><span>Combat Performance</span></div><div id="result-combat" class="result-comparison"></div></section>
-<section class="result-panel"><div class="result-section-heading"><h2>关键事件</h2><span>最多展示 5 条</span></div><ol id="result-events" class="result-events"></ol><p id="result-events-empty" class="result-empty" hidden>本局没有记录到关键事件。</p></section>
-<footer class="result-actions"><button id="result-save-btn" class="button button-secondary">保存对局存档</button><button id="result-undo-red-btn" class="button button-secondary undo-button" type="button" hidden>红方悔棋</button><button id="result-undo-blue-btn" class="button button-secondary undo-button" type="button" hidden>蓝方悔棋</button><button id="result-undo-player-btn" class="button button-secondary undo-button" type="button" hidden>悔棋并继续</button><button id="result-rematch-btn" class="button button-primary">再来一局 <span>↻</span></button><button id="result-menu-btn" class="button button-secondary">返回主菜单</button></footer>
-</div></section>
+<header class="result-hero">
+    <div class="result-hero-main">
+        <div class="result-hero-copy">
+            <p class="result-eyebrow">FINAL STATE <span>//</span> TREEGROW GRAPH THEORY</p>
+            <div class="result-title-line">
+                <span class="result-root-mark" aria-hidden="true"><i></i><b></b></span>
+                <h1 id="result-title">对局结束</h1>
+                <span class="result-hero-connector" aria-hidden="true"><i></i></span>
+            </div>
+            <p id="result-subtitle" class="result-subtitle"></p>
+            <div class="result-winner-row">
+                <div id="result-winner-badge" class="result-winner-badge" aria-live="off"></div>
+                <span class="result-winner-divider" aria-hidden="true"></span>
+                <strong id="result-winner-status" class="result-winner-status">最终结果</strong>
+            </div>
+        </div>
+        <figure class="result-topology" aria-label="终局图形摘要">
+            <canvas id="result-topology-canvas" width="320" height="224" aria-hidden="true"></canvas>
+            <canvas id="result-topology-highlight" width="320" height="224" aria-hidden="true"></canvas>
+            <div id="result-verdict-sigil" class="result-verdict-sigil" hidden></div>
+            <figcaption><span id="result-topology-label">FINAL TOPOLOGY</span><span id="result-topology-count" data-state="unavailable">终局摘要</span></figcaption>
+        </figure>
+    </div>
+    <div class="result-meta-rail">
+        <span class="result-meta-rail-label">MATCH RECORD</span>
+        <div id="result-meta" class="result-meta"></div>
+    </div>
+    <div class="result-growth-baseline" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+</header>
+<div class="result-grid">
+    <div class="result-primary-column">
+        <section class="result-panel result-overview-panel" aria-labelledby="result-overview-heading">
+            <div class="result-section-heading"><h2 id="result-overview-heading">对局概览</h2><span>Match Overview</span></div>
+            <div id="result-overview" class="result-overview"></div>
+        </section>
+        <section class="result-panel result-strategic-panel" aria-labelledby="result-strategy-heading">
+            <div class="result-section-heading"><h2 id="result-strategy-heading">战略表现</h2><span>Strategic Performance</span></div>
+            <div id="result-strategy" class="result-comparison"></div>
+        </section>
+        <section class="result-panel result-combat-panel" aria-labelledby="result-combat-heading">
+            <div class="result-section-heading"><h2 id="result-combat-heading">战斗表现</h2><span>Combat Performance</span></div>
+            <div id="result-combat" class="result-comparison"></div>
+        </section>
+    </div>
+    <section class="result-panel result-events-panel" aria-labelledby="result-events-heading">
+        <div class="result-section-heading"><h2 id="result-events-heading">关键事件</h2><span>KEY EVENTS / 05</span></div>
+        <ol id="result-events" class="result-events"></ol>
+        <div id="result-events-empty" class="result-empty" hidden><span class="result-empty-topology" aria-hidden="true">⌁</span><strong>NO KEY EVENTS</strong><small>本局没有记录到关键事件。</small></div>
+    </section>
+</div>
+</div>
+</div>
+<div class="result-dock" role="toolbar" aria-label="对局结算操作">
+    <div class="result-dock-status"><span class="result-dock-status-mark" aria-hidden="true"></span><span>终局记录</span><small>SESSION COMPLETE</small></div>
+    <div class="result-dock-actions">
+        <button id="result-rematch-btn" class="result-action result-action-primary" type="button"><span class="result-action-icon" aria-hidden="true">↗</span><span>再来一局</span><i aria-hidden="true"></i></button>
+        <button id="result-save-btn" class="result-action" type="button"><span class="result-action-icon" aria-hidden="true">⇩</span><span>保存对局存档</span></button>
+        <button id="result-undo-red-btn" class="result-action result-action-undo result-action-red undo-button" type="button" hidden>红方悔棋</button>
+        <button id="result-undo-blue-btn" class="result-action result-action-undo result-action-blue undo-button" type="button" hidden>蓝方悔棋</button>
+        <button id="result-undo-player-btn" class="result-action undo-button" type="button" hidden>悔棋并继续</button>
+        <button id="result-menu-btn" class="result-action" type="button"><span class="result-action-icon" aria-hidden="true">⌂</span><span>返回主菜单</span></button>
+    </div>
+    <p id="result-save-status" class="result-save-status" role="status" aria-live="polite" hidden></p>
+</div>
+</section>
 <section id="replay-screen" class="replay-screen" hidden>
 <header class="replay-header">
     <div class="replay-header-brand">

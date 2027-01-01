@@ -1,6 +1,8 @@
 // js/main.js
 import { ASSETS } from './config/assets.js';
 import { deriveMatchWorkspaceView, createMatchWorkspaceController } from './app/MatchWorkspaceViewModel.js';
+import { createResultPresentationData } from './app/ResultPresentationData.js';
+import { createComparisonBarData } from './app/ResultComparisonBar.js';
 import { getTopologyBoundsCenter } from './presentation/lobby/TopologySummary.js';
 import { GameState } from './game/GameState.js';
 import { AppState } from './app/AppState.js';
@@ -31,6 +33,8 @@ import { RuleEventPresenterRegistry } from './presentation/RuleEventPresenterReg
 import { getMatchCombatAnimationDurationMs } from './presentation/AnimationDurations.js';
 import { normalizeAnimationStyle } from './presentation/AnimationStyle.js';
 import { AudioController } from './presentation/AudioController.js';
+import { captureResultTopology, drawResultTopology, drawResultTopologyHighlights } from './presentation/ResultTopologyRenderer.js';
+import { renderVerdictSigil } from './presentation/ResultVerdictSigilRenderer.js';
 import { ReplayTransitionController } from './replay/ReplayTransitionController.js';
 import { MatchTracker } from './game/MatchTracker.js';
 import { MatchHistory } from './game/MatchHistory.js';
@@ -315,6 +319,7 @@ let decisionClock = null;
 let pendingDecisionTimeoutSide = null;
 let undoManager = null;
 let lastMatchResult = null;
+let lastResultTopologySnapshot = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
 let mapManager = new MapManager(1800, 1200);
 // Declare before the initial ruleset is created; the factory's default parameter
@@ -785,6 +790,14 @@ const resultEvents = document.getElementById('result-events');
 const resultEventsEmpty = document.getElementById('result-events-empty');
 const resultMenuBtn = document.getElementById('result-menu-btn');
 const resultSaveBtn = document.getElementById('result-save-btn');
+const resultSaveStatus = document.getElementById('result-save-status');
+const resultWinnerBadge = document.getElementById('result-winner-badge');
+const resultWinnerStatus = document.getElementById('result-winner-status');
+const resultTopologyLabel = document.getElementById('result-topology-label');
+const resultVerdictSigil = document.getElementById('result-verdict-sigil');
+const resultTopologyCanvas = document.getElementById('result-topology-canvas');
+const resultTopologyHighlight = document.getElementById('result-topology-highlight');
+const resultTopologyCount = document.getElementById('result-topology-count');
 const resultUndoRedBtn = document.getElementById('result-undo-red-btn');
 const resultUndoBlueBtn = document.getElementById('result-undo-blue-btn');
 const resultUndoPlayerBtn = document.getElementById('result-undo-player-btn');
@@ -1057,6 +1070,7 @@ function undoMatchAction(side) {
             config: completedContext.config
         });
     }
+    lastResultTopologySnapshot = null;
     if (game.isGameOver || appState.screen === 'result') showAppScreen('game');
     updateUI(); renderGame();
     if (isAIMode && gamePhase === 'playing' && !game.isGameOver &&
@@ -1076,6 +1090,7 @@ function finishMatch(winner, reason, { deferHistorySnapshot = false } = {}) {
                 : null;
     }
     if (!ruleset.markGameOver(game)) return;
+    lastResultTopologySnapshot = captureResultTopology(game);
     matchClock?.finish();
     decisionClock?.finish();
     const context = matchLifecycle.current;
@@ -1089,25 +1104,124 @@ function finishMatch(winner, reason, { deferHistorySnapshot = false } = {}) {
     // after this function returns; updating the previous record here would
     // overwrite its after-state with a state that already includes the pending action.
     if (!deferHistorySnapshot) matchHistory?.updateCurrentSnapshot(captureHistorySnapshot());
+    updateUndoControls();
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
-    if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); }
+    if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); audio.play('victory'); }
 }
 function formatMatchDuration(milliseconds) {
     const seconds = Math.max(0, Math.floor(milliseconds / 1000));
     const hours = Math.floor(seconds / 3600), minutes = Math.floor((seconds % 3600) / 60), remainder = seconds % 60;
     return hours ? hours + '小时 ' + minutes + '分' : minutes ? minutes + '分 ' + remainder + '秒' : remainder + '秒';
 }
-function formatRate(value) { return value === null || !Number.isFinite(value) ? '—' : (value * 100).toFixed(1) + '%'; }
 function resultSideLabel(side, result) {
     if (side === null) return '平局';
     const faction = side === 'red' ? '红方' : '蓝方';
     return activeMatchConfig ? `${faction} · ${isAIPlayer(side) ? 'AI' : '玩家'}` : faction;
 }
 function appendResultText(parent, tag, className, value) { const el = document.createElement(tag); if (className) el.className = className; el.textContent = String(value); parent.appendChild(el); return el; }
+function resultEventNodeIds(event) {
+    return [...new Set([event.nodeId, event.attackerNodeId, event.defenderNodeId]
+        .filter(Number.isSafeInteger))];
+}
+function highlightResultTopology(nodeIds = []) {
+    drawResultTopologyHighlights(resultTopologyHighlight, lastResultTopologySnapshot, nodeIds);
+}
 function renderResultComparison(container, result, rows) {
-    container.replaceChildren(); const head = document.createElement('div'); head.className = 'result-compare-head';
-    appendResultText(head, 'span', '', '统计指标'); appendResultText(head, 'span', '', resultSideLabel('red', result)); appendResultText(head, 'span', '', resultSideLabel('blue', result)); container.appendChild(head);
-    for (const [label, getter] of rows) { const row = document.createElement('div'); row.className = 'result-compare-row'; appendResultText(row, 'span', '', label); appendResultText(row, 'strong', '', getter(result.players.red, 'red', result)); appendResultText(row, 'strong', '', getter(result.players.blue, 'blue', result)); container.appendChild(row); }
+    container.replaceChildren();
+    const head = document.createElement('div');
+    head.className = 'result-compare-head';
+    appendResultText(head, 'span', '', '统计指标');
+    appendResultText(head, 'span', '', resultSideLabel('red', result));
+    appendResultText(head, 'span', '', resultSideLabel('blue', result));
+    container.appendChild(head);
+    for (const [label, getter] of rows) {
+        const row = document.createElement('div');
+        row.className = 'result-compare-row';
+        row.tabIndex = 0;
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', label);
+        const redRaw = getter(result.players.red, 'red', result);
+        const blueRaw = getter(result.players.blue, 'blue', result);
+        appendResultText(row, 'span', '', label);
+        const redCell = appendResultText(row, 'strong', '', redRaw);
+        const blueCell = appendResultText(row, 'strong', '', blueRaw);
+        redCell.dataset.side = 'red';
+        blueCell.dataset.side = 'blue';
+        const highlightSide = side => highlightResultTopology(
+            lastResultTopologySnapshot?.nodes?.filter(node => node.owner === side).map(node => node.id) || []
+        );
+        for (const [cell, side] of [[redCell, 'red'], [blueCell, 'blue']]) {
+            cell.addEventListener('mouseenter', () => highlightSide(side));
+            cell.addEventListener('mouseleave', () => highlightResultTopology([]));
+            cell.addEventListener('focus', () => highlightSide(side));
+            cell.addEventListener('blur', () => highlightResultTopology([]));
+        }
+        const metric = rows.find(item => item[0] === label);
+        const polarity = metric?.[2] || 'higher';
+        const unit = metric?.[3] ?? 1;
+        const comparison = createComparisonBarData(redRaw, blueRaw, { polarity, unit });
+        const meter = document.createElement('div');
+        meter.className = 'result-compare-meter' + (comparison.state === 'neutral' ? ' is-neutral' : '');
+        meter.setAttribute('role', 'img');
+        meter.tabIndex = 0;
+        const redBar = document.createElement('span');
+        redBar.className = 'meter-red';
+        const blueBar = document.createElement('span');
+        blueBar.className = 'meter-blue';
+        const splitMarker = document.createElement('span');
+        splitMarker.className = 'split-marker';
+        const redEndpoint = document.createElement('span');
+        redEndpoint.className = 'meter-endpoint meter-endpoint-red';
+        const blueEndpoint = document.createElement('span');
+        blueEndpoint.className = 'meter-endpoint meter-endpoint-blue';
+        // CSS owns the 50% animation start state; inline widths would override
+        // the data-driven widths in the .is-animated state.
+        meter.style.setProperty('--red-share', comparison.redShare * 100 + '%');
+        meter.style.setProperty('--blue-share', comparison.blueShare * 100 + '%');
+        meter.style.setProperty('--split-position', '50%');
+        meter.setAttribute('aria-label', comparison.ariaLabel(label));
+        meter.title = comparison.tooltip(label);
+        meter.dataset.tooltip = comparison.tooltip(label);
+        meter.addEventListener('click', () => {
+            meter.dataset.tooltipVisible = meter.dataset.tooltipVisible === 'true' ? 'false' : 'true';
+        });
+        meter.addEventListener('keydown', event => {
+            if (event.key === 'Escape') meter.dataset.tooltipVisible = 'false';
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                meter.dataset.tooltipVisible = meter.dataset.tooltipVisible === 'true' ? 'false' : 'true';
+            }
+        });
+        meter.addEventListener('blur', () => { meter.dataset.tooltipVisible = 'false'; });
+        if (comparison.state === 'neutral') meter.classList.add('is-empty');
+        if (comparison.redShare === 0) meter.classList.add('is-zero-red');
+        if (comparison.blueShare === 0) meter.classList.add('is-zero-blue');
+        meter.append(redEndpoint, redBar, blueBar, blueEndpoint, splitMarker);
+        row.appendChild(meter);
+        const animateComparison = () => {
+            meter.style.setProperty('--split-position', comparison.redShare * 100 + '%');
+            meter.classList.add('is-animated');
+        };
+        if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            requestAnimationFrame(animateComparison);
+        } else {
+            meter.style.setProperty('--split-position', comparison.redShare * 100 + '%');
+            meter.classList.add('is-animated');
+        }
+        const activate = () => {
+            row.classList.add('is-linked');
+            highlightResultTopology(lastResultTopologySnapshot?.nodes?.map(node => node.id) || []);
+        };
+        const deactivate = () => {
+            row.classList.remove('is-linked');
+            highlightResultTopology([]);
+        };
+        row.addEventListener('mouseenter', activate);
+        row.addEventListener('mouseleave', deactivate);
+        row.addEventListener('focus', activate);
+        row.addEventListener('blur', deactivate);
+        container.appendChild(row);
+    }
 }
 function describeMatchEvent(event, result) {
     const side = resultSideLabel(event.side, result);
@@ -1122,30 +1236,214 @@ function describeMatchEvent(event, result) {
         default: return null;
     }
 }
-function renderMatchResult(result) {
+function renderMatchResult(matchResult) {
+    const presentationData = createResultPresentationData({
+        matchResult,
+        matchConfig: activeMatchConfig,
+        mapMetadata: { areaCount: mapAreaCount, seed: generationSeed },
+        finalTopology: lastResultTopologySnapshot
+    });
+    const result = presentationData.result;
     const winnerLabel = resultSideLabel(result.winner, result);
-    const aiPlayerCount = activeMatchConfig ? getAISides(activeMatchConfig).length : 0;
-    resultTitle.textContent = result.winner === null ? '平局' : aiPlayerCount === 1
-        ? (isAIPlayer(result.winner) ? 'AI 获胜' : '胜利')
-        : winnerLabel + '获胜';
+    const aiSides = activeMatchConfig ? getAISides(activeMatchConfig) : [];
+    const humanSides = ['red', 'blue'].filter(side => !aiSides.includes(side));
+    const playerWon = result.winner !== null && humanSides.includes(result.winner);
+    resultTitle.textContent = result.winner === null ? '平局'
+        : aiSides.length === 1 ? (playerWon ? '胜利' : '失败')
+            : winnerLabel + '获胜';
     resultSubtitle.textContent = result.modeId === 'frontier' && result.winReason === 'timeout'
         ? '胜利条件：棋钟耗尽，比较双方当前区域分数'
         : result.winReason === 'enemy_base_reached' ? '胜利条件：成功突入敌方基地'
-            : result.winReason === 'timeout' ? '胜利条件：对方棋钟耗尽' : '胜利条件：摧毁对方全部根节点';
-    resultMeta.replaceChildren(); const modeLabel = result.mode === 'ai-vs-ai' ? 'AI vs AI' : result.mode === 'pve' ? '人机对战' : '双人对战';
+            : result.winReason === 'timeout' ? '胜利条件：对方棋钟耗尽'
+                : result.winReason === 'all_roots_destroyed' ? '胜利条件：摧毁对方全部根节点'
+                    : '对局已结束';
+    const resultOutcome = result.winner === null ? 'draw' : aiSides.length === 1 && !playerWon ? 'loss' : 'win';
+    resultScreen.dataset.resultOutcome = resultOutcome;
+    resultWinnerBadge.dataset.side = result.winner === null ? 'draw' : result.winner;
+    resultWinnerBadge.replaceChildren();
+    const winnerSymbol = document.createElement('i');
+    winnerSymbol.className = 'result-faction-symbol';
+    winnerSymbol.setAttribute('aria-hidden', 'true');
+    const winnerText = document.createElement('span');
+    winnerText.textContent = result.winner === null ? '双方 · 未分胜负' : winnerLabel;
+    resultWinnerBadge.append(winnerSymbol, winnerText);
+    resultWinnerStatus.textContent = resultOutcome === 'draw' ? '平局' : resultOutcome === 'loss' ? '落败' : '获胜';
+    setResultSaveStatus('', 'info');
+    resultMeta.replaceChildren();
+    const modeLabel = result.mode === 'ai-vs-ai' ? 'AI 对战' : result.mode === 'pve' ? '人机对战' : '双人对战';
     const aiSummary = ['red', 'blue'].filter(isAIPlayer).map(side =>
         `${side === 'red' ? '红方' : '蓝方'} AI · ${getDifficultyLabel(getSideDifficulty(side))}`);
-    const gameModeLabel = result.modeId === 'frontier' ? '边境争夺' : result.modeId === 'quick' ? '快攻模式' : result.modeId === 'single-trunk' ? '单干线模式' : '经典模式';
-    const meta = [modeLabel, gameModeLabel, ...aiSummary, `地图 ${mapAreaCount} 区域`, `Seed ${generationSeed ?? '未知'}`, '获胜方：' + winnerLabel];
-    if (result.historyIncomplete) meta.push('部分历史数据不可用'); meta.forEach(value => appendResultText(resultMeta, 'span', '', value));
-    const overview = [['对局时长', formatMatchDuration(result.durationMs)], ['总回合数', result.totalTurns], ['红方最终存活', result.players.red.survivingNodes + ' 节点 / ' + result.players.red.survivingRoots + ' 根'], ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 / ' + result.players.blue.survivingRoots + ' 根']];
-    if (result.frontierScores?.scores) overview.push(['红方最终区域分数', result.frontierScores.scores.red], ['蓝方最终区域分数', result.frontierScores.scores.blue]);
-    resultOverview.replaceChildren(); for (const [label, value] of overview) { const card = document.createElement('div'); card.className = 'result-overview-card'; appendResultText(card, 'small', '', label); appendResultText(card, 'strong', '', value); resultOverview.appendChild(card); }
-    renderResultComparison(resultStrategy, result, [['历史最大存活节点数', p => p.maxTreeSize], ['最大分支数', p => p.maxBranching], ['最大生长深度', p => p.maxDepth], ['历史覆盖区域数', p => p.uniqueAreas.length]]);
-    renderResultComparison(resultCombat, result, [['攻击次数', p => p.attackCount], ['造成摧毁的攻击次数', p => p.successfulAttackCount], ['攻击摧毁转化率', p => formatRate(p.attackConversionRate)], ['摧毁节点总数', p => p.destroyedNodes], ['单次最大摧毁规模', (p, side, r) => r.maxDestructionPerAttack[side]], ['冻结次数', p => p.freezeCount], ['根节点损失数', p => p.rootDestroyedCount]]);
-    resultEvents.replaceChildren(); const important = result.events.filter(e => e.type !== 'GROWTH' || e.isAttack).slice(-5).reverse(); resultEventsEmpty.hidden = important.length > 0;
-    important.forEach((event, index) => { const d = describeMatchEvent(event, result); if (!d) return; const item = document.createElement('li'); item.className = 'result-event'; appendResultText(item, 'span', 'result-event-index', String(index + 1).padStart(2, '0')); const content = document.createElement('div'); appendResultText(content, 'strong', '', d.title); appendResultText(content, 'small', '', '第 ' + event.turn + ' 回合 · ' + d.detail); item.appendChild(content); resultEvents.appendChild(item); });
+    const gameModeLabel = result.modeId === 'frontier' ? '边境争夺' : result.modeId === 'quick' ? '快攻模式' : result.modeId === 'single-trunk' ? '单干线模式' : result.modeId === 'campaign' ? '战役模式' : '经典模式';
+    const opponentLabel = aiSummary.length ? aiSummary.join(' / ') : result.mode === 'pvp' ? '双方玩家' : '对手信息不可用';
+    const meta = [
+        ['MATCH', modeLabel],
+        ['RULESET', gameModeLabel],
+        ['OPPONENT', opponentLabel],
+        ['AREAS', presentationData.map.areaCount === null ? null : String(presentationData.map.areaCount)],
+        ['SEED', presentationData.map.seed === null ? null : String(presentationData.map.seed)],
+        ['TURN', Number.isFinite(result.totalTurns) ? String(result.totalTurns) : null]
+    ];
+    if (result.historyIncomplete) meta.push(['HISTORY', '部分历史数据不可用']);
+    meta.forEach(([label, value]) => {
+        if (value === null || value === undefined || value === '') return;
+        const item = document.createElement('span');
+        item.className = 'result-meta-item';
+        item.dataset.field = label.toLowerCase();
+        appendResultText(item, 'small', '', label);
+        appendResultText(item, 'strong', '', value);
+        resultMeta.appendChild(item);
+    });
+
+    const overview = [
+        ['对局时长', formatMatchDuration(result.durationMs), null],
+        ['总回合数', result.totalTurns + ' TURN', null],
+        ['红方最终存活', result.players.red.survivingNodes + ' 节点 · ' + result.players.red.survivingRoots + ' 根', 'red'],
+        ['蓝方最终存活', result.players.blue.survivingNodes + ' 节点 · ' + result.players.blue.survivingRoots + ' 根', 'blue']
+    ];
+    if (result.frontierScores?.scores) overview.push(
+        ['红方最终区域分数', result.frontierScores.scores.red, 'red'],
+        ['蓝方最终区域分数', result.frontierScores.scores.blue, 'blue']
+    );
+    resultOverview.replaceChildren();
+    for (const [label, value, side] of overview) {
+        const card = document.createElement('div');
+        card.className = 'result-overview-card';
+        if (side) card.dataset.side = side;
+        if (side && label.includes('最终存活') && result.players[side].survivingNodes === 0) card.dataset.empty = 'true';
+        appendResultText(card, 'small', '', label);
+        appendResultText(card, 'strong', '', value);
+        resultOverview.appendChild(card);
+    }
+    renderResultComparison(resultStrategy, result, [
+        ['历史最大存活节点数', p => p.maxTreeSize, 'higher'],
+        ['根节点存活数', p => p.survivingRoots, 'higher'],
+        ['最大分支数', p => p.maxBranching, 'higher'],
+        ['最大生长深度', p => p.maxDepth, 'higher'],
+        ['历史覆盖区域数', p => p.uniqueAreas.length, 'higher']
+    ]);
+    renderResultComparison(resultCombat, result, [
+        ['攻击次数', p => p.attackCount, 'neutral'],
+        ['造成摧毁的攻击次数', p => p.successfulAttackCount, 'higher'],
+        ['摧毁节点总数', p => p.destroyedNodes, 'higher'],
+        ['单次最大摧毁规模', (p, side, r) => r.maxDestructionPerAttack[side], 'higher'],
+        ['冻结次数', p => p.freezeCount, 'neutral']
+    ]);
+
+    const topologyDrawn = drawResultTopology(resultTopologyCanvas, presentationData.topology);
+    drawResultTopologyHighlights(resultTopologyHighlight, presentationData.topology, []);
+    const topologyNodes = presentationData.topology?.nodes ?? [];
+    const topologyRoots = topologyNodes.filter(node => node.isRoot).length;
+    resultTopologyCanvas.hidden = !topologyDrawn;
+    resultTopologyHighlight.hidden = !topologyDrawn;
+    resultVerdictSigil.hidden = topologyDrawn;
+    if (topologyDrawn) {
+        resultTopologyLabel.textContent = 'FINAL TOPOLOGY';
+        resultTopologyCount.textContent = `${topologyNodes.length} NODES · ${topologyRoots} ROOTS`;
+        resultTopologyCount.dataset.state = 'available';
+        resultVerdictSigil.replaceChildren();
+    } else {
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+        renderVerdictSigil(resultVerdictSigil, result, { reducedMotion });
+        resultTopologyLabel.textContent = 'VERDICT SIGIL';
+        const redStats = result.players.red;
+        const blueStats = result.players.blue;
+        const redRoots = Number.isSafeInteger(redStats?.survivingRoots) ? redStats.survivingRoots : '—';
+        const blueRoots = Number.isSafeInteger(blueStats?.survivingRoots) ? blueStats.survivingRoots : '—';
+        const redNodes = Number.isSafeInteger(redStats?.survivingNodes) ? redStats.survivingNodes : '—';
+        const blueNodes = Number.isSafeInteger(blueStats?.survivingNodes) ? blueStats.survivingNodes : '—';
+        const turns = Number.isSafeInteger(result.totalTurns) ? result.totalTurns : '—';
+        resultTopologyCount.replaceChildren();
+        const appendSigilLabel = (side, text) => {
+            const line = document.createElement('span');
+            line.className = 'result-sigil-line';
+            line.dataset.side = side;
+            const symbol = document.createElement('i');
+            symbol.className = 'result-sigil-symbol';
+            symbol.setAttribute('aria-hidden', 'true');
+            const label = document.createElement('span');
+            label.textContent = text;
+            line.append(symbol, label);
+            resultTopologyCount.appendChild(line);
+        };
+        appendSigilLabel('red', `RED ROOT ${redRoots} · NODE ${redNodes}`);
+        appendSigilLabel('blue', `BLUE ROOT ${blueRoots} · NODE ${blueNodes} · TURN ${turns}`);
+        resultTopologyCount.setAttribute('aria-label',
+            `红方根节点 ${redRoots}，节点 ${redNodes}；蓝方根节点 ${blueRoots}，节点 ${blueNodes}；回合 ${turns}`);
+        resultTopologyCount.title = '根数、节点数与回合数来自真实结算数据；枝条、领地与前线为程序化示意';
+        resultTopologyCount.dataset.state = 'sigil';
+    }
+
+    resultEvents.replaceChildren();
+    const important = result.events.filter(event => event.type !== 'GROWTH' || event.isAttack).slice(-5).reverse();
+    let renderedEventCount = 0;
+    important.forEach((event, index) => {
+        const description = describeMatchEvent(event, result);
+        if (!description) return;
+        renderedEventCount++;
+        const item = document.createElement('li');
+        item.className = 'result-event';
+        item.tabIndex = 0;
+        item.setAttribute('role', 'button');
+        item.setAttribute('aria-pressed', 'false');
+        item.dataset.side = ['red', 'blue'].includes(event.side) ? event.side : 'draw';
+        const nodeIds = resultEventNodeIds(event);
+        item.dataset.nodeIds = nodeIds.join(',');
+        const indexLabel = document.createElement('span');
+        indexLabel.className = 'result-event-index';
+        appendResultText(indexLabel, 'span', '', String(index + 1).padStart(2, '0'));
+        const content = document.createElement('div');
+        appendResultText(content, 'strong', '', description.title);
+        appendResultText(content, 'small', '', '第 ' + event.turn + ' 回合 · ' + description.detail);
+        item.append(indexLabel, content);
+        const relatedCombatRows = [...resultCombat.querySelectorAll('.result-compare-row')].filter(row => {
+            const label = row.querySelector('span')?.textContent || '';
+            return event.type === 'COMBAT' ? label.includes('摧毁') :
+                event.type === 'ROOT_DESTROYED' ? label.includes('根节点') : false;
+        });
+        const activate = () => {
+            item.classList.add('is-active');
+            relatedCombatRows.forEach(row => row.classList.add('is-linked'));
+            highlightResultTopology(nodeIds);
+        };
+        const deactivate = () => {
+            if (item.getAttribute('aria-pressed') !== 'true') {
+                item.classList.remove('is-active');
+                relatedCombatRows.forEach(row => row.classList.remove('is-linked'));
+                highlightResultTopology([]);
+            }
+        };
+        const togglePinned = () => {
+            const next = item.getAttribute('aria-pressed') !== 'true';
+            resultEvents.querySelectorAll('.result-event').forEach(other => {
+                other.setAttribute('aria-pressed', 'false');
+                other.classList.remove('is-active');
+            });
+            resultCombat.querySelectorAll('.result-compare-row').forEach(row => row.classList.remove('is-linked'));
+            item.setAttribute('aria-pressed', String(next));
+            if (next) activate();
+            else highlightResultTopology([]);
+        };
+        item.addEventListener('mouseenter', activate);
+        item.addEventListener('mouseleave', deactivate);
+        item.addEventListener('focus', activate);
+        item.addEventListener('blur', deactivate);
+        item.addEventListener('click', togglePinned);
+        item.addEventListener('keydown', eventKey => {
+            if (eventKey.key === 'Enter' || eventKey.key === ' ') {
+                eventKey.preventDefault();
+                togglePinned();
+            } else if (eventKey.key === 'Escape') {
+                item.setAttribute('aria-pressed', 'false');
+                item.classList.remove('is-active');
+                relatedCombatRows.forEach(row => row.classList.remove('is-linked'));
+                highlightResultTopology([]);
+            }
+        });
+        resultEvents.appendChild(item);
+    });
+    resultEventsEmpty.hidden = renderedEventCount > 0;
 }
+
 function flashTurnIndicator() {
     if (!turnIndicator) return;
     turnIndicator.classList.remove('turn-flash');
@@ -1539,10 +1837,32 @@ function updateUndoControls() {
         button.hidden = !visible;
         if (!visible || !undoManager) { button.disabled = true; continue; }
         const state = undoManager.getState(side);
-        button.textContent = `${side === 'red' ? '红方' : '蓝方'}悔棋 · 剩余 ${state.remaining}`;
-        button.disabled = Boolean(matchClock) || !undoManager.canUndo(side, { history: matchHistory, gamePhase, isAnimating, isAIThinking, isPaused });
-        button.title = matchClock ? '启用棋钟时暂不支持悔棋' : state.coolingDown ? '完成一次新的有效生长后才能再次悔棋' :
-            state.remaining === 0 ? '本方悔棋次数已用完' : '撤销本方最近一次行动及其后的所有行动';
+        button.replaceChildren();
+        appendResultText(button, 'span', 'undo-action-icon', '↶');
+        appendResultText(button, 'span', 'undo-label', `${side === 'red' ? '红方' : '蓝方'}悔棋 · 剩余 ${state.remaining}`);
+        const uses = document.createElement('span');
+        uses.className = 'undo-uses';
+        uses.setAttribute('aria-hidden', 'true');
+        for (let index = 0; index < undoManager.maxUses; index++) {
+            const tick = document.createElement('i');
+            if (index < state.remaining) tick.className = 'is-available';
+            uses.appendChild(tick);
+        }
+        button.appendChild(uses);
+        const undoContext = { history: matchHistory, gamePhase, isAnimating, isAIThinking, isPaused };
+        const canUndo = !matchClock && undoManager.canUndo(side, undoContext);
+        const disabledReason = matchClock ? '启用棋钟时暂不支持悔棋'
+            : state.remaining === 0 ? '本方悔棋次数已用完'
+                : state.coolingDown ? '完成一次新的有效生长后才能再次悔棋'
+                    : !matchHistory?.canUndo(side) ? '没有可撤销的本方行动记录'
+                        : gamePhase !== 'playing' ? '当前对局阶段不允许悔棋'
+                            : isAnimating ? '动画执行期间不能悔棋'
+                                : isAIThinking ? 'AI 正在思考，暂时不能悔棋'
+                                    : isPaused ? '对局暂停期间不能悔棋'
+                                        : !canUndo ? '当前规则状态不允许悔棋' : '撤销本方最近一次行动及其后的所有行动';
+        button.disabled = !canUndo;
+        button.title = disabledReason;
+        button.setAttribute('aria-label', `${side === 'red' ? '红方' : '蓝方'}悔棋，剩余 ${state.remaining} 次。${disabledReason}`);
     }
 }
 
@@ -2127,18 +2447,18 @@ function getMatchPersistenceMetadata() {
     };
 }
 
-async function getGameBlob() {
+async function getGameBlob({ silent = false } = {}) {
     const mode = activeModeConfig ? modeRegistry.get(activeModeConfig.modeId) : null;
     if (mode?.capabilities.persistence !== true) {
-        alert('当前模式暂不支持存档。');
+        if (!silent) alert('当前模式暂不支持存档。');
         return null;
     }
     if (isAnimating || isAIThinking) {
-        alert('当前战斗动画或 AI 运算尚未结束，请稍后再保存。');
+        if (!silent) alert('当前战斗动画或 AI 运算尚未结束，请稍后再保存。');
         return null;
     }
     if (gamePhase !== 'playing') {
-        alert('请先完成双方基地选择并正式开始游戏，再进行保存。');
+        if (!silent) alert('请先完成双方基地选择并正式开始游戏，再进行保存。');
         return null;
     }
     const clockSave = getClockSaveData();
@@ -2169,13 +2489,21 @@ async function getGameBlob() {
     return encodeSaveFile(data);
 }
 
-async function saveGame() {
+function setResultSaveStatus(message, state = 'info') {
+    if (!resultSaveStatus) return;
+    resultSaveStatus.textContent = message;
+    resultSaveStatus.dataset.state = state;
+    resultSaveStatus.hidden = !message;
+}
+async function saveGame({ silent = false } = {}) {
     let blob = null;
+    if (silent) setResultSaveStatus('正在准备对局存档…', 'info');
     try {
-        blob = await getGameBlob();
-        if (!blob) return;
-
-        // 方案一：使用现代浏览器 API 弹出系统原生“另存为”对话框
+        blob = await getGameBlob({ silent });
+        if (!blob) {
+            if (silent) setResultSaveStatus('当前对局暂时无法保存。', 'error');
+            return false;
+        }
         if ('showSaveFilePicker' in window) {
             const handle = await window.showSaveFilePicker({
                 suggestedName: 'growth_tree_save.sav',
@@ -2187,22 +2515,32 @@ async function saveGame() {
             const writable = await handle.createWritable();
             await writable.write(blob);
             await writable.close();
-            alert(`✅ 存档已成功保存到：${handle.name}`);
-        } else {
-            // 方案二：浏览器不支持系统弹窗时的兜底下载方案
-            fallbackDownload(blob);
+            if (silent) { setResultSaveStatus(`存档已保存：${handle.name}`, 'success'); audio.play('turn'); }
+            else alert(`✅ 存档已成功保存到：${handle.name}`);
+            return true;
         }
+        fallbackDownload(blob, { silent });
+        if (silent) { setResultSaveStatus('已开始下载 .sav 存档文件。', 'success'); audio.play('turn'); }
+        return true;
     } catch (err) {
-        if (err.name !== 'AbortError') {
-            console.error('保存出错：', err);
-            if (blob) fallbackDownload(blob);
-            else alert('❌ 存档生成失败，请检查控制台报错。');
+        if (err.name === 'AbortError') {
+            if (silent) setResultSaveStatus('', 'info');
+            return false;
         }
+        console.error('保存出错：', err);
+        if (blob) {
+            fallbackDownload(blob, { silent });
+            if (silent) setResultSaveStatus('原生保存不可用，已改为下载 .sav 文件。', 'success');
+            return true;
+        }
+        if (silent) setResultSaveStatus(err?.message || '存档生成失败，请稍后重试。', 'error');
+        else alert('❌ 存档生成失败，请检查控制台报错。');
+        return false;
     }
 }
 
 // 兜底下载方案
-function fallbackDownload(blob) {
+function fallbackDownload(blob, { silent = false } = {}) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -2211,9 +2549,9 @@ function fallbackDownload(blob) {
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    alert('💾 游戏已以 .sav 文件下载，请在浏览器下载文件夹中查找。');
+    if (!silent) alert('💾 游戏已以 .sav 文件下载，请在浏览器下载文件夹中查找。');
+    return true;
 }
-
 async function loadGame() {
     const requestId = ++loadRequestId;
     try {
@@ -2484,7 +2822,7 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
 }
 
 saveBtn.addEventListener('click', saveGame);
-resultSaveBtn?.addEventListener('click', saveGame);
+resultSaveBtn?.addEventListener('click', () => saveGame({ silent: true }));
 loadBtn.addEventListener('click', loadGame);
 redControlSelect.addEventListener('change', syncPlayerSetupFields);
 blueControlSelect.addEventListener('change', syncPlayerSetupFields);
@@ -2519,6 +2857,10 @@ function showAppScreen(screen, { fromHistory = false } = {}) {
     mountThemeToggle();
     if (screen !== 'game') finishPanGesture();
     if (screen !== 'replay') finishReplayPanGesture();
+    if (screen === 'result') {
+        const resultScroll = resultScreen.querySelector('.result-scroll');
+        if (resultScroll) resultScroll.scrollTop = 0;
+    }
     if (screen === 'game') requestAnimationFrame(() => fitGameCanvas());
     if (screen === 'replay' && replaySession) requestAnimationFrame(() => fitReplayCanvas());
     if (screen === 'menu') updateMenuUI();
@@ -3437,9 +3779,11 @@ document.getElementById('tutorial-menu-btn').addEventListener('click', () => {
     tutorialController.open();
 });
 
-resultMenuBtn.addEventListener('click', () => { isPaused = false; showAppScreen('menu'); });
+resultMenuBtn.addEventListener('click', () => { audio.play('resume'); isPaused = false; showAppScreen('menu'); });
 resultRematchBtn.addEventListener('click', () => {
     if (!activeMatchConfig) return;
+    audio.play('growth');
+    lastResultTopologySnapshot = null;
     beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed },
         matchLifecycle.current?.config?.clock ?? null, activeModeConfig);
 });
@@ -3834,6 +4178,8 @@ for (const [button, side] of [[undoRedBtn, 'red'], [undoBlueBtn, 'blue'], [undoP
     button?.addEventListener('click', () => {
         if (!undoMatchAction(side || 'red')) {
             showFeedback('当前无法悔棋：请检查行动记录、冷却状态或对局状态。', 'warning');
+        } else if (button === resultUndoRedBtn || button === resultUndoBlueBtn || button === resultUndoPlayerBtn) {
+            audio.play('pause');
         }
     });
 }
