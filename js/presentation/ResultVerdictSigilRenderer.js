@@ -25,7 +25,8 @@ function makeSideModel(player, side, outcome, winner) {
         nodes,
         branching: branching === null ? 2 : clamp(branching, 1, 4),
         depth: depth === null ? 2 : clamp(depth, 1, 3),
-        terminalCount: nodes === null ? 5 : clamp(nodes, 1, 12),
+        terminalCount: nodes === null ? 5 : clamp(nodes, 0, 12),
+        branchCount: nodes === 0 ? 0 : clamp(Math.min(nodes === null ? 5 : nodes, (branching === null ? 2 : clamp(branching, 1, 4)) * 2), 1, 7),
         active,
         hasData: roots !== null || nodes !== null || branching !== null || depth !== null
     };
@@ -80,7 +81,7 @@ function drawBranch(svg, side, originX, originY, branchIndex, branchCount, opaci
 function drawSide(svg, side, centerX, originY, outcome) {
     const opacity = side.active ? 0.92 : 0.34;
     const rootCount = side.roots ?? 1;
-    const branchCount = clamp(Math.min(side.terminalCount, side.branching * 2), 1, 7);
+    const branchCount = side.branchCount;
     for (let index = 0; index < branchCount; index++) {
         drawBranch(svg, side, centerX, originY - 12, index, branchCount, opacity);
     }
