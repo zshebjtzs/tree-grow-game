@@ -1,10 +1,11 @@
 const NS = 'http://www.w3.org/2000/svg';
 const FACTIONS = Object.freeze({
-    red: Object.freeze({ color: '#D98A62', fill: 'rgba(217,138,98,.14)', dash: '4 3' }),
-    blue: Object.freeze({ color: '#7FA8C9', fill: 'rgba(127,168,201,.12)', dash: '' })
+    red: Object.freeze({ color: '#D98A62', fill: 'rgba(217,138,98,.10)', dash: '4 3' }),
+    blue: Object.freeze({ color: '#7FA8C9', fill: 'rgba(127,168,201,.08)', dash: '' })
 });
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const safeCount = value => Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+const safeCount = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+const MAX_VISIBLE_NODES = 32;
 
 function element(name, attributes = {}) {
     const node = document.createElementNS(NS, name);
@@ -12,107 +13,202 @@ function element(name, attributes = {}) {
     return node;
 }
 
-function makeSideModel(player, side, outcome, winner) {
+function makeSideModel(player, side, winner, outcome, winReason) {
     const roots = safeCount(player?.survivingRoots);
     const nodes = safeCount(player?.survivingNodes);
     const branching = safeCount(player?.maxBranching);
     const depth = safeCount(player?.maxDepth);
-    const hasData = roots !== null || nodes !== null || branching !== null || depth !== null;
+    const hasTerminalData = roots !== null && nodes !== null && roots <= nodes;
     const active = outcome === 'draw' || side === winner;
+    const maxBranching = branching === null ? 2 : clamp(branching, 1, 4);
+    const maxDepth = depth === null ? 2 : clamp(depth, 1, 3);
     return {
-        side,
-        color: FACTIONS[side].color,
-        roots,
-        nodes,
-        branching: branching === null ? 2 : clamp(branching, 1, 4),
-        depth: depth === null ? 2 : clamp(depth, 1, 3),
-        terminalCount: nodes === null ? 5 : clamp(nodes, 0, 12),
-        branchCount: !hasData || nodes === 0 ? 0 : clamp(Math.min(nodes === null ? 1 : nodes, (branching === null ? 1 : clamp(branching, 1, 4)) * 2), 1, 7),
-        active: active && hasData,
-        hasData: roots !== null || nodes !== null || branching !== null || depth !== null
+        side, roots, nodes, branching: maxBranching, depth: maxDepth,
+        active: active && hasTerminalData,
+        hasTerminalData,
+        winner: side === winner,
+        winReason,
+        color: FACTIONS[side].color
     };
 }
 
 /**
- * Build a bounded, deterministic abstract emblem from authoritative result metrics.
- * The returned model describes visual complexity only; it is not a reconstructed map.
+ * Create a deterministic bounded forest. Every returned node corresponds to
+ * one authoritative surviving node; roots are represented exactly once.
  */
+function buildForest(side, seedOffset = 0) {
+    if (!side.hasTerminalData || side.nodes === 0 || side.roots === 0) return [];
+    const visibleCount = Math.min(side.nodes, MAX_VISIBLE_NODES);
+    const rootCount = Math.min(side.roots, visibleCount);
+    const nodes = [];
+    let remaining = visibleCount;
+    const allocations = Array(rootCount).fill(1);
+    remaining -= rootCount;
+    for (let i = 0; i < remaining; i++) allocations[(i + seedOffset) % rootCount]++;
+
+    const rootGap = rootCount > 1 ? 58 / (rootCount - 1) : 0;
+    let globalIndex = 0;
+    for (let rootIndex = 0; rootIndex < rootCount; rootIndex++) {
+        const root = {
+            id: globalIndex++, parent: null, rootIndex, depth: 0,
+            x: 110 + (rootIndex - (rootCount - 1) / 2) * rootGap,
+            y: 112, children: []
+        };
+        const local = [root];
+        nodes.push(root);
+        let cursor = 0;
+        for (let count = 1; count < allocations[rootIndex]; count++) {
+            let parent = local[cursor];
+            while (parent.children.length >= side.branching && cursor < local.length - 1) {
+                parent = local[++cursor];
+            }
+            if (parent.children.length >= side.branching) parent = local[local.length - 1];
+            const child = {
+                id: globalIndex++, parent, rootIndex,
+                depth: Math.min(parent.depth + 1, side.depth),
+                x: 0, y: 0, children: []
+            };
+            parent.children.push(child);
+            local.push(child);
+            nodes.push(child);
+        }
+        const place = (node, level = 0) => {
+            if (!node.parent) return;
+            const siblings = node.parent.children;
+            const index = siblings.indexOf(node);
+            const spread = Math.max(7, 25 / Math.pow(1.45, level));
+            node.x = node.parent.x + (index - (siblings.length - 1) / 2) * spread;
+            node.y = 112 - node.depth * (24 / Math.max(1, side.depth));
+            placeChildren(node);
+        };
+        const placeChildren = node => node.children.forEach(child => place(child, child.depth));
+        placeChildren(root);
+    }
+    return nodes;
+}
+
+function drawTerritory(svg, winner) {
+    const polygons = [
+        { d: 'M 12 94 L 32 28 L 82 18 L 104 66 L 88 126 L 20 126 Z', side: 'red' },
+        { d: 'M 208 94 L 188 28 L 138 18 L 116 66 L 132 126 L 200 126 Z', side: 'blue' },
+        { d: 'M 82 18 L 110 8 L 138 18 L 116 66 L 104 66 Z', side: null }
+    ];
+    for (const polygon of polygons) {
+        const fill = polygon.side ? FACTIONS[polygon.side].fill : 'rgba(198,227,154,.025)';
+        svg.appendChild(element('path', {
+            d: polygon.d, fill, stroke: 'rgba(185,207,185,.12)',
+            'stroke-width': .65, 'stroke-linejoin': 'round'
+        }));
+    }
+    svg.appendChild(element('path', {
+        d: winner === 'red' ? 'M 119 23 Q 104 65 118 112' : winner === 'blue' ? 'M 101 23 Q 116 65 102 112' : 'M 110 22 Q 104 66 110 112',
+        fill: 'none', stroke: 'rgba(214,185,107,.52)', 'stroke-width': .85,
+        'stroke-dasharray': '2 3'
+    }));
+}
+
+function nodeMarker(side, x, y, { root = false, hollow = false, opacity = 1 } = {}) {
+    if (side.side === 'red') {
+        const size = root ? 4.2 : 2.2;
+        return element('path', {
+            d: `M ${x} ${y - size} L ${x + size} ${y} L ${x} ${y + size} L ${x - size} ${y} Z`,
+            fill: hollow ? 'rgba(16,24,20,.82)' : side.color,
+            stroke: side.color, 'stroke-width': root ? 1.2 : .7, opacity
+        });
+    }
+    return element('circle', {
+        cx: x, cy: y, r: root ? 4.1 : 2.3,
+        fill: hollow ? 'rgba(16,24,20,.82)' : side.color,
+        stroke: side.color, 'stroke-width': root ? 1.2 : .8, opacity
+    });
+}
+
+function drawForest(svg, side, winner) {
+    const nodes = buildForest(side, side.side === 'red' ? 0 : 1);
+    if (!nodes.length) return;
+    const opacity = side.winner ? .94 : .32;
+    const rootDirection = side.side === 'red' ? 1 : -1;
+    for (const node of nodes) {
+        if (!node.parent) continue;
+        const parent = node.parent;
+        const dx = node.x - parent.x;
+        const d = `M ${parent.x} ${parent.y} C ${parent.x + dx * .18 + rootDirection * 4} ${parent.y - 8}, ${node.x - dx * .22} ${node.y + 8}, ${node.x} ${node.y}`;
+        svg.appendChild(element('path', {
+            d, fill: 'none', stroke: side.color,
+            'stroke-width': node.depth === 1 ? 1.25 : .9,
+            'stroke-linecap': 'round', opacity,
+            'stroke-dasharray': side.winner ? FACTIONS[side.side].dash : '2 3'
+        }));
+    }
+    for (const node of nodes) {
+        const marker = nodeMarker(side, node.x, node.y, { root: !node.parent, opacity });
+        svg.appendChild(marker);
+        if (!node.parent && side.winner) {
+            svg.appendChild(element('circle', {
+                cx: node.x, cy: node.y, r: 7.2, fill: 'none',
+                stroke: side.color, 'stroke-width': .65, opacity: .55
+            }));
+        }
+    }
+}
+
+function drawBrokenRemnants(svg, side) {
+    // Decorative break symbols communicate destroyed roots; they are not a count.
+    const x = side.side === 'red' ? 145 : 75;
+    for (const offset of [-7, 7]) {
+        const cx = x + offset;
+        svg.appendChild(element('circle', {
+            cx, cy: 111, r: 4.4, fill: 'none', stroke: side.color,
+            'stroke-width': .9, 'stroke-dasharray': '2 2', opacity: .46
+        }));
+        svg.appendChild(element('path', {
+            d: `M ${cx - 5} 104 l 3 3 -2 3 M ${cx + 4} 115 l 3 3`,
+            fill: 'none', stroke: side.color, 'stroke-width': .8, opacity: .52
+        }));
+    }
+}
+
+function drawLivingLoserRoots(svg, side) {
+    if (!side.hasTerminalData || side.roots === 0) return;
+    const count = Math.min(side.roots, 3);
+    for (let i = 0; i < count; i++) {
+        const x = side.side === 'red' ? 28 + i * 13 : 192 - i * 13;
+        svg.appendChild(nodeMarker(side, x, 111, { root: true, hollow: true, opacity: .56 }));
+        svg.appendChild(element('path', {
+            d: side.side === 'red' ? `M ${x} 105 Q ${x + 5} 96 ${x + 9} 91` : `M ${x} 105 Q ${x - 5} 96 ${x - 9} 91`,
+            fill: 'none', stroke: side.color, 'stroke-width': .85,
+            'stroke-dasharray': '2 3', opacity: .32
+        }));
+    }
+}
+
+function drawFrame(svg) {
+    svg.appendChild(element('path', {
+        d: 'M 15 126 H 205 M 16 22 Q 16 14 24 14 H 44 M 176 14 H 196 Q 204 14 204 22',
+        fill: 'none', stroke: 'rgba(198,227,154,.24)', 'stroke-width': .75
+    }));
+    for (const x of [16, 24, 32, 188, 196, 204]) {
+        svg.appendChild(element('path', {
+            d: `M ${x} 123 v 3`, stroke: 'rgba(198,227,154,.28)', 'stroke-width': .7
+        }));
+    }
+}
+
 export function buildVerdictSigilModel(result) {
     if (!result?.players || !['red', 'blue', null].includes(result.winner)) return null;
     const outcome = result.winner === null ? 'draw' : 'decided';
-    const sides = ['red', 'blue'].map(side => makeSideModel(result.players[side], side, outcome, result.winner));
-    if (!sides.some(side => side.hasData)) return null;
+    const sides = ['red', 'blue'].map(side =>
+        makeSideModel(result.players[side], side, result.winner, outcome, result.winReason ?? null));
+    if (!sides.some(side => side.hasTerminalData)) return null;
     return Object.freeze({
-        outcome,
-        winner: result.winner,
-        sides: Object.freeze(sides.map(side => Object.freeze(side)))
+        outcome, winner: result.winner, winReason: result.winReason ?? null,
+        totalTurns: safeCount(result.totalTurns),
+        sides: Object.freeze(sides.map(side => Object.freeze({
+            ...side,
+            visibleNodes: side.hasTerminalData ? Math.min(side.nodes, MAX_VISIBLE_NODES) : null,
+            compressed: side.hasTerminalData && side.nodes > MAX_VISIBLE_NODES
+        })))
     });
-}
-
-function drawBranch(svg, side, originX, originY, branchIndex, branchCount, opacity) {
-    const spread = (branchIndex - (branchCount - 1) / 2) * 19;
-    let x = originX + spread * .24;
-    let y = originY - 18;
-    const points = [{ x: originX, y: originY }, { x, y }];
-    const levels = side.depth;
-    for (let level = 1; level < levels; level++) {
-        const direction = branchIndex % 2 === 0 ? -1 : 1;
-        x += direction * (8 + level * 2) + spread * .08;
-        y -= 18;
-        points.push({ x, y });
-    }
-    const path = element('path', {
-        d: points.map((point, index) => (index ? 'L' : 'M') + point.x.toFixed(1) + ' ' + point.y.toFixed(1)).join(' '),
-        fill: 'none',
-        stroke: side.color,
-        'stroke-width': side.active ? 1.25 : 1,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        'stroke-dasharray': side.active ? FACTIONS[side.side].dash : '3 4',
-        opacity
-    });
-    svg.appendChild(path);
-    const tip = points[points.length - 1];
-    const marker = side.side === 'red'
-        ? element('path', { d: `M ${tip.x} ${tip.y - 3.2} l 3.2 3.2 -3.2 3.2 -3.2 -3.2 Z`, fill: side.active ? side.color : 'none', stroke: side.color, 'stroke-width': 1, opacity })
-        : element('circle', { cx: tip.x, cy: tip.y, r: 3, fill: side.active ? side.color : 'none', stroke: side.color, 'stroke-width': 1, opacity });
-    svg.appendChild(marker);
-}
-
-function drawSide(svg, side, centerX, originY, outcome) {
-    if (!side.hasData) {
-        svg.appendChild(element('circle', {
-            cx: centerX, cy: originY, r: 5, fill: 'none', stroke: side.color,
-            'stroke-width': .8, 'stroke-dasharray': '2 3', opacity: .28
-        }));
-        return;
-    }
-    const opacity = side.active ? 0.92 : 0.34;
-    const rootCount = side.roots ?? 1;
-    const branchCount = side.branchCount;
-    for (let index = 0; index < branchCount; index++) {
-        drawBranch(svg, side, centerX, originY - 12, index, branchCount, opacity);
-    }
-    const root = side.side === 'red'
-        ? element('path', { d: `M ${centerX} ${originY - 5} l 5 5 -5 5 -5 -5 Z`, fill: side.active ? side.color : 'none', stroke: side.color, 'stroke-width': 1.4, opacity })
-        : element('circle', { cx: centerX, cy: originY, r: 5, fill: side.active ? side.color : 'none', stroke: side.color, 'stroke-width': 1.4, opacity });
-    svg.appendChild(root);
-    if (rootCount > 0) {
-        const ringCount = clamp(rootCount, 1, 3);
-        for (let index = 0; index < ringCount; index++) {
-            const radius = 10 + index * 4;
-            svg.appendChild(element('circle', {
-                cx: centerX, cy: originY, r: radius, fill: 'none', stroke: side.color,
-                'stroke-width': .65, opacity: opacity * (1 - index * .18),
-                'stroke-dasharray': side.side === 'red' ? '2 3' : 'none'
-            }));
-        }
-    } else {
-        svg.appendChild(element('path', {
-            d: `M ${centerX - 12} ${originY - 10} L ${centerX - 3} ${originY - 2} M ${centerX + 3} ${originY + 2} L ${centerX + 12} ${originY + 10}`,
-            fill: 'none', stroke: side.color, 'stroke-width': 1.2, 'stroke-dasharray': '2 3', opacity: .55
-        }));
-    }
 }
 
 export function renderVerdictSigil(container, result, { reducedMotion = false } = {}) {
@@ -124,39 +220,39 @@ export function renderVerdictSigil(container, result, { reducedMotion = false } 
         return false;
     }
     const svg = element('svg', {
-        viewBox: '0 0 220 142',
-        role: 'img',
+        viewBox: '0 0 220 142', role: 'img', focusable: 'false',
         'aria-label': model.outcome === 'draw'
-            ? '根据双方结算统计生成的平局图印'
-            : '根据结算统计生成的抽象终局图印，不代表实际拓扑',
-        focusable: 'false'
+            ? '双方共享沙盘上的程序化平局拓扑图印，根与节点数量来自真实结算数据'
+            : '双方共享沙盘上的程序化终局拓扑图印，胜方枝冠完整，败方根系按结算状态收缩或断裂；非精确地图缩略'
     });
-    svg.appendChild(element('path', {
-        d: 'M 18 120 H 202 M 110 10 V 128',
-        fill: 'none', stroke: 'rgba(198,227,154,.12)', 'stroke-width': .7, 'stroke-dasharray': '2 5'
-    }));
-    svg.appendChild(element('path', {
-        d: 'M 24 104 A 86 86 0 0 1 196 104',
-        fill: 'none', stroke: 'rgba(198,227,154,.22)', 'stroke-width': .8
-    }));
+    const title = element('title');
+    title.textContent = '程序化终局拓扑图印';
+    svg.appendChild(title);
+    drawTerritory(svg, model.winner);
     const [red, blue] = model.sides;
     if (model.outcome === 'draw') {
-        drawSide(svg, red, 70, 112, model.outcome);
-        drawSide(svg, blue, 150, 112, model.outcome);
+        drawForest(svg, red, null);
+        drawForest(svg, blue, null);
     } else {
-        const winner = model.winner === 'red' ? red : blue;
         const loser = model.winner === 'red' ? blue : red;
-        drawSide(svg, winner, 110, 112, model.outcome);
-        drawSide(svg, loser, model.winner === 'red' ? 34 : 186, 112, model.outcome);
+        drawForest(svg, model.winner === 'red' ? red : blue, model.winner);
+        if (loser.roots === 0 && loser.hasTerminalData) drawBrokenRemnants(svg, loser);
+        else drawLivingLoserRoots(svg, loser);
     }
+    drawFrame(svg);
     container.appendChild(svg);
     container.hidden = false;
     container.dataset.state = 'sigil';
+    container.title = '由结算指标生成的终局拓扑图印，非精确地图缩略';
+    container.setAttribute('role', 'img');
+    container.setAttribute('aria-label', '程序化终局拓扑图印；真实根数、节点数与回合数，抽象枝条与前线不代表实际地图');
     container.classList.toggle('is-static', reducedMotion);
     if (!reducedMotion) {
         container.classList.remove('is-entering');
         void container.offsetWidth;
         container.classList.add('is-entering');
+    } else {
+        container.classList.remove('is-entering');
     }
     return true;
 }
