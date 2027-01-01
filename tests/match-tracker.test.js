@@ -88,3 +88,45 @@ test('MatchTracker continues to reject unknown victory reasons', () => {
         message: '胜利结果无效'
     });
 });
+
+test('MatchTracker records a Quick sudden-death tiebreak victory', () => {
+    const tracker = new MatchTracker({ mode: 'pvp', startedAt: 1000 });
+    const game = {
+        getPlayerRootNodes: () => [],
+        getAliveNodesByOwner: () => []
+    };
+
+    const result = tracker.finish('blue', 'sudden_death_tiebreak', game, 2000);
+
+    assert.equal(result.winner, 'blue');
+    assert.equal(result.winReason, 'sudden_death_tiebreak');
+    assert.equal(result.events.at(-1).reason, 'sudden_death_tiebreak');
+});
+
+test('MatchTracker records a Quick sudden-death draw without a winner', () => {
+    const tracker = new MatchTracker({ mode: 'pvp', startedAt: 1000 });
+    const game = {
+        getPlayerRootNodes: () => [],
+        getAliveNodesByOwner: () => []
+    };
+
+    const result = tracker.finish(null, 'sudden_death_draw', game, 2000);
+
+    assert.equal(result.winner, null);
+    assert.equal(result.winReason, 'sudden_death_draw');
+    assert.equal(result.events.at(-1).side, null);
+    assert.equal(result.events.at(-1).reason, 'sudden_death_draw');
+});
+
+test('MatchTracker rejects a sudden-death draw that incorrectly names a winner', () => {
+    const tracker = new MatchTracker({ mode: 'pvp', startedAt: 1000 });
+    const game = {
+        getPlayerRootNodes: () => [],
+        getAliveNodesByOwner: () => []
+    };
+
+    assert.throws(() => tracker.finish('red', 'sudden_death_draw', game, 2000), {
+        name: 'TypeError',
+        message: '胜利结果无效'
+    });
+});
