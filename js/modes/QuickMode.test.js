@@ -26,7 +26,7 @@ test('Quick mode registers its own AI provider and shared clock capability', () 
     assert.equal(mode.id, 'quick');
     assert.equal(mode.name, '快攻模式');
     assert.equal(mode.rulesetId, 'quick');
-    assert.equal(mode.rulesVersion, 1);
+    assert.equal(mode.rulesVersion, 2);
     assert.equal(mode.aiProviderId, 'quick-search');
     assert.equal(mode.capabilities.clock, true);
     assert.equal(mode.capabilities.maxAISides, 1);

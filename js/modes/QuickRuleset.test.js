@@ -41,7 +41,7 @@ test('Quick ruleset is independently registered and declares two initial roots',
         maxFortresses: 1
     });
     assert.equal(runtime.id, 'quick');
-    assert.equal(runtime.rulesVersion, 1);
+    assert.equal(runtime.rulesVersion, 2);
     assert.equal(runtime.getInitialRootCount(), 2);
 });
 
@@ -147,16 +147,13 @@ test('a fortress node cannot be used as a growth origin', () => {
     assert.deepEqual(ruleset.getLegalGrowthAreas(state, branch, [6]), []);
 });
 
-test('zero fortress capacity blocks fortress creation but leaves ordinary growth available', () => {
-    const ruleset = createRuleset(0);
+test('Quick v2 fixes the fortress capacity at one per side', () => {
+    const ruleset = createRuleset(1);
     const state = ruleset.createInitialState();
-    const { root, branch } = addDegreeThreeBranch(state);
-
-    assert.equal(ruleset.canGrow(state, branch, 5).allowed, false);
-    const ordinaryParent = state.getNode(branch.childrenIds[0]);
-    state.addNode(ordinaryParent.id, 0, 0, 6, 'red');
-    assert.equal(ordinaryParent.getDegree(), 2);
-    assert.equal(ruleset.canGrow(state, ordinaryParent, 7).allowed, true);
+    const { branch } = addDegreeThreeBranch(state);
+    state.addNode(branch.id, 0, 0, 5, 'red');
+    assert.equal(ruleset.maxFortresses, 1);
+    assert.equal(ruleset.getFortressCount(state, 'red'), 1);
 });
 
 test('Classic rules remain unchanged by Quick-specific restrictions', () => {

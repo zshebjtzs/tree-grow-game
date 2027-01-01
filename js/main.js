@@ -1703,6 +1703,15 @@ function performTurnSwitch() {
         ruleset.completePlayerTurn(game, game.currentTurn);
     }
     const turnResult = ruleset.advanceTurn(game);
+    // Rulesets may settle a round-level objective while advancing the turn.
+    // Resolve that terminal result before starting clocks or scheduling AI.
+    const postTurnVictory = ruleset.getVictoryResult(game);
+    if (postTurnVictory) {
+        finishMatch(postTurnVictory.winner, postTurnVictory.reason);
+        updateUI();
+        renderGame();
+        return;
+    }
     matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
     decisionClock?.startTurn(game.currentTurn);
     if (turnResult.unfrozenNodeIds.length > 0) {

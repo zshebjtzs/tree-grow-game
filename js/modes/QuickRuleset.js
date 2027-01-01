@@ -82,6 +82,7 @@ export class QuickRuleset extends ClassicRuleset {
         this.id = 'quick';
         this.rulesVersion = 1;
         this.areaCount = config.areaCount;
+        this.mapManager = options.mapManager;
         this.maxFortresses = config.maxFortresses;
         this.initialRootCount = 2;
         this.allowRootRegrowth = options.allowRootRegrowth === true;
