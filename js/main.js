@@ -1352,7 +1352,23 @@ function renderMatchResult(matchResult) {
         const redNodes = Number.isSafeInteger(redStats?.survivingNodes) ? redStats.survivingNodes : '—';
         const blueNodes = Number.isSafeInteger(blueStats?.survivingNodes) ? blueStats.survivingNodes : '—';
         const turns = Number.isSafeInteger(result.totalTurns) ? result.totalTurns : '—';
-        resultTopologyCount.textContent = `RED ROOT ${redRoots} · NODE ${redNodes}\nBLUE ROOT ${blueRoots} · NODE ${blueNodes} · TURN ${turns}`;
+        resultTopologyCount.replaceChildren();
+        const appendSigilLabel = (side, text) => {
+            const line = document.createElement('span');
+            line.className = 'result-sigil-line';
+            line.dataset.side = side;
+            const symbol = document.createElement('i');
+            symbol.className = 'result-sigil-symbol';
+            symbol.setAttribute('aria-hidden', 'true');
+            const label = document.createElement('span');
+            label.textContent = text;
+            line.append(symbol, label);
+            resultTopologyCount.appendChild(line);
+        };
+        appendSigilLabel('red', `RED ROOT ${redRoots} · NODE ${redNodes}`);
+        appendSigilLabel('blue', `BLUE ROOT ${blueRoots} · NODE ${blueNodes} · TURN ${turns}`);
+        resultTopologyCount.setAttribute('aria-label',
+            `红方根节点 ${redRoots}，节点 ${redNodes}；蓝方根节点 ${blueRoots}，节点 ${blueNodes}；回合 ${turns}`);
         resultTopologyCount.title = '根数、节点数与回合数来自真实结算数据；枝条、领地与前线为程序化示意';
         resultTopologyCount.dataset.state = 'sigil';
     }
