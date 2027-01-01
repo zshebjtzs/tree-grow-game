@@ -7,16 +7,16 @@ import { QuickRuleset, QuickRuleEngine } from '../modes/QuickRuleset.js';
  * beacon control and round settlement.
  */
 export class QuickAIAdapter extends TreeGrowAIAdapter {
-    constructor({ adjacency, areaCenters, profile, rulesetConfig = {} } = {}) {
-        this.legacyMode = Number.isSafeInteger(arguments[0]?.maxFortresses);
+    constructor({ adjacency, areaCenters, profile, rulesetConfig = {}, maxFortresses } = {}) {
+        const legacyMode = Number.isSafeInteger(maxFortresses);
         if (!Array.isArray(areaCenters) || areaCenters.length < 1 ||
             (!this.legacyMode && (areaCenters.length < 24 || areaCenters.length > 40))) {
             throw new TypeError('Quick v2 AI requires 24–40 area centers');
         }
         super({ adjacency, areaCenters, profile });
+        this.legacyMode = legacyMode;
         if (this.legacyMode) {
-            this.ruleEngine = new QuickRuleEngine({ adjacency: this.adjacency },
-                arguments[0].maxFortresses);
+            this.ruleEngine = new QuickRuleEngine({ adjacency: this.adjacency }, maxFortresses);
             this.mapAreas = null;
             this.quickRuleset = null;
             return;
