@@ -5,6 +5,7 @@ import { GameState } from '../game/GameState.js';
 import { MatchHistory } from '../game/MatchHistory.js';
 import { ReplaySession } from './ReplaySession.js';
 import { formatReplayEvent } from './ReplayFormatter.js';
+import { DEFAULT_REPLAY_VALIDATORS } from './ReplayValidatorRegistry.js';
 import { createQuickTopologyState } from '../modes/QuickTopologyState.js';
 import { QuickReplayValidator, readQuickConfig } from './QuickReplayValidator.js';
 
@@ -118,4 +119,16 @@ test('Quick v2 rule events are preserved in the replay timeline and formatted', 
     assert.equal(event.type, 'beacon-captured');
     assert.equal(event.source, 'quick');
     assert.match(formatReplayEvent(event).title, /夺取信标/);
+});
+
+test('Quick replay registry keeps v1 history and adds v2 without fallback', () => {
+    assert.equal(DEFAULT_REPLAY_VALIDATORS.isSupported({
+        modeId: 'quick', rulesetId: 'quick', rulesVersion: 1
+    }), true);
+    assert.equal(DEFAULT_REPLAY_VALIDATORS.isSupported({
+        modeId: 'quick', rulesetId: 'quick', rulesVersion: 2
+    }), true);
+    assert.equal(DEFAULT_REPLAY_VALIDATORS.isSupported({
+        modeId: 'quick', rulesetId: 'quick', rulesVersion: 3
+    }), false);
 });
