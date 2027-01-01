@@ -103,12 +103,17 @@ jobs:
         shell: pwsh
         run: |
           $exe = Join-Path $env:GITHUB_WORKSPACE "release/TreeGrow/TreeGrow.exe"
+          $smokeLog = Join-Path $env:TEMP "TreeGrow-smoke-test.log"
+          Remove-Item $smokeLog -Force -ErrorAction SilentlyContinue
           $process = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -WindowStyle Hidden
           if (-not $process.WaitForExit(60000)) {
             Stop-Process -Id $process.Id -Force
             throw "WebView2 runtime smoke test timed out after 60 seconds."
           }
           if ($process.ExitCode -ne 0) {
+            if (Test-Path $smokeLog) {
+              Get-Content $smokeLog | ForEach-Object { Write-Host "Smoke test diagnostic: $_" }
+            }
             throw "WebView2 page/AI Worker smoke test failed with exit code $($process.ExitCode)."
           }
           Write-Host "WebView2 loaded the game page and executed the bundled module AI Worker."

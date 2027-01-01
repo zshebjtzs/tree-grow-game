@@ -4,6 +4,7 @@
 
 #include <cwchar>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 using Microsoft::WRL::Callback;
@@ -32,10 +33,22 @@ void CompleteSmokeTest(HWND hwnd, bool success) {
     PostMessageW(hwnd, kSmokeTestFinishedMessage, success ? 1 : 0, 0);
 }
 
+void WriteSmokeDiagnostic(const std::wstring& message) {
+    if (!g_smoke_test) return;
+    OutputDebugStringW(message.c_str());
+    OutputDebugStringW(L"\n");
+    try {
+        const auto log_path = std::filesystem::temp_directory_path() / L"TreeGrow-smoke-test.log";
+        std::wofstream log(log_path, std::ios::app);
+        if (log) log << message << L'\n';
+    } catch (...) {
+        // Diagnostics must never prevent the smoke test from terminating.
+    }
+}
+
 void ReportError(HWND hwnd, const wchar_t* message) {
     if (g_smoke_test) {
-        OutputDebugStringW(message);
-        OutputDebugStringW(L"\n");
+        WriteSmokeDiagnostic(message);
         CompleteSmokeTest(hwnd, false);
     } else {
         MessageBoxW(hwnd, message, L"Tree Grow Game", MB_OK | MB_ICONERROR);
@@ -112,22 +125,25 @@ void StartRuntimeSmokeTest(HWND hwnd) {
         L"var worker=new Worker('" + worker_url + L"',{type:'module'});"
         L"var finished=false;var progressCount=0;"
         L"var timer=setTimeout(function(){if(!finished){finished=true;worker.terminate();"
-        L"window.chrome.webview.postMessage('TG_SMOKE_FAIL');}},12000);"
-        L"worker.onerror=function(){if(!finished){finished=true;clearTimeout(timer);"
-        L"worker.terminate();window.chrome.webview.postMessage('TG_SMOKE_FAIL');}};"
+        L"window.chrome.webview.postMessage('TG_SMOKE_FAIL: AI Worker timed out after 12 seconds');}},12000);"
+        L"worker.onerror=function(event){if(!finished){finished=true;clearTimeout(timer);"
+        L"worker.terminate();window.chrome.webview.postMessage('TG_SMOKE_FAIL: AI Worker runtime error: '+"
+        L"(event&&event.message?event.message:'unknown error'));}};"
         L"worker.onmessage=function(event){var data=event.data;if(data&&data.type==='progress'){progressCount++;return;}"
         L"if(!finished){finished=true;clearTimeout(timer);"
+        L"if(data&&data.error){worker.terminate();window.chrome.webview.postMessage('TG_SMOKE_FAIL: AI Worker error: '+String(data.error));return;}"
         L"var ok=!!data&&data.type==='decision'&&data.requestId===1&&!data.error&&"
         L"data.parentNodeId===2&&data.targetAreaId===6&&!!data.explanation&&progressCount>0;"
-        L"worker.terminate();window.chrome.webview.postMessage(ok?'TG_SMOKE_OK':'TG_SMOKE_FAIL');}};"
-        L"worker.postMessage({requestId:1,gameStateData:{nodes:["
+        L"worker.terminate();window.chrome.webview.postMessage(ok?'TG_SMOKE_OK':'TG_SMOKE_FAIL: unexpected AI Worker response');}};"
+        L"worker.postMessage({protocolVersion:1,requestId:1,sessionId:'desktop-smoke-test',"
+        L"modeId:'classic',rulesetId:'classic',aiProviderId:'classic-search',gameStateData:{nodes:["
         L"{id:1,x:50,y:0,owner:'red',parentId:null,childrenIds:[],isRoot:true,isDestroyed:false,isFrozen:false,areaId:6},"
         L"{id:2,x:40,y:0,owner:'blue',parentId:null,childrenIds:[],isRoot:true,isDestroyed:false,isFrozen:false,areaId:5}],"
         L"currentTurn:'blue',nodeIdCounter:2,isGameOver:false},"
         L"adjacency:{1:[2],2:[1,3],3:[2,4],4:[3,5],5:[4,6],6:[5]},"
         L"areaCenters:[[0,0],[10,0],[20,0],[30,0],[40,0],[50,0]],"
         L"difficulty:'hard',playerSide:'blue',redBaseId:6,blueBaseId:1});return 'worker-started';"
-        L"}catch(error){window.chrome.webview.postMessage('TG_SMOKE_FAIL');return String(error);}"
+        L"}catch(error){window.chrome.webview.postMessage('TG_SMOKE_FAIL: '+String(error));return String(error);}"
         L"})();";
 
     SetTimer(hwnd, kSmokeTestTimeoutTimer, 20000, nullptr);
@@ -279,6 +295,10 @@ void InitializeWebView(HWND hwnd) {
                                                 if (message == L"\"TG_SMOKE_OK\"") {
                                                     CompleteSmokeTest(hwnd, true);
                                                 } else if (message == L"\"TG_SMOKE_FAIL\"") {
+                                                    WriteSmokeDiagnostic(L"Smoke test failed: AI Worker returned an unexpected response.");
+                                                    CompleteSmokeTest(hwnd, false);
+                                                } else if (message.rfind(L"\"TG_SMOKE_FAIL: ", 0) == 0) {
+                                                    WriteSmokeDiagnostic(message);
                                                     CompleteSmokeTest(hwnd, false);
                                                 }
                                             }
