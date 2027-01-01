@@ -67,7 +67,7 @@ DEFAULT_REPLAY_VALIDATORS.register({
 DEFAULT_REPLAY_VALIDATORS.register({
     modeId: 'quick',
     rulesetId: 'quick',
-    supportedVersions: [1],
+    supportedVersions: [1, 2],
     validate: options => QuickReplayValidator.validate(options)
 });
 
