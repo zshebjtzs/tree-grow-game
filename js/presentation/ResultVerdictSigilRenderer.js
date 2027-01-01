@@ -48,7 +48,7 @@ function buildForest(side, seedOffset = 0) {
     remaining -= rootCount;
     for (let i = 0; i < remaining; i++) allocations[(i + seedOffset) % rootCount]++;
 
-    const rootGap = rootCount > 1 ? 58 / (rootCount - 1) : 0;
+    const rootGap = rootCount > 1 ? 44 / (rootCount - 1) : 0;
     let globalIndex = 0;
     for (let rootIndex = 0; rootIndex < rootCount; rootIndex++) {
         const root = {
@@ -71,16 +71,19 @@ function buildForest(side, seedOffset = 0) {
             local.push(child);
             nodes.push(child);
         }
-        const place = (node, level = 0) => {
-            if (!node.parent) return;
+        const placeChildren = node => node.children.forEach(child => place(child));
+        const place = node => {
             const siblings = node.parent.children;
             const index = siblings.indexOf(node);
-            const spread = Math.max(7, 25 / Math.pow(1.45, level));
-            node.x = node.parent.x + (index - (siblings.length - 1) / 2) * spread + (side.side === 'red' ? 1 : -1) * 4;
-            node.y = 112 - node.depth * (24 / Math.max(1, side.depth));
+            const spread = Math.max(4.5, 15 / Math.pow(1.5, node.depth - 1));
+            node.x = node.parent.x +
+                (index - (siblings.length - 1) / 2) * spread +
+                (side.side === 'red' ? 1 : -1) * 1.5;
+            // Keep a fixed root-to-first-tier gap; deeper tiers climb in
+            // measured steps instead of compressing when maxDepth increases.
+            node.y = 88 - (node.depth - 1) * 18;
             placeChildren(node);
         };
-        const placeChildren = node => node.children.forEach(child => place(child, child.depth));
         placeChildren(root);
     }
     return nodes;
@@ -152,19 +155,21 @@ function drawForest(svg, side) {
 }
 
 function drawBrokenRemnants(svg, side) {
-    // Decorative break symbols communicate destroyed roots; they are not a count.
-    const x = side.side === 'red' ? 145 : 75;
-    for (const offset of [-7, 7]) {
-        const cx = x + offset;
-        svg.appendChild(element('circle', {
-            cx, cy: 111, r: 4.4, fill: 'none', stroke: side.color,
-            'stroke-width': .9, 'stroke-dasharray': '2 2', opacity: .46
-        }));
-        svg.appendChild(element('path', {
-            d: `M ${cx - 5} 104 l 3 3 -2 3 M ${cx + 4} 115 l 3 3`,
-            fill: 'none', stroke: side.color, 'stroke-width': .8, opacity: .52
-        }));
-    }
+    // One detached, hollow faction marker: symbolic only, never a survivor count.
+    const x = side.side === 'red' ? 24 : 196;
+    const y = 112;
+    svg.appendChild(nodeMarker(side, x, y, { root: true, hollow: true, opacity: .82 }));
+    svg.appendChild(element('path', {
+        d: side.side === 'red'
+            ? `M ${x + 5} 108 Q ${x + 11} 101 ${x + 15} 96`
+            : `M ${x - 5} 108 Q ${x - 11} 101 ${x - 15} 96`,
+        fill: 'none', stroke: side.color, 'stroke-width': 1,
+        'stroke-dasharray': '2 2', opacity: .72, 'stroke-linecap': 'round'
+    }));
+    svg.appendChild(element('path', {
+        d: `M ${x - 2.5} ${y - 2.5} l 5 5`,
+        fill: 'none', stroke: side.color, 'stroke-width': .9, opacity: .85
+    }));
 }
 
 function drawLivingLoserRoots(svg, side) {
@@ -210,6 +215,26 @@ export function buildVerdictSigilModel(result) {
             compressed: side.hasTerminalData && (side.nodes > MAX_VISIBLE_NODES || side.roots > MAX_VISIBLE_ROOTS || buildForest(side, side.side === 'red' ? 0 : 1).length < side.nodes)
         })))
     });
+}
+
+/**
+ * Expose the bounded deterministic layout as plain data for regression tests.
+ * Coordinates are presentation-only and never feed back into match state.
+ */
+export function buildVerdictSigilForestLayout(result, sideName) {
+    if (!['red', 'blue'].includes(sideName)) return [];
+    const model = buildVerdictSigilModel(result);
+    if (!model) return [];
+    const side = model.sides.find(entry => entry.side === sideName);
+    if (!side) return [];
+    return Object.freeze(buildForest(side, sideName === 'red' ? 0 : 1).map(node => Object.freeze({
+        id: node.id,
+        parentId: node.parent?.id ?? null,
+        rootIndex: node.rootIndex,
+        depth: node.depth,
+        x: node.x,
+        y: node.y
+    })));
 }
 
 export function renderVerdictSigil(container, result, { reducedMotion = false } = {}) {
