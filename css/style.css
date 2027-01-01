@@ -1325,3 +1325,14 @@ html[data-theme="light"] .frontier-decision-clock[data-urgent="true"]{color:#a94
 @media(prefers-reduced-motion:reduce){
     .result-compare-meter .meter-red,.result-compare-meter .meter-blue,.result-compare-meter .split-marker{transition:none}
 }
+
+.result-compare-meter .meter-endpoint{
+    position:absolute;z-index:2;top:50%;width:5px;height:5px;pointer-events:none;
+    transform:translateY(-50%);
+}
+.result-compare-meter .meter-endpoint-red{
+    left:-1px;background:var(--faction-red);transform:translateY(-50%) rotate(45deg);
+}
+.result-compare-meter .meter-endpoint-blue{
+    right:-1px;border:1px solid var(--faction-blue);border-radius:50%;background:transparent;
+}
