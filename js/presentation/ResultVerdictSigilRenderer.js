@@ -6,6 +6,7 @@ const FACTIONS = Object.freeze({
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const safeCount = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
 const MAX_VISIBLE_NODES = 32;
+const MAX_VISIBLE_ROOTS = 6;
 
 function element(name, attributes = {}) {
     const node = document.createElementNS(NS, name);
@@ -38,8 +39,9 @@ function makeSideModel(player, side, winner, outcome, winReason) {
  */
 function buildForest(side, seedOffset = 0) {
     if (!side.hasTerminalData || side.nodes === 0 || side.roots === 0) return [];
-    const visibleCount = Math.min(side.nodes, MAX_VISIBLE_NODES);
-    const rootCount = Math.min(side.roots, visibleCount);
+    const rootCount = Math.min(side.roots, MAX_VISIBLE_ROOTS, side.nodes);
+    const capacity = rootCount * Array.from({ length: side.depth + 1 }, (_, level) => Math.pow(side.branching, level)).reduce((sum, value) => sum + value, 0);
+    const visibleCount = Math.min(side.nodes, MAX_VISIBLE_NODES, capacity);
     const nodes = [];
     let remaining = visibleCount;
     const allocations = Array(rootCount).fill(1);
@@ -51,7 +53,7 @@ function buildForest(side, seedOffset = 0) {
     for (let rootIndex = 0; rootIndex < rootCount; rootIndex++) {
         const root = {
             id: globalIndex++, parent: null, rootIndex, depth: 0,
-            x: 110 + (rootIndex - (rootCount - 1) / 2) * rootGap,
+            x: (side.side === 'red' ? 64 : 156) + (rootIndex - (rootCount - 1) / 2) * rootGap,
             y: 112, children: []
         };
         const local = [root];
@@ -77,7 +79,7 @@ function buildForest(side, seedOffset = 0) {
             const siblings = node.parent.children;
             const index = siblings.indexOf(node);
             const spread = Math.max(7, 25 / Math.pow(1.45, level));
-            node.x = node.parent.x + (index - (siblings.length - 1) / 2) * spread;
+            node.x = node.parent.x + (index - (siblings.length - 1) / 2) * spread + (side.side === 'red' ? 1 : -1) * 4;
             node.y = 112 - node.depth * (24 / Math.max(1, side.depth));
             placeChildren(node);
         };
@@ -205,8 +207,9 @@ export function buildVerdictSigilModel(result) {
         totalTurns: safeCount(result.totalTurns),
         sides: Object.freeze(sides.map(side => Object.freeze({
             ...side,
-            visibleNodes: side.hasTerminalData ? Math.min(side.nodes, MAX_VISIBLE_NODES) : null,
-            compressed: side.hasTerminalData && side.nodes > MAX_VISIBLE_NODES
+            visibleNodes: side.hasTerminalData ? buildForest(side, side.side === 'red' ? 0 : 1).length : null,
+            visibleRoots: side.hasTerminalData ? Math.min(side.roots, MAX_VISIBLE_ROOTS, side.nodes) : null,
+            compressed: side.hasTerminalData && (side.nodes > MAX_VISIBLE_NODES || side.roots > MAX_VISIBLE_ROOTS || buildForest(side, side.side === 'red' ? 0 : 1).length < side.nodes)
         })))
     });
 }
