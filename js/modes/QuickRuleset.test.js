@@ -46,7 +46,7 @@ test('Quick ruleset is independently registered and declares two initial roots',
     assert.equal(runtime.getInitialRootCount(), 2);
 });
 
-test('fortress upper limit follows floor(sqrt(N / 10))', () => {
+test('legacy fortress helper remains available for v1 replay validation', () => {
     assert.equal(getQuickFortressLimit(2), 0);
     assert.equal(getQuickFortressLimit(10), 1);
     assert.equal(getQuickFortressLimit(40), 2);
@@ -55,12 +55,9 @@ test('fortress upper limit follows floor(sqrt(N / 10))', () => {
 });
 
 test('Quick configuration rejects values outside the map-derived range', () => {
-    assert.throws(() => createRuleset(2, 10), RangeError);
-    assert.throws(() => createRuleset(-1, 20), RangeError);
-    assert.throws(() => new QuickRuleset({
-        mapManager: { adjacency },
-        maxFortresses: 0
-    }), TypeError);
+    assert.equal(createRuleset(2, 10).maxFortresses, 1);
+    assert.equal(createRuleset(-1, 20).maxFortresses, 1);
+    assert.throws(() => new QuickRuleset({ mapManager: { adjacency } }), TypeError);
 });
 
 test('each side can place at most two roots', () => {

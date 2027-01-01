@@ -1,78 +1,71 @@
 import { RuleEngine } from '../game/RuleEngine.js';
 import { executeGrowthAction } from '../game/GrowthActionService.js';
 import { ClassicRuleset } from './ClassicRuleset.js';
+import {
+    QUICK_DEFAULTS, QUICK_RULES_VERSION, createQuickTopologyState,
+    getQuickBudgetConfig, validateQuickTopologyState
+} from './QuickTopologyState.js';
+import {
+    activateDueQuickBeacons, selectQuickBeaconCandidates, settleQuickRound
+} from './QuickBeaconSystem.js';
 
 export function getQuickFortressLimit(areaCount) {
-    if (!Number.isSafeInteger(areaCount) || areaCount < 1) {
-        throw new TypeError('Quick mode areaCount must be a positive safe integer');
-    }
+    if (!Number.isSafeInteger(areaCount) || areaCount < 1) throw new TypeError('Quick mode areaCount must be a positive safe integer');
     return Math.floor(Math.sqrt(areaCount / 10));
 }
 
-function validateQuickConfig({ mapManager, areaCount, maxFortresses }) {
-    if (!mapManager || typeof mapManager !== 'object') {
-        throw new TypeError('QuickRuleset requires a map manager');
+function validateQuickConfig({ mapManager, areaCount }) {
+    if (!mapManager || typeof mapManager !== 'object' || !Array.isArray(mapManager.areas)) {
+        throw new TypeError('QuickRuleset requires a map manager with areas');
     }
-    const resolvedAreaCount = areaCount ?? mapManager.areas?.length;
-    const upperLimit = getQuickFortressLimit(resolvedAreaCount);
-    if (!Number.isSafeInteger(maxFortresses) || maxFortresses < 0 || maxFortresses > upperLimit) {
-        throw new RangeError(`maxFortresses must be an integer between 0 and ${upperLimit}`);
+    const resolvedAreaCount = areaCount ?? mapManager.areas.length;
+    if (mapManager.areas.length !== resolvedAreaCount || resolvedAreaCount < QUICK_DEFAULTS.beaconCount) {
+        throw new RangeError('Quick v2 requires at least three map areas and a matching areaCount');
     }
-    return { areaCount: resolvedAreaCount, maxFortresses };
+    getQuickBudgetConfig(resolvedAreaCount);
+    return { areaCount: resolvedAreaCount };
 }
 
-/**
- * Quick's rules are Classic rules plus its fortress-specific growth limits.
- * The underlying RuleEngine remains shared and unchanged, so Classic behavior
- * is not affected by this mode.
- */
+/** Shared graph legality with Quick-specific budget and fortress constraints. */
 export class QuickRuleEngine extends RuleEngine {
-    constructor(mapManager, maxFortresses, { allowRootRegrowth = false } = {}) {
+    constructor(mapManager, maxFortresses = QUICK_DEFAULTS.fortressLimit) {
         super(mapManager);
         this.maxFortresses = maxFortresses;
-        this.allowRootRegrowth = allowRootRegrowth === true;
     }
 
     getFortressCount(gameState, owner) {
-        return gameState.getAliveNodesByOwner(owner)
-            .filter(node => node.getDegree() >= 4).length;
+        return gameState.getAliveNodesByOwner(owner).filter(node => node.getDegree() >= 4).length;
     }
 
     canGrow(gameState, parentNode, childAreaId, options = {}) {
-        if (!gameState || !parentNode) {
-            return { allowed: false, reason: '生长起点不存在' };
-        }
-
+        if (!gameState || !parentNode) return { allowed: false, reason: '生长起点不存在' };
         const canonicalParent = gameState.getNode(parentNode.id);
         if (!canonicalParent || canonicalParent !== parentNode) {
             return super.canGrow(gameState, parentNode, childAreaId, options);
         }
+        const quick = gameState.quickState;
+        if (quick?.phase === 'deploy') return { allowed: false, reason: '双方根节点部署完成前不能生长' };
+        if (canonicalParent.getDegree() >= 4) return { allowed: false, reason: '快攻模式下堡垒节点不能继续生长' };
 
-        if (canonicalParent.getDegree() >= 4) {
-            return { allowed: false, reason: '快攻模式下堡垒节点不能继续生长' };
+        const targetEnemy = gameState.getAliveNodes().some(node =>
+            node.owner !== canonicalParent.owner && node.areaId === childAreaId
+        );
+        const cost = targetEnemy ? 0 : (!canonicalParent.isRoot && canonicalParent.getDegree() === 3 ? 10 : 6);
+        if (quick && quick.budgets[canonicalParent.owner].current < cost) {
+            return { allowed: false, reason: '拓扑预算不足，无法执行该次生长' };
         }
 
-        const baseResult = super.canGrow(gameState, canonicalParent, childAreaId, options);
-        if (!baseResult.allowed) return baseResult;
-
-        // A non-root node with degree 3 becomes a fortress when it gains
-        // one more connection. Count live fortresses per owner, not globally.
-        if (!canonicalParent.isRoot &&
-            canonicalParent.getDegree() === 3 &&
+        const result = super.canGrow(gameState, canonicalParent, childAreaId, options);
+        if (!result.allowed) return result;
+        if (!targetEnemy && !canonicalParent.isRoot && canonicalParent.getDegree() === 3 &&
             this.getFortressCount(gameState, canonicalParent.owner) >= this.maxFortresses) {
             return { allowed: false, reason: '已达到快攻模式堡垒数量上限' };
         }
-
-        return baseResult;
+        const beacon = quick?.beacons.find(item => item.status === 'active' && item.areaId === childAreaId);
+        return { ...result, budgetCost: cost, beaconId: beacon?.id ?? null };
     }
 }
 
-/**
- * Quick ruleset runtime.
- *
- * It reuses Classic state, combat, turn, and victory behavior while replacing
- * only the authoritative growth validation with Quick-specific constraints.
- */
 export class QuickRuleset extends ClassicRuleset {
     #quickRuleEngine;
 
@@ -80,30 +73,40 @@ export class QuickRuleset extends ClassicRuleset {
         const config = validateQuickConfig(options);
         super({ mapManager: options.mapManager });
         this.id = 'quick';
-        this.rulesVersion = 1;
+        this.rulesVersion = QUICK_RULES_VERSION;
         this.areaCount = config.areaCount;
         this.mapManager = options.mapManager;
-        this.maxFortresses = config.maxFortresses;
-        this.initialRootCount = 2;
-        this.allowRootRegrowth = options.allowRootRegrowth === true;
-        this.#quickRuleEngine = new QuickRuleEngine(options.mapManager, config.maxFortresses, {
-            allowRootRegrowth: this.allowRootRegrowth
-        });
+        this.beaconSeed = Number.isSafeInteger(options.seed) ? options.seed : 0;
+        this.maxFortresses = QUICK_DEFAULTS.fortressLimit;
+        this.initialRootCount = QUICK_DEFAULTS.rootCount;
+        this.#quickRuleEngine = new QuickRuleEngine(options.mapManager, this.maxFortresses);
     }
 
-    get adjacency() {
-        return this.#quickRuleEngine.adjacency;
+    get adjacency() { return this.#quickRuleEngine.adjacency; }
+    getInitialRootCount() { return this.initialRootCount; }
+    #mapAreas() { return this.mapManager.areas; }
+
+    #quickState(gameState) {
+        if (!gameState?.quickState) throw new TypeError('Quick v2 GameState is missing topology state');
+        return validateQuickTopologyState(gameState.quickState, this.areaCount);
     }
 
-    getInitialRootCount() {
-        return this.initialRootCount;
+    createInitialState() {
+        const state = super.createInitialState();
+        const candidates = selectQuickBeaconCandidates(this.mapManager, QUICK_DEFAULTS.beaconCount, this.beaconSeed);
+        state.quickState = createQuickTopologyState(this.areaCount, candidates);
+        return state;
+    }
+
+    restoreState(snapshot) {
+        const state = super.restoreState(snapshot);
+        this.#quickState(state);
+        return state;
     }
 
     getFortressCount(gameState, owner) {
         if (!gameState || typeof gameState.getAliveNodesByOwner !== 'function' ||
-            !['red', 'blue'].includes(owner)) {
-            throw new TypeError('Fortress count requires a GameState and valid side');
-        }
+            !['red', 'blue'].includes(owner)) throw new TypeError('Fortress count requires a GameState and valid side');
         return this.#quickRuleEngine.getFortressCount(gameState, owner);
     }
 
@@ -113,34 +116,131 @@ export class QuickRuleset extends ClassicRuleset {
     }
 
     canGrow(gameState, parentNode, targetAreaId, options = {}) {
-        if (!gameState || !parentNode) {
-            return { allowed: false, reason: '生长起点不存在' };
-        }
-        const canonicalParent = gameState.getNode(parentNode.id);
-        return this.#quickRuleEngine.canGrow(gameState, canonicalParent, targetAreaId, options);
+        if (!gameState || !parentNode) return { allowed: false, reason: '生长起点不存在' };
+        return this.#quickRuleEngine.canGrow(gameState, gameState.getNode(parentNode.id), targetAreaId, options);
+    }
+
+    #spendBudget(state, side, amount, reason) {
+        const budget = state.budgets[side];
+        budget.current -= amount;
+        budget.spent += amount;
+        state.statistics.budgetSpent[side] += amount;
+        state.eventLog.push({ type: 'budget-spent', round: state.round, side, amount, reason });
+    }
+
+    #gainBudget(state, side, amount, reason) {
+        const budget = state.budgets[side];
+        const actual = Math.min(amount, budget.maximum - budget.current);
+        budget.current += actual;
+        budget.gained += actual;
+        budget.peak = Math.max(budget.peak, budget.current);
+        state.statistics.budgetGained[side] += actual;
+        state.eventLog.push({ type: 'budget-gained', round: state.round, side, amount: actual, reason });
+        return actual;
     }
 
     executeGrowthAction(options) {
-        return executeGrowthAction({
-            ...options,
-            ruleEngine: this.#quickRuleEngine
+        const state = this.#quickState(options.gameState);
+        const parent = options.gameState.getNode(options.parentNodeId);
+        if (!parent) return { ok: false, reason: '生长起点不存在' };
+        if (state.phase === 'deploy') return { ok: false, reason: '双方根节点部署完成前不能生长' };
+        const targetEnemy = options.gameState.getAliveNodes().some(node =>
+            node.owner !== options.owner && node.areaId === options.targetAreaId
+        );
+        const cost = targetEnemy ? 0 : (!parent.isRoot && parent.getDegree() === 3 ? 10 : 6);
+        if (state.budgets[options.owner]?.current < cost) return { ok: false, reason: '拓扑预算不足，无法执行该次生长' };
+
+        const result = executeGrowthAction({ ...options, ruleEngine: this.#quickRuleEngine });
+        if (!result.ok) return result;
+        this.#spendBudget(state, options.owner, cost, targetEnemy ? 'attack' : cost === 10 ? 'fortress-growth' : 'growth');
+        state.ply++;
+        state.statistics.growths[options.owner]++;
+        if (result.action.isAttack) state.statistics.attacks[options.owner]++;
+        if (!parent.isRoot && parent.getDegree() === 4) state.statistics.fortressCreations[options.owner]++;
+        state.eventLog.push({
+            type: 'growth', round: state.round, ply: state.ply, side: options.owner,
+            nodeId: result.node.id, targetAreaId: options.targetAreaId, cost
         });
+        return result;
     }
 
     placeRootNode(gameState, x, y, areaId, owner) {
-        if (!gameState || typeof gameState.getPlayerRootNodes !== 'function' ||
-            typeof gameState.addNode !== 'function' || !['red', 'blue'].includes(owner)) {
-            throw new TypeError('Quick root placement requires a GameState and valid side');
+        const state = this.#quickState(gameState);
+        if (!['red', 'blue'].includes(owner) || gameState.getPlayerRootNodes(owner).length >= this.initialRootCount) return null;
+        const root = super.placeRootNode(gameState, x, y, areaId, owner);
+        if (!root) return null;
+        const totalRoots = gameState.getPlayerRootNodes('red').length + gameState.getPlayerRootNodes('blue').length;
+        if (totalRoots === this.initialRootCount * 2) {
+            const excluded = new Set();
+            for (const node of gameState.getAliveNodes().filter(item => item.isRoot)) {
+                excluded.add(node.areaId);
+                for (const neighbor of this.adjacency[node.areaId] || []) excluded.add(neighbor);
+            }
+            const candidates = selectQuickBeaconCandidates(
+                this.mapManager, QUICK_DEFAULTS.beaconCount, this.beaconSeed, [...excluded]
+            );
+            state.beacons = state.beacons.map((beacon, index) => ({ ...beacon, areaId: candidates[index] }));
+            state.phase = 'open';
+            state.eventLog.push({ type: 'deployment-complete', round: state.round });
+            activateDueQuickBeacons(state);
         }
-        if (gameState.getPlayerRootNodes(owner).length >= this.initialRootCount) {
-            return null;
+        return root;
+    }
+
+    resolveCombat(gameState, invadingNode, defenderNode) {
+        return super.resolveCombat(gameState, invadingNode, defenderNode);
+    }
+
+    applyCombatResult(gameState, combatResult) {
+        const state = this.#quickState(gameState);
+        const deleted = combatResult.nodesToDelete.map(id => gameState.getNode(id)).filter(Boolean);
+        const rootDestroyed = deleted.some(node => node.isRoot);
+        const mutation = super.applyCombatResult(gameState, combatResult);
+        for (const node of deleted) {
+            if (node.owner === gameState.currentTurn) continue;
+            state.statistics.destroyedNodes[gameState.currentTurn]++;
+            if (rootDestroyed || node.isRoot) continue;
+            const branch = node.childrenIds.length >= 2;
+            this.#gainBudget(state, gameState.currentTurn, branch ? 6 : 4,
+                branch ? 'branch-destroyed' : 'node-destroyed');
         }
-        return gameState.addNode(null, x, y, areaId, owner);
+        return mutation;
+    }
+
+    getVictoryResult(gameState, options = {}) {
+        const classic = super.getVictoryResult(gameState, options);
+        if (classic) return classic;
+        const state = this.#quickState(gameState);
+        if (state.beaconScore.red >= QUICK_DEFAULTS.targetScore) return Object.freeze({ winner: 'red', reason: 'beacon-score' });
+        if (state.beaconScore.blue >= QUICK_DEFAULTS.targetScore) return Object.freeze({ winner: 'blue', reason: 'beacon-score' });
+        return state.result;
+    }
+
+    advanceTurn(gameState) {
+        const state = this.#quickState(gameState);
+        const result = super.advanceTurn(gameState);
+        const events = result.endingOwner === 'blue' ? settleQuickRound(gameState, state) : [];
+        return Object.freeze({
+            ...result,
+            quickEvents: Object.freeze(events),
+            quickSnapshot: this.getQuickSnapshot(gameState)
+        });
+    }
+
+    getQuickSnapshot(gameState) {
+        return Object.freeze(JSON.parse(JSON.stringify(this.#quickState(gameState))));
+    }
+
+    getPresentationSnapshot(gameState, selectedNodeId = null) {
+        return Object.freeze({
+            ...super.getPresentationSnapshot(gameState, selectedNodeId),
+            quick: this.getQuickSnapshot(gameState)
+        });
     }
 }
 
 export const QUICK_RULESET = Object.freeze({
     id: 'quick',
-    rulesVersion: 1,
+    rulesVersion: QUICK_RULES_VERSION,
     createRuntime: options => new QuickRuleset(options)
 });

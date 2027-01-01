@@ -101,7 +101,9 @@ test('ordinary growth spends six budget while attacks are free', () => {
     const red = ruleset.placeRootNode(state, 0, 0, 1, 'red');
     ruleset.placeRootNode(state, 1, 0, 20, 'red');
     const blue = ruleset.placeRootNode(state, 2, 0, 8, 'blue');
+    state.currentTurn = 'blue';
     const blueChild = state.addNode(blue.id, 0, 1, 7, 'blue');
+    state.currentTurn = 'red';
     ruleset.placeRootNode(state, 4, 0, 21, 'blue');
     const before = state.quickState.budgets.red.current;
     const growth = ruleset.executeGrowthAction({
