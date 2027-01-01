@@ -1345,12 +1345,15 @@ function renderMatchResult(matchResult) {
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
         renderVerdictSigil(resultVerdictSigil, result, { reducedMotion });
         resultTopologyLabel.textContent = 'VERDICT SIGIL';
-        const winnerStats = result.winner ? result.players[result.winner] : null;
-        const rootCount = winnerStats?.survivingRoots;
-        const nodeCount = winnerStats?.survivingNodes;
-        resultTopologyCount.textContent = result.winner === null
-            ? 'DERIVED FROM BOTH SIDES'
-            : `ROOT ${Number.isFinite(rootCount) ? rootCount : '—'} · NODE ${Number.isFinite(nodeCount) ? nodeCount : '—'}`;
+        const redStats = result.players.red;
+        const blueStats = result.players.blue;
+        const redRoots = Number.isSafeInteger(redStats?.survivingRoots) ? redStats.survivingRoots : '—';
+        const blueRoots = Number.isSafeInteger(blueStats?.survivingRoots) ? blueStats.survivingRoots : '—';
+        const redNodes = Number.isSafeInteger(redStats?.survivingNodes) ? redStats.survivingNodes : '—';
+        const blueNodes = Number.isSafeInteger(blueStats?.survivingNodes) ? blueStats.survivingNodes : '—';
+        const turns = Number.isSafeInteger(result.totalTurns) ? result.totalTurns : '—';
+        resultTopologyCount.textContent = `RED ROOT ${redRoots} · NODE ${redNodes} / BLUE ROOT ${blueRoots} · NODE ${blueNodes} · TURN ${turns}`;
+        resultTopologyCount.title = '根数、节点数与回合数来自真实结算数据；枝条、领地与前线为程序化示意';
         resultTopologyCount.dataset.state = 'sigil';
     }
 
