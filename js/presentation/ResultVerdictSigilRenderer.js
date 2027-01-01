@@ -56,26 +56,27 @@ function buildForest(side, seedOffset = 0) {
             x: (side.side === 'red' ? 64 : 156) + (rootIndex - (rootCount - 1) / 2) * rootGap,
             y: 112, children: []
         };
-        const local = [root];
         nodes.push(root);
+        let frontier = [root];
         let remainingForRoot = allocations[rootIndex] - 1;
-        for (let level = 0; level < side.depth && remainingForRoot > 0; level++) {
-            const parents = local.filter(candidate => candidate.depth === level);
-            for (const parent of parents) {
-                for (let childIndex = 0;
-                    childIndex < side.branching && remainingForRoot > 0;
-                    childIndex++) {
-                    const child = {
-                        id: globalIndex++, parent, rootIndex,
-                        depth: level + 1,
-                        x: 0, y: 0, children: []
-                    };
-                    parent.children.push(child);
-                    local.push(child);
-                    nodes.push(child);
-                    remainingForRoot--;
-                }
+        for (let level = 1; level <= side.depth && remainingForRoot > 0; level++) {
+            const levelsLeft = side.depth - level + 1;
+            const levelCapacity = frontier.length * side.branching;
+            const levelCount = Math.min(levelCapacity, Math.ceil(remainingForRoot / levelsLeft));
+            const nextFrontier = [];
+            for (let childIndex = 0; childIndex < levelCount; childIndex++) {
+                const parent = frontier[Math.floor(childIndex / side.branching)];
+                const child = {
+                    id: globalIndex++, parent, rootIndex,
+                    depth: level,
+                    x: 0, y: 0, children: []
+                };
+                parent.children.push(child);
+                nextFrontier.push(child);
+                nodes.push(child);
+                remainingForRoot--;
             }
+            frontier = nextFrontier;
         }
         const placeChildren = node => node.children.forEach(child => place(child));
         const place = node => {
