@@ -290,18 +290,33 @@
 <div class="result-scroll" tabindex="-1">
 <div class="result-shell">
 <header class="result-hero">
-    <div class="result-hero-copy">
-        <p class="result-eyebrow">FINAL STATE / TREEGROW GRAPH THEORY</p>
-        <div class="result-title-line"><span class="result-root-mark" aria-hidden="true"></span><h1 id="result-title">对局结束</h1></div>
-        <p id="result-subtitle" class="result-subtitle"></p>
-        <div id="result-winner-badge" class="result-winner-badge" aria-live="off"></div>
+    <div class="result-hero-main">
+        <div class="result-hero-copy">
+            <p class="result-eyebrow">FINAL STATE <span>//</span> TREEGROW GRAPH THEORY</p>
+            <div class="result-title-line">
+                <span class="result-root-mark" aria-hidden="true"><i></i><b></b></span>
+                <h1 id="result-title">对局结束</h1>
+                <span class="result-hero-connector" aria-hidden="true"><i></i></span>
+            </div>
+            <p id="result-subtitle" class="result-subtitle"></p>
+            <div class="result-winner-row">
+                <div id="result-winner-badge" class="result-winner-badge" aria-live="off"></div>
+                <span class="result-winner-divider" aria-hidden="true"></span>
+                <strong id="result-winner-status" class="result-winner-status">最终结果</strong>
+            </div>
+        </div>
+        <figure class="result-topology" aria-label="终局图形摘要">
+            <canvas id="result-topology-canvas" width="320" height="224" aria-hidden="true"></canvas>
+            <canvas id="result-topology-highlight" width="320" height="224" aria-hidden="true"></canvas>
+            <div id="result-verdict-sigil" class="result-verdict-sigil" hidden></div>
+            <figcaption><span id="result-topology-label">FINAL TOPOLOGY</span><span id="result-topology-count" data-state="unavailable">终局摘要</span></figcaption>
+        </figure>
+    </div>
+    <div class="result-meta-rail">
+        <span class="result-meta-rail-label">MATCH RECORD</span>
         <div id="result-meta" class="result-meta"></div>
     </div>
-    <figure class="result-topology" aria-label="终局拓扑快照">
-        <canvas id="result-topology-canvas" width="320" height="224" aria-hidden="true"></canvas>
-        <canvas id="result-topology-highlight" width="320" height="224" aria-hidden="true"></canvas>
-        <figcaption><span>FINAL TOPOLOGY</span><span id="result-topology-count" data-state="unavailable">FINAL SNAPSHOT UNAVAILABLE</span></figcaption>
-    </figure>
+    <div class="result-growth-baseline" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 </header>
 <div class="result-grid">
     <div class="result-primary-column">
