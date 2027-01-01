@@ -26,6 +26,7 @@ test('verdict sigil model identifies the winning side and preserves real termina
     assert.equal(model.sides[0].active, true);
     assert.equal(model.sides[1].roots, 0);
     assert.equal(model.sides[1].active, false);
+    assert.equal(model.sides[1].branchCount, 0);
 });
 
 test('draw sigil keeps both factions active and balanced', () => {
@@ -45,6 +46,7 @@ test('sigil complexity is bounded for extreme match metrics', () => {
     assert.equal(model.sides[1].branching, 4);
     assert.equal(model.sides[1].depth, 3);
     assert.equal(model.sides[1].terminalCount, 12);
+    assert.equal(model.sides[1].branchCount, 7);
     assert.equal(model.sides[1].roots, 999);
 });
 
