@@ -1099,6 +1099,7 @@ function finishMatch(winner, reason, { deferHistorySnapshot = false } = {}) {
     // after this function returns; updating the previous record here would
     // overwrite its after-state with a state that already includes the pending action.
     if (!deferHistorySnapshot) matchHistory?.updateCurrentSnapshot(captureHistorySnapshot());
+    updateUndoControls();
     try { localStorage.removeItem(LAST_MATCH_KEY); } catch (error) { console.warn('清理已结束对局恢复记录失败：', error); }
     if (lastMatchResult) { renderMatchResult(lastMatchResult); showAppScreen('result'); audio.play('victory'); }
 }
