@@ -7,6 +7,7 @@ import { ReplaySession } from './ReplaySession.js';
 import { formatReplayEvent } from './ReplayFormatter.js';
 import { DEFAULT_REPLAY_VALIDATORS } from './ReplayValidatorRegistry.js';
 import { createQuickTopologyState } from '../modes/QuickTopologyState.js';
+import { QuickRuleset } from '../modes/QuickRuleset.js';
 import { QuickReplayValidator, readQuickConfig } from './QuickReplayValidator.js';
 
 function fixture() {
@@ -131,4 +132,63 @@ test('Quick replay registry keeps v1 history and adds v2 without fallback', () =
     assert.equal(DEFAULT_REPLAY_VALIDATORS.isSupported({
         modeId: 'quick', rulesetId: 'quick', rulesVersion: 3
     }), false);
+});
+
+test('Quick 1.1 replay deterministically replays prune and cut-edge actions', () => {
+    const input = fixture();
+    const game = new GameState();
+    game.currentTurn = 'red';
+    game.quickState = createQuickTopologyState(24, [8, 16, 22], {}, '1.1');
+    game.quickState.phase = 'open';
+    const redRoot = game.addNode(null, 0, 0, 1, 'red');
+    const pruneLeaf = game.addNode(redRoot.id, 1, 0, 2, 'red');
+    const redBranch = game.addNode(redRoot.id, 2, 0, 3, 'red');
+    const cutLeaf = game.addNode(redBranch.id, 3, 0, 4, 'red');
+    game.addNode(null, 230, 0, 24, 'blue');
+    const ruleset = new QuickRuleset({
+        mapManager: input.mapManager, areaCount: 24, rulesetVersion: '1.1'
+    });
+    const initial = MatchHistory.capture({
+        gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    const history = MatchHistory.start(initial, { rulesetId: 'quick', rulesetVersion: 2 });
+
+    const beforePrune = MatchHistory.capture({
+        gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    assert.equal(ruleset.executePruneAction(game, pruneLeaf.id, 'red').ok, true);
+    ruleset.advanceTurn(game);
+    const afterPrune = MatchHistory.capture({
+        gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    history.recordAction({
+        side: 'red', action: { type: 'prune', owner: 'red', nodeId: pruneLeaf.id },
+        beforeSnapshot: beforePrune, afterSnapshot: afterPrune
+    });
+
+    const beforeCut = MatchHistory.capture({
+        gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    assert.equal(ruleset.executeCutEdgeAction(game, redBranch.id, cutLeaf.id, 'blue').ok, true);
+    ruleset.advanceTurn(game);
+    const afterCut = MatchHistory.capture({
+        gameState: game.toJSON(), matchTracker: null, lastMatchResult: null
+    });
+    history.recordAction({
+        side: 'blue', action: { type: 'cut-edge', owner: 'blue', parentId: redBranch.id, childId: cutLeaf.id },
+        beforeSnapshot: beforeCut, afterSnapshot: afterCut
+    });
+
+    input.data.rulesetVersion = '1.1';
+    input.data.rulesetConfig = {
+        maxFortresses: 1,
+        quickExtensions: { ...game.quickState.extensions }
+    };
+    input.data.gameState = game.toJSON();
+    input.data.matchHistory = history.toJSON();
+    const areaIds = new Set(input.mapManager.areas.map(area => area.id));
+    const restored = QuickReplayValidator.validate({ ...input, history, areaIds });
+    assert.equal(restored.quickState.rulesetVersion, '1.1');
+    assert.equal(restored.quickState.prunedNodes.length, 1);
+    assert.equal(restored.quickState.unstableEdges.length, 1);
 });
