@@ -1,4 +1,4 @@
-import { createQuickExtensionState, normalizeQuickExtensions } from './QuickExtensionSystem.js';
+import { createQuickExtensionState, normalizeQuickExtensions, QUICK_EXTENSION_DEFAULTS } from './QuickExtensionSystem.js';
 
 export const QUICK_RULES_VERSION = 2;
 export const QUICK_DEFAULTS = Object.freeze({
