@@ -1,6 +1,7 @@
 import { GameState } from '../game/GameState.js';
 import { ClassicReplayValidator } from './ClassicReplayValidator.js';
-import { QuickRuleEngine, getQuickFortressLimit } from '../modes/QuickRuleset.js';
+import { QuickRuleEngine, QuickRuleset, getQuickFortressLimit } from '../modes/QuickRuleset.js';
+import { getQuickAliveNodesByOwner, getQuickNodeDegree } from '../modes/QuickExtensionSystem.js';
 import { validateQuickTopologyState, getQuickBudgetConfig } from '../modes/QuickTopologyState.js';
 import { normalizeClockSaveData } from '../clock/ClockConfig.js';
 
@@ -53,13 +54,13 @@ function validateQuickV2Snapshot(snapshot, areaCount, mapManager, label) {
     for (const side of ['red', 'blue']) {
         const roots = game.getPlayerRootNodes(side);
         if (roots.length > 2) throw new TypeError(`${label}的根节点数量超过 Quick v2 上限`);
-        const fortresses = game.getAliveNodesByOwner(side).filter(node => node.getDegree() >= 4);
+        const fortresses = getQuickAliveNodesByOwner(game, quick, side).filter(node => getQuickNodeDegree(quick, node) >= 4);
         if (fortresses.length > 1) throw new TypeError(`${label}的堡垒数量超过 Quick v2 上限`);
     }
     return { game, quick };
 }
 
-function validateQuickV2Ledger(quick, areaCount, label) {
+function validateQuickV2Ledger(quick, areaCount, label, game = null) {
     const initial = getQuickBudgetConfig(areaCount).initial;
     for (const side of ['red', 'blue']) {
         const budget = quick.budgets[side];
@@ -81,11 +82,44 @@ function validateQuickV2Ledger(quick, areaCount, label) {
             gained !== quick.statistics.budgetGained[side] ||
             budget.current !== expected ||
             (extension && (!ledger || ledger.grossSpent !== spent || ledger.recovered !== gained ||
-                ledger.currentBudget !== budget.current || ledger.debtRemaining !== quick.debt[side] ||
+                ledger.currentBudget !== budget.current || ledger.initialBudget !== initial ||
+                ledger.budgetCap !== budget.maximum || ledger.debtRemaining !== quick.debt[side] ||
                 ledger.debtRemaining !== borrowed - repaid || quick.extensionStatistics.borrowed[side] !== borrowed ||
                 quick.extensionStatistics.recovered[side] !== gained ||
                 quick.extensionStatistics.debtPeak[side] > 6))) {
             throw new TypeError(`${label}的${side}方预算流水与余额不一致`);
+        }
+    }
+    if (quick.rulesetVersion === '1.1') {
+        const prunedIds = new Set();
+        for (const item of quick.prunedNodes) {
+            const node = game?.getNode(item.nodeId);
+            if (!node || node.owner !== item.owner || node.areaId !== item.areaId ||
+                node.parentId !== item.parentId || node.isRoot || node.childrenIds.length !== 0 ||
+                ![1, 2].includes(item.remainingTurns) || prunedIds.has(item.nodeId)) {
+                throw new TypeError(`${label}包含无效的枯枝残桩`);
+            }
+            prunedIds.add(item.nodeId);
+        }
+        const unstableIds = new Set();
+        for (const item of quick.unstableEdges) {
+            const parent = game?.getNode(item.parentId);
+            const child = game?.getNode(item.childId);
+            const edgeId = `${item.parentId}:${item.childId}`;
+            if (!parent || !child || parent.isRoot || child.parentId !== parent.id ||
+                parent.owner !== child.owner || !['red', 'blue'].includes(item.owner) ||
+                ![1, 2].includes(item.remainingTurns) || item.edgeId !== edgeId ||
+                unstableIds.has(edgeId)) throw new TypeError(`${label}包含无效的不稳定边`);
+            unstableIds.add(edgeId);
+        }
+        for (const relay of quick.relays) {
+            const beacon = quick.beacons.find(item => item.id === relay.beaconId);
+            if (!beacon || beacon.status !== 'captured' || beacon.capturedBy !== relay.owner ||
+                beacon.areaId !== relay.areaId || ![0, 1, 2].includes(relay.overloadRemaining) ||
+                typeof relay.overloaded !== 'boolean' ||
+                relay.overloaded !== (relay.overloadRemaining > 0)) {
+                throw new TypeError(`${label}包含无效的信标中继`);
+            }
         }
     }
     const growths = { red: 0, blue: 0 };
@@ -187,7 +221,7 @@ function validateQuickV2({ data, history, mapManager }) {
     for (let index = 0; index < snapshots.length; index++) {
         const { quick } = validateQuickV2Snapshot(snapshots[index], areaCount, mapManager,
             index === 0 ? '棋谱初始局面' : `棋谱第 ${Math.ceil(index / 2)} 步`);
-        validateQuickV2Ledger(quick, areaCount, 'Quick 状态');
+        validateQuickV2Ledger(quick, areaCount, 'Quick 状态', validateQuickV2Snapshot(snapshots[index], areaCount, mapManager, 'Quick 状态').game);
         if (previousQuick && !isPrefix(previousQuick.eventLog, quick.eventLog)) {
             throw new TypeError('Quick 规则事件日志在历史快照之间发生回退或篡改');
         }
@@ -198,6 +232,10 @@ function validateQuickV2({ data, history, mapManager }) {
     }
 
     const engine = new QuickRuleEngine(mapManager, 1);
+    const quickRuleset = new QuickRuleset({
+        mapManager, areaCount,
+        seed: Number.isSafeInteger(data.generationSeed) ? data.generationSeed : 0
+    });
     let previousGame = validateQuickV2Snapshot(history.initialSnapshot, areaCount, mapManager, '棋谱初始局面').game;
     const replayedGrowths = { red: 0, blue: 0 }, replayedAttacks = { red: 0, blue: 0 };
     for (const [index, record] of history.actions.entries()) {
@@ -236,10 +274,25 @@ function validateQuickV2({ data, history, mapManager }) {
                 newGrowthEvents[0].targetAreaId !== action.targetAreaId) {
                 throw new TypeError(`棋谱第 ${index + 1} 步与 Quick 生长事件日志不一致`);
             }
-        } else if (record.action.type === 'skip') {
-            if (after.game.nodeIdCounter !== before.game.nodeIdCounter ||
-                after.quick.ply !== before.quick.ply || after.game.isGameOver || after.game.currentTurn !== nextSide) {
-                throw new TypeError(`棋谱第 ${index + 1} 步的跳过行动状态无效`);
+        } else if (record.action.type === 'skip' || record.action.type === 'prune' || record.action.type === 'cut-edge') {
+            if (record.action.type !== 'skip' && before.quick.rulesetVersion !== '1.1') {
+                throw new TypeError(`棋谱第 ${index + 1} 步在 Quick 1.0 中包含 1.1 专属行动`);
+            }
+            const replayGame = before.game.clone();
+            replayGame.currentTurn = record.side;
+            if (record.action.type === 'prune') {
+                const result = quickRuleset.executePruneAction(replayGame, record.action.nodeId, record.side);
+                if (!result.ok) throw new TypeError(`棋谱第 ${index + 1} 步的剪枝行动无效：${result.reason}`);
+            } else if (record.action.type === 'cut-edge') {
+                const result = quickRuleset.executeCutEdgeAction(replayGame, record.action.parentId, record.action.childId, record.side);
+                if (!result.ok) throw new TypeError(`棋谱第 ${index + 1} 步的切断行动无效：${result.reason}`);
+            }
+            quickRuleset.advanceTurn(replayGame);
+            if (after.game.nodeIdCounter !== replayGame.nodeIdCounter ||
+                JSON.stringify(after.quick) !== JSON.stringify(replayGame.quickState) ||
+                after.game.currentTurn !== replayGame.currentTurn ||
+                after.game.isGameOver !== replayGame.isGameOver) {
+                throw new TypeError(`棋谱第 ${index + 1} 步的非生长行动重演结果不一致`);
             }
         } else {
             throw new TypeError(`棋谱第 ${index + 1} 步包含未知行动类型`);
