@@ -1549,9 +1549,33 @@ function handleAIWorkerMessage(message) {
 
     console.log('【AI 追踪 4】主线程收到了 Worker 的返回值:', message);
     const { parentNodeId, targetAreaId } = message;
+    const moveType = message.moveType || 'growth';
     isAIThinking = false;
     aiProgress = null;
     updateUI();
+
+    if (moveType === 'prune' || moveType === 'cut-edge') {
+        if (activeModeConfig?.modeId !== 'quick') {
+            failAITurn('非 Quick 模式收到 Quick 专属行动');
+            return;
+        }
+        showAIExplanation(message.explanation);
+        const payload = moveType === 'prune'
+            ? { nodeId: message.nodeId }
+            : { parentId: message.parentId, childId: message.childId };
+        const validPayload = moveType === 'prune'
+            ? Number.isSafeInteger(payload.nodeId) && payload.nodeId > 0
+            : Number.isSafeInteger(payload.parentId) && payload.parentId > 0 &&
+                Number.isSafeInteger(payload.childId) && payload.childId > 0;
+        if (!validPayload || !performQuickNonGrowthAction(moveType, payload, { allowAI: true })) {
+            failAITurn('AI 返回的 Quick 扩展行动无效或未通过规则验证');
+        }
+        return;
+    }
+    if (moveType !== 'growth') {
+        failAITurn('AI 返回了未知的行动类型');
+        return;
+    }
 
     // Null/Null is the only valid representation of "no legal move".
     if (parentNodeId === null && targetAreaId === null) {
@@ -2259,9 +2283,9 @@ function renderCampaignWorldPanel() {
 
 let quickActionMode = null;
 
-function performQuickNonGrowthAction(type, payload = {}) {
+function performQuickNonGrowthAction(type, payload = {}, { allowAI = false } = {}) {
     if (activeModeConfig?.modeId !== 'quick' || gamePhase !== 'playing' ||
-        isPaused || isAnimating || isAIThinking || isAIPlayer(game.currentTurn)) return false;
+        isPaused || isAnimating || isAIThinking || (isAIPlayer(game.currentTurn) && !allowAI)) return false;
     const owner = game.currentTurn;
     const preview = game.clone();
     const previewResult = type === 'prune'
