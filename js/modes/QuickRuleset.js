@@ -367,8 +367,17 @@ export class QuickRuleset extends ClassicRuleset {
     }
 }
 
+export const QUICK_RULESET_V1_0 = Object.freeze({
+    id: 'quick',
+    rulesVersion: QUICK_RULES_VERSION,
+    rulesetVersion: '1.0',
+    createRuntime: options => new QuickRuleset({ ...options, rulesetVersion: '1.0' })
+});
+
 export const QUICK_RULESET = Object.freeze({
     id: 'quick',
     rulesVersion: QUICK_RULES_VERSION,
-    createRuntime: options => new QuickRuleset(options)
+    rulesetVersion: '1.1',
+    defaultVersion: true,
+    createRuntime: options => new QuickRuleset({ ...options, rulesetVersion: options.rulesetVersion ?? '1.1' })
 });
