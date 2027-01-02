@@ -1,7 +1,7 @@
 import { GameState } from '../game/GameState.js';
 import { ClassicReplayValidator } from './ClassicReplayValidator.js';
 import { QuickRuleEngine, QuickRuleset, getQuickFortressLimit } from '../modes/QuickRuleset.js';
-import { getQuickAliveNodesByOwner, getQuickNodeDegree } from '../modes/QuickExtensionSystem.js';
+import { getQuickAliveNodesByOwner, getQuickNodeDegree, normalizeQuickExtensions } from '../modes/QuickExtensionSystem.js';
 import { validateQuickTopologyState, getQuickBudgetConfig } from '../modes/QuickTopologyState.js';
 import { normalizeClockSaveData } from '../clock/ClockConfig.js';
 
@@ -219,6 +219,12 @@ function validateQuickV2({ data, history, mapManager }) {
     const snapshots = [history.initialSnapshot, ...history.actions.flatMap(record => [record.before, record.after])];
     const rulesetVersion = data.rulesetVersion ?? '1.0';
     if (!['1.0', '1.1'].includes(rulesetVersion)) throw new RangeError('不支持的快攻产品规则版本');
+    const configuredExtensions = rulesetVersion === '1.1'
+        ? normalizeQuickExtensions(data.rulesetConfig?.quickExtensions)
+        : null;
+    if (rulesetVersion === '1.0' && data.rulesetConfig?.quickExtensions !== undefined) {
+        throw new TypeError('Quick 1.0 存档不能包含 1.1 扩展配置');
+    }
     let previousQuick = null;
     for (let index = 0; index < snapshots.length; index++) {
         const validated = validateQuickV2Snapshot(snapshots[index], areaCount, mapManager,
@@ -226,6 +232,10 @@ function validateQuickV2({ data, history, mapManager }) {
         const { quick } = validated;
         if ((quick.rulesetVersion || '1.0') !== rulesetVersion) {
             throw new TypeError('快攻存档元数据与历史快照的规则版本不一致');
+        }
+        if (rulesetVersion === '1.1' &&
+            JSON.stringify(normalizeQuickExtensions(quick.extensions)) !== JSON.stringify(configuredExtensions)) {
+            throw new TypeError('Quick 1.1 扩展配置与历史快照不一致');
         }
         validateQuickV2Ledger(quick, areaCount, 'Quick 状态', validated.game);
         if (previousQuick && !isPrefix(previousQuick.eventLog, quick.eventLog)) {
