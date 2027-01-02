@@ -511,7 +511,7 @@
 #game-screen .quick-extension-actions button {
   min-width:0; min-height:32px; padding:6px 8px; border:1px solid var(--match-border);
   border-radius:5px; background:rgba(255,255,255,.035); color:var(--match-text-secondary);
-  font:600 10px inherit; cursor:pointer; transition:background 140ms ease,border-color 140ms ease,color 140ms ease;
+  font:600 10px system-ui,sans-serif; cursor:pointer; transition:background 140ms ease,border-color 140ms ease,color 140ms ease;
 }
 #game-screen .quick-extension-actions button:hover:not(:disabled) {
   border-color:var(--match-focus); background:rgba(255,255,255,.07); color:var(--match-text);
