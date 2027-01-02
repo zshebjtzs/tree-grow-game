@@ -241,14 +241,18 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
                     type: 'beacon-captured', round: quick.round,
                     beaconId: beacon.id, areaId: beacon.areaId, side
                 });
-                events.push({ type: 'BEACON_STABILIZED', round: quick.round, side, beaconId: beacon.id });
+                const event = { type: 'BEACON_STABILIZED', round: quick.round, side, beaconId: beacon.id };
+                quick.eventLog.push(event);
+                events.push(event);
             } else {
                 beacon.status = 'active';
                 beacon.linkedBy = null;
                 beacon.linkTurn = null;
                 beacon.stabilizeAtTurn = null;
                 quick.extensionStatistics.linksBroken[side]++;
-                events.push({ type: 'BEACON_LINK_BROKEN', round: quick.round, side, beaconId: beacon.id });
+                const event = { type: 'BEACON_LINK_BROKEN', round: quick.round, side, beaconId: beacon.id };
+                quick.eventLog.push(event);
+                events.push(event);
             }
         }
     }
@@ -286,7 +290,9 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
         item.remainingTurns--;
         if (item.remainingTurns <= 0) {
             quick.prunedNodes = quick.prunedNodes.filter(entry => entry !== item);
-            events.push({ type: 'NODE_STUMP_REMOVED', round: quick.round, side, nodeId: item.nodeId });
+            const event = { type: 'NODE_STUMP_REMOVED', round: quick.round, side, nodeId: item.nodeId };
+            quick.eventLog.push(event);
+            events.push(event);
         }
     }
     for (const item of [...quick.unstableEdges]) {
@@ -294,7 +300,9 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
         item.remainingTurns--;
         if (item.remainingTurns <= 0) {
             quick.unstableEdges = quick.unstableEdges.filter(entry => entry !== item);
-            events.push({ type: 'EDGE_RESTORED', round: quick.round, side, edgeId: item.edgeId });
+            const event = { type: 'EDGE_RESTORED', round: quick.round, side, edgeId: item.edgeId };
+            quick.eventLog.push(event);
+            events.push(event);
         }
     }
     for (const item of [...quick.relays]) {
