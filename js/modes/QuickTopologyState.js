@@ -147,15 +147,16 @@ export function validateQuickTopologyState(state, areaCount) {
             beacon.durationRounds < 1 || !Number.isSafeInteger(beacon.stableRounds) || beacon.stableRounds < 0 ||
             !(beacon.progressOwner === null || ['red','blue'].includes(beacon.progressOwner)) ||
             !(beacon.capturedBy === null || ['red','blue'].includes(beacon.capturedBy)) ||
-            !(beacon.linkedBy === null || ['red','blue'].includes(beacon.linkedBy)) ||
-            !(beacon.linkTurn === null || Number.isSafeInteger(beacon.linkTurn)) ||
-            !(beacon.stabilizeAtTurn === null || Number.isSafeInteger(beacon.stabilizeAtTurn)) ||
-            !(beacon.capturedTurn === null || Number.isSafeInteger(beacon.capturedTurn)) ||
-            (beacon.status === 'linked' && (!beacon.linkedBy || !Number.isSafeInteger(beacon.linkTurn) ||
-                !Number.isSafeInteger(beacon.stabilizeAtTurn)) ||
-            (beacon.status === 'captured' && (!beacon.capturedBy || !Number.isSafeInteger(beacon.capturedTurn))) ||
-            (beacon.status !== 'linked' && (beacon.linkedBy !== null || beacon.linkTurn !== null ||
-                beacon.stabilizeAtTurn !== null))) {
+            !([undefined, null].includes(beacon.linkedBy) || ['red','blue'].includes(beacon.linkedBy)) ||
+            !([undefined, null].includes(beacon.linkTurn) || Number.isSafeInteger(beacon.linkTurn)) ||
+            !([undefined, null].includes(beacon.stabilizeAtTurn) || Number.isSafeInteger(beacon.stabilizeAtTurn)) ||
+            !([undefined, null].includes(beacon.capturedTurn) || Number.isSafeInteger(beacon.capturedTurn)) ||
+            (beacon.status === 'linked' && (state.rulesetVersion !== '1.1' || !beacon.linkedBy ||
+                !Number.isSafeInteger(beacon.linkTurn) || !Number.isSafeInteger(beacon.stabilizeAtTurn))) ||
+            (state.rulesetVersion === '1.1' && beacon.status === 'captured' &&
+                (!beacon.capturedBy || !Number.isSafeInteger(beacon.capturedTurn))) ||
+            (state.rulesetVersion === '1.1' && beacon.status !== 'linked' &&
+                (beacon.linkedBy !== null || beacon.linkTurn !== null || beacon.stabilizeAtTurn !== null))) {
             throw new TypeError('Quick v2 beacon state is invalid');
         }
         ids.add(beacon.id);
