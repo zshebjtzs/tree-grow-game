@@ -142,7 +142,7 @@ export function executeQuickPrune({ gameState, quick, nodeId, side, linkedNodeId
     }
     const node = gameState.getNode(nodeId);
     if (!node || node.isDestroyed || node.owner !== side || node.isRoot ||
-        node.childrenIds.length !== 0 || node.getDegree() !== 1 || node.isFrozen ||
+        node.childrenIds.length !== 0 || node.getDegree() !== 1 ||
         isQuickNodePruned(quick, nodeId) || linkedNodeIds.includes(nodeId) ||
         quick.beacons.some(beacon => beacon.areaId === node.areaId)) {
         return { ok: false, reason: '剪枝目标必须是非关键己方叶节点' };
