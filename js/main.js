@@ -358,6 +358,7 @@ let replayImportWorker = null;
 let replayImportRequestId = 0;
 let replayTimelineEntries = [];
 let replayPreviewStep = null;
+let replaySelectedTarget = null;
 let replayDragStartStep = null;
 let replayDragActive = false;
 let replaySeekToken = 0;
@@ -3331,16 +3332,17 @@ function updateReplayPlaybackStatus(state = null) {
 function renderReplayPosition(snapshot, step) {
     if (!replaySession || !replayMapManager || !replayMetadata) return;
     replayPreviewStep = null;
+    replaySelectedTarget = null;
     const replayGame = GameState.fromJSON(snapshot.gameState);
     replayDrawer.renderMap(
         replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
-        replayMapManager.shortEdges || [], new Set(), null, null,
+        replayMapManager.shortEdges || [], new Set(), replaySelectedTarget?.areaId ?? null, null,
         replayMetadata.modeId === 'frontier' ? replayMetadata.rulesetConfig?.territories : null,
         replayMapManager.portals,
         replayMetadata.modeId === 'quick' ? replayGame.quickState : null,
         replayGame.currentTurn
     );
-    replayDrawer.renderNodes(replayGame.getAliveNodes(), null, [], replayMapManager.portals,
+    replayDrawer.renderNodes(replayGame.getAliveNodes(), replaySelectedTarget?.nodeId ?? null, [], replayMapManager.portals,
         null, null, null, null, null, null,
         replayMetadata.modeId === 'quick' ? replayGame.quickState : null, replayGame.currentTurn);
     const record = step > 0 ? replaySession.getActionViewAt(step) : null;
@@ -3403,12 +3405,53 @@ function renderReplayPosition(snapshot, step) {
         } else {
             for (const event of events) {
                 const formatted = formatReplayEvent(event, replayMetadata);
+                if (!formatted) continue;
                 const item = document.createElement('li');
                 const heading = document.createElement('strong');
                 heading.textContent = formatted.title;
                 const detail = document.createElement('small');
                 detail.textContent = formatted.detail;
                 item.append(heading, detail);
+                const beacon = Number.isSafeInteger(event.beaconId)
+                    ? replayGame.quickState?.beacons?.find(value => value.id === event.beaconId)
+                    : null;
+                const node = Number.isSafeInteger(event.nodeId) ? replayGame.getNode(event.nodeId)
+                    : Number.isSafeInteger(event.childId) ? replayGame.getNode(event.childId)
+                    : Number.isSafeInteger(event.parentId) ? replayGame.getNode(event.parentId)
+                    : null;
+                const areaId = event.areaId ?? beacon?.areaId ?? node?.areaId ?? null;
+                if (node || Number.isSafeInteger(areaId)) {
+                    item.dataset.target = 'true';
+                    item.setAttribute('role', 'button');
+                    item.tabIndex = 0;
+                    const selectTarget = () => {
+                        replaySelectedTarget = {
+                            nodeId: node?.id ?? replayGame.getAliveNodes().find(value =>
+                                value.areaId === areaId && (!event.side || value.owner === event.side))?.id ?? null,
+                            areaId
+                        };
+                        replayDrawer.renderMap(
+                            replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
+                            replayMapManager.shortEdges || [], new Set(), areaId, null,
+                            replayMetadata.modeId === 'frontier' ? replayMetadata.rulesetConfig?.territories : null,
+                            replayMapManager.portals,
+                            replayMetadata.modeId === 'quick' ? replayGame.quickState : null,
+                            replayGame.currentTurn
+                        );
+                        replayDrawer.renderNodes(replayGame.getAliveNodes(), replaySelectedTarget.nodeId, [], replayMapManager.portals,
+                            null, null, null, null, null, null,
+                            replayMetadata.modeId === 'quick' ? replayGame.quickState : null, replayGame.currentTurn);
+                        eventList.querySelectorAll('[data-target="true"]').forEach(element => element.removeAttribute('aria-current'));
+                        item.setAttribute('aria-current', 'true');
+                    };
+                    item.addEventListener('click', selectTarget);
+                    item.addEventListener('keydown', keyEvent => {
+                        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+                            keyEvent.preventDefault();
+                            selectTarget();
+                        }
+                    });
+                }
                 eventList.appendChild(item);
             }
         }
