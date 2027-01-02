@@ -161,7 +161,6 @@ function captureQuickBeacon(gameState, state, beacon, side, { relay = null } = {
                 overloaded: false, overloadRemaining: 0
             });
         }
-        if (state.extensions?.beaconStability) state.extensionStatistics.stabilized[side]++;
     } else {
         changeBudget(state, side, QUICK_DEFAULTS.beaconReward, 'beacon-captured');
     }
