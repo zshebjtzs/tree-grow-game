@@ -2,6 +2,7 @@ import { GameState } from '../game/GameState.js';
 import { ClassicReplayValidator } from './ClassicReplayValidator.js';
 import { QuickRuleEngine, QuickRuleset, getQuickFortressLimit } from '../modes/QuickRuleset.js';
 import { getQuickAliveNodesByOwner, getQuickNodeDegree, normalizeQuickExtensions } from '../modes/QuickExtensionSystem.js';
+import { resolveQuickTiebreak } from '../modes/QuickBeaconSystem.js';
 import { validateQuickTopologyState, getQuickBudgetConfig } from '../modes/QuickTopologyState.js';
 import { normalizeClockSaveData } from '../clock/ClockConfig.js';
 
@@ -214,6 +215,13 @@ function validateQuickV2Ledger(quick, areaCount, label, game = null) {
         if (result.reason === 'all_roots_destroyed' &&
             (!result.winner || game?.getPlayerRootNodes(result.winner === 'red' ? 'blue' : 'red').length !== 0)) {
             throw new TypeError(`${label}的根节点终局条件无效`);
+        }
+        if (['sudden_death_tiebreak', 'sudden_death_draw'].includes(result.reason)) {
+            const computed = resolveQuickTiebreak(game, quick);
+            if (computed.winner !== result.winner || computed.reason !== result.reason ||
+                JSON.stringify(computed.metrics) !== JSON.stringify(result.metrics)) {
+                throw new TypeError(`${label}的突袭决胜比较结果与实际拓扑账本不一致`);
+            }
         }
     }
     if (quick.phase !== 'settled' && quick.result !== null) {
