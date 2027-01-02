@@ -1,5 +1,6 @@
 import { TreeGrowAIAdapter } from './TreeGrowAIAdapter.js';
 import { QuickRuleset, QuickRuleEngine } from '../modes/QuickRuleset.js';
+import { QUICK_DEFAULTS } from '../modes/QuickTopologyState.js';
 import { getQuickAliveNodesByOwner, isQuickEdgeUnstable, isQuickNodePruned } from '../modes/QuickExtensionSystem.js';
 
 /**
@@ -37,7 +38,7 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
             rulesetVersion: rulesetConfig.rulesetVersion,
             quickExtensions: rulesetConfig.quickExtensions
         });
-        this.ruleEngine = this.quickRuleset;
+        this.ruleEngine = new QuickRuleEngine(mapManager, QUICK_DEFAULTS.fortressLimit);
         const baseScoreMove = this.positionEvaluator.scoreMove.bind(this.positionEvaluator);
         const baseEvaluateState = this.positionEvaluator.evaluateState.bind(this.positionEvaluator);
         const evaluateQuickState = (game, side, bases) => {
