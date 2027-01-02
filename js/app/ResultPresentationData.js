@@ -21,7 +21,20 @@ export function createQuickStatisticsSummary(quickState) {
         attacks: quickState.statistics.attacks[side],
         destroyedNodes: quickState.statistics.destroyedNodes[side],
         fortressCreations: quickState.statistics.fortressCreations[side],
-        beaconsCaptured: quickState.statistics.beaconsCaptured[side]
+        beaconsCaptured: quickState.statistics.beaconsCaptured[side],
+        debt: quickState.debt?.[side] || 0,
+        borrowedTotal: quickState.ledger?.[side]?.borrowedTotal || 0,
+        repaidTotal: quickState.ledger?.[side]?.repaidTotal || 0,
+        grossSpent: quickState.ledger?.[side]?.grossSpent ?? quickState.budgets[side].spent,
+        recovered: quickState.ledger?.[side]?.recovered ?? quickState.budgets[side].gained,
+        netSpent: quickState.ledger?.[side]
+            ? quickState.ledger[side].grossSpent - quickState.ledger[side].recovered
+            : quickState.budgets[side].spent - quickState.budgets[side].gained,
+        prunes: quickState.extensionStatistics?.prunes?.[side] || 0,
+        cuts: quickState.extensionStatistics?.cuts?.[side] || 0,
+        stabilized: quickState.extensionStatistics?.stabilized?.[side] || 0,
+        relayCaptures: quickState.extensionStatistics?.relayCaptures?.[side] || 0,
+        linksBroken: quickState.extensionStatistics?.linksBroken?.[side] || 0
     })]));
     return Object.freeze({
         phase: quickState.phase,
@@ -29,6 +42,7 @@ export function createQuickStatisticsSummary(quickState) {
         ply: quickState.ply,
         suddenDeathRounds: quickState.suddenDeathRounds,
         beaconsExpired: quickState.statistics.beaconsExpired,
+        rulesetVersion: quickState.rulesetVersion || '1.0',
         sides: Object.freeze(sides)
     });
 }
