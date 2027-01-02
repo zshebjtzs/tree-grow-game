@@ -217,11 +217,17 @@ function validateQuickV2({ data, history, mapManager }) {
         throw new TypeError('Quick v2 的每方堡垒上限必须为 1');
     }
     const snapshots = [history.initialSnapshot, ...history.actions.flatMap(record => [record.before, record.after])];
+    const rulesetVersion = data.rulesetVersion ?? '1.0';
+    if (!['1.0', '1.1'].includes(rulesetVersion)) throw new RangeError('不支持的快攻产品规则版本');
     let previousQuick = null;
     for (let index = 0; index < snapshots.length; index++) {
-        const { quick } = validateQuickV2Snapshot(snapshots[index], areaCount, mapManager,
+        const validated = validateQuickV2Snapshot(snapshots[index], areaCount, mapManager,
             index === 0 ? '棋谱初始局面' : `棋谱第 ${Math.ceil(index / 2)} 步`);
-        validateQuickV2Ledger(quick, areaCount, 'Quick 状态', validateQuickV2Snapshot(snapshots[index], areaCount, mapManager, 'Quick 状态').game);
+        const { quick } = validated;
+        if ((quick.rulesetVersion || '1.0') !== rulesetVersion) {
+            throw new TypeError('快攻存档元数据与历史快照的规则版本不一致');
+        }
+        validateQuickV2Ledger(quick, areaCount, 'Quick 状态', validated.game);
         if (previousQuick && !isPrefix(previousQuick.eventLog, quick.eventLog)) {
             throw new TypeError('Quick 规则事件日志在历史快照之间发生回退或篡改');
         }
