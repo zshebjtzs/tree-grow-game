@@ -4480,7 +4480,8 @@ function renderGame() {
     drawer.renderNodes(
         ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
         mapManager.portals, presentation?.animationState || null, presentation?.combatStates || null,
-        tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null, hoverNodeId
+        tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null, hoverNodeId,
+        activeModeConfig?.modeId === 'quick' ? ruleset.getPresentationSnapshot(game).quick : null
     );
     renderCampaignHUD();
     renderQuickHUD();
