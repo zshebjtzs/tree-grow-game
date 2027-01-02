@@ -157,3 +157,8 @@
 #replay-screen .replay-audio-popover[open] > summary { color:var(--tg-color-accent-primary); border-color:rgba(139,211,183,.38); background:rgba(139,211,183,.08); }
 #replay-screen #replay-progress:focus-visible { outline:2px solid #8bd3b7; outline-offset:4px; }
 #replay-screen .replay-action-item:focus-visible { outline:2px solid #8bd3b7; outline-offset:2px; }
+
+#replay-screen .replay-event-list li[data-target="true"] { cursor:pointer; border-radius:5px; padding:5px 7px; transition:background 120ms ease,border-color 120ms ease; }
+#replay-screen .replay-event-list li[data-target="true"]:hover,
+#replay-screen .replay-event-list li[data-target="true"][aria-current="true"] { background:rgba(139,211,183,.08); }
+#replay-screen .replay-event-list li[data-target="true"]:focus-visible { outline:2px solid #8bd3b7; outline-offset:2px; }
