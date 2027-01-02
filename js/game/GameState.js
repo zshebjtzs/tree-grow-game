@@ -10,6 +10,8 @@ export class GameState {
         this.currentTurn = 'red';
         this.nodeIdCounter = 0;
         this.isGameOver = false;
+        // Ruleset-owned metadata is serialized with the canonical game snapshot.
+        this.quickState = null;
     }
 
     generateId() { return ++this.nodeIdCounter; }
@@ -100,6 +102,7 @@ export class GameState {
         copy.currentTurn = this.currentTurn;
         copy.nodeIdCounter = this.nodeIdCounter;
         copy.isGameOver = this.isGameOver;
+        copy.quickState = this.quickState == null ? null : JSON.parse(JSON.stringify(this.quickState));
         return copy;
     }
 
@@ -124,7 +127,8 @@ export class GameState {
             })),
             currentTurn: this.currentTurn,
             nodeIdCounter: this.nodeIdCounter,
-            isGameOver: this.isGameOver
+            isGameOver: this.isGameOver,
+            ...(this.quickState == null ? {} : { quickState: JSON.parse(JSON.stringify(this.quickState)) })
         };
     }
 
@@ -223,6 +227,7 @@ export class GameState {
         state.currentTurn = data.currentTurn;
         state.nodeIdCounter = data.nodeIdCounter;
         state.isGameOver = data.isGameOver;
+        state.quickState = data.quickState == null ? null : JSON.parse(JSON.stringify(data.quickState));
         return state;
     }
 }

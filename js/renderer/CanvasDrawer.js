@@ -236,7 +236,7 @@ export class CanvasDrawer {
         return {x:(displayX-bounds.x)/renderScale.x,y:(displayY-bounds.y)/renderScale.y};
     }
 
-    renderMap(areas, redBaseId = null, blueBaseId = null, shortEdges = [], legalAreaIds = new Set(), hoverAreaId = null, highlightAreaId = null, frontierTerritories = null, portals = {}) {
+    renderMap(areas, redBaseId = null, blueBaseId = null, shortEdges = [], legalAreaIds = new Set(), hoverAreaId = null, highlightAreaId = null, frontierTerritories = null, portals = {}, quickState = null) {
         const ctx=this.mapCtx,palette=getMapPalette(this.canvas);
         const worldWidth=this.logicalWidth||1800,worldHeight=this.logicalHeight||1200;
         const compactEffects = Boolean(this.canvas?.closest?.('#game-screen'))
@@ -476,6 +476,46 @@ export class CanvasDrawer {
             ctx.fillStyle=palette.label;ctx.font=`600 ${fontSize}px ui-monospace, "Cascadia Code", Consolas, monospace`;
             ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(area.id),area.center[0],area.center[1]);
         });
+        if (quickState?.beacons?.length) {
+            for (const beacon of quickState.beacons) {
+                const area = areas.find(item => item.id === beacon.areaId);
+                const relay = quickState.relays?.find(item => item.beaconId === beacon.id);
+                if (!area?.center || beacon.status === 'expired' ||
+                    (beacon.status === 'captured' && !relay)) continue;
+                const [x, y] = area.center;
+                const active = beacon.status === 'active';
+                const linked = beacon.status === 'linked';
+                const owner = linked ? beacon.linkedBy : beacon.progressOwner || beacon.capturedBy;
+                const ownerColor = owner === 'red' ? '#ff6672'
+                    : owner === 'blue' ? '#73a6ff' : '#c6e39a';
+                ctx.save();
+                ctx.globalAlpha = active || linked ? 1 : .82;
+                ctx.beginPath(); ctx.arc(x, y, active ? 25 : 20, 0, Math.PI * 2);
+                ctx.strokeStyle = ownerColor; ctx.lineWidth = active || linked ? 3.2 : 2;
+                ctx.setLineDash(active || linked ? [] : [4, 5]); ctx.stroke(); ctx.setLineDash([]);
+                if (active) {
+                    ctx.beginPath(); ctx.arc(x, y, 31, -Math.PI / 2,
+                        -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1,
+                            (beacon.expiresRound - quickState.round + 1) / beacon.durationRounds)));
+                    ctx.strokeStyle = 'rgba(235,245,220,.82)'; ctx.lineWidth = 2.2; ctx.stroke();
+                } else if (linked) {
+                    ctx.beginPath(); ctx.arc(x, y, 31, -Math.PI / 2, Math.PI / 2);
+                    ctx.strokeStyle = ownerColor; ctx.lineWidth = 3; ctx.stroke();
+                }
+                if (relay) {
+                    ctx.beginPath(); ctx.arc(x, y, 36, 0, Math.PI * 2);
+                    ctx.strokeStyle = relay.overloaded ? 'rgba(220,170,110,.45)' : ownerColor;
+                    ctx.lineWidth = 1.8; ctx.stroke();
+                    ctx.beginPath(); ctx.arc(x, y, 42, -Math.PI / 2,
+                        -Math.PI / 2 + Math.PI * 2 * (relay.overloadRemaining || 0) / 2);
+                    ctx.strokeStyle = '#e6bd68'; ctx.lineWidth = 2; ctx.stroke();
+                }
+                ctx.fillStyle = ownerColor; ctx.font = '700 12px ui-monospace,monospace';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('B' + beacon.id, x, y);
+                ctx.restore();
+            }
+        }
         if (frontierTerritories && Number.isSafeInteger(frontierTerritories.centralAreaId)) {
             const central=areas.find(area=>area.id===frontierTerritories.centralAreaId);
             if(central?.center){ctx.save();ctx.beginPath();ctx.arc(central.center[0],central.center[1],27,0,Math.PI*2);
@@ -582,7 +622,7 @@ export class CanvasDrawer {
     }
 
     // 第三个参数：dyingNodes（即将被摧毁的节点列表）
-    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null, animationStates = null, hoverNodeId = null) {
+    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null, animationStates = null, hoverNodeId = null, quickState = null, currentTurn = null) {
         const ctx = this.ctx;
         // Every node render is a complete frame: restore the cached map before
         // drawing the current position, so destroyed nodes/edges cannot persist.
@@ -772,6 +812,60 @@ export class CanvasDrawer {
             if (node.isFrozen) this._drawFrozenEffect(node,nodeAnimation?.type==='freeze'?nodeAnimation.progress:null,nodeAnimation?.style||'B',compactEffects);
         });
         for(const activeCombat of combatAnimations)if(activeCombat?.type==='combat'&&activeCombat.event)this._drawCombatEffect(activeCombat,compactEffects);
+        if (quickState?.prunedNodes?.length || quickState?.unstableEdges?.length) {
+            const byId = new Map(alive.map(node => [node.id, node]));
+            ctx.save();
+            ctx.lineCap = 'round';
+            for (const edge of quickState.unstableEdges || []) {
+                const parent = byId.get(edge.parentId), child = byId.get(edge.childId);
+                if (!parent || !child) continue;
+                ctx.beginPath(); ctx.moveTo(parent.x, parent.y); ctx.lineTo(child.x, child.y);
+                ctx.strokeStyle = 'rgba(13,18,16,.88)'; ctx.lineWidth = 8; ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(parent.x, parent.y); ctx.lineTo(child.x, child.y);
+                ctx.strokeStyle = '#e6bd68'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 7]); ctx.stroke(); ctx.setLineDash([]);
+            }
+            for (const stump of quickState.prunedNodes || []) {
+                const node = byId.get(stump.nodeId);
+                if (!node) continue;
+                const parent = byId.get(stump.parentId);
+                if (parent) {
+                    ctx.beginPath(); ctx.moveTo(parent.x, parent.y); ctx.lineTo(node.x, node.y);
+                    ctx.strokeStyle = 'rgba(13,18,16,.92)'; ctx.lineWidth = 8; ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(parent.x, parent.y); ctx.lineTo(node.x, node.y);
+                    ctx.strokeStyle = 'rgba(198,205,190,.48)'; ctx.lineWidth = 2; ctx.setLineDash([2, 8]); ctx.stroke(); ctx.setLineDash([]);
+                }
+                ctx.beginPath(); ctx.arc(node.x, node.y, 12, .25, Math.PI * 1.75);
+                ctx.strokeStyle = '#c3c9bc'; ctx.lineWidth = 2.6; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+                ctx.beginPath(); ctx.moveTo(node.x - 4, node.y - 4); ctx.lineTo(node.x + 4, node.y + 4);
+                ctx.strokeStyle = '#c3c9bc'; ctx.lineWidth = 1.8; ctx.stroke();
+            }
+            if (quickState.rulesetVersion === '1.1' && quickState.extensions?.prune) {
+                const hovered = byId.get(hoverNodeId);
+                if (hovered && hovered.owner === currentTurn && !hovered.isRoot &&
+                    hovered.childrenIds.length === 0 && hovered.getDegree() === 1 &&
+                    !quickState.prunedNodes.some(item => item.nodeId === hovered.id) &&
+                    !quickState.beacons.some(beacon => beacon.areaId === hovered.areaId)) {
+                    const linked = new Set();
+                    for (const beacon of quickState.beacons.filter(item => item.status === 'linked')) {
+                        let cursor = alive.find(node => node.areaId === beacon.areaId && node.owner === beacon.linkedBy);
+                        const seen = new Set();
+                        while (cursor && !seen.has(cursor.id)) {
+                            seen.add(cursor.id); linked.add(cursor.id);
+                            if (cursor.isRoot) break;
+                            cursor = byId.get(cursor.parentId);
+                        }
+                    }
+                    if (!linked.has(hovered.id)) {
+                        ctx.fillStyle = '#c9d5c7';
+                        ctx.font = '700 10px ui-monospace,monospace';
+                        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+                        ctx.fillText('PRUNE +' + (quickState.phase === 'sudden_death' ? '5' : '4'),
+                            hovered.x + 17, hovered.y - 17);
+                    }
+                }
+            }
+            ctx.restore();
+        }
         ctx.restore();
     }
 

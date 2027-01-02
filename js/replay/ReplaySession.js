@@ -20,6 +20,12 @@ function collectNewEvents(record) {
     }));
 }
 
+function collectNewQuickEvents(record) {
+    const before = record.before.gameState?.quickState?.eventLog || [];
+    const after = record.after.gameState?.quickState?.eventLog || [];
+    return after.slice(before.length).map(event => ({ ...copy(event), source: 'quick' }));
+}
+
 /**
  * An isolated, read-only view over a saved match history.
  * Step 0 is the initial position; step N is the position after action N.
@@ -47,13 +53,14 @@ export class ReplaySession {
         this.#timeline = this.#history.actions.map((record, index) => Object.freeze({
             step: index + 1, side: record.side,
             action: deepFreeze(copy(record.action)),
-            events: Object.freeze(collectNewEvents(record).map(event => Object.freeze(event)))
+            events: Object.freeze([...collectNewEvents(record), ...collectNewQuickEvents(record)].map(event => Object.freeze(event)))
         }));
         this.metadata = copy({
             schemaVersion: saveData.schemaVersion ?? null,
             modeId: saveData.modeId ?? null,
             rulesetId: saveData.rulesetId ?? null,
             rulesVersion: saveData.rulesVersion ?? null,
+            rulesetVersion: saveData.rulesetVersion ?? null,
             rulesetConfig: saveData.rulesetConfig ?? {},
             engineVersion: saveData.engineVersion ?? null,
             legacyMetadata: saveData.legacyMetadata === true,

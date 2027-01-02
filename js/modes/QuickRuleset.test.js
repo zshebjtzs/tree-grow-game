@@ -26,6 +26,7 @@ function createRuleset(maxFortresses = 1, areaCount = 20) {
 
 function addDegreeThreeBranch(state, owner = 'red', areaOffset = 0) {
     state.currentTurn = owner;
+    if (state.quickState) state.quickState.phase = 'open';
     const root = state.addNode(null, 0, 0, 1 + areaOffset, owner);
     const branch = state.addNode(root.id, 0, 0, 2 + areaOffset, owner);
     state.addNode(branch.id, 0, 0, 3 + areaOffset, owner);
@@ -41,11 +42,11 @@ test('Quick ruleset is independently registered and declares two initial roots',
         maxFortresses: 1
     });
     assert.equal(runtime.id, 'quick');
-    assert.equal(runtime.rulesVersion, 1);
+    assert.equal(runtime.rulesVersion, 2);
     assert.equal(runtime.getInitialRootCount(), 2);
 });
 
-test('fortress upper limit follows floor(sqrt(N / 10))', () => {
+test('legacy fortress helper remains available for v1 replay validation', () => {
     assert.equal(getQuickFortressLimit(2), 0);
     assert.equal(getQuickFortressLimit(10), 1);
     assert.equal(getQuickFortressLimit(40), 2);
@@ -54,12 +55,9 @@ test('fortress upper limit follows floor(sqrt(N / 10))', () => {
 });
 
 test('Quick configuration rejects values outside the map-derived range', () => {
-    assert.throws(() => createRuleset(2, 10), RangeError);
-    assert.throws(() => createRuleset(-1, 20), RangeError);
-    assert.throws(() => new QuickRuleset({
-        mapManager: { adjacency },
-        maxFortresses: 0
-    }), TypeError);
+    assert.equal(createRuleset(2, 10).maxFortresses, 1);
+    assert.equal(createRuleset(-1, 20).maxFortresses, 1);
+    assert.throws(() => new QuickRuleset({ mapManager: { adjacency } }), TypeError);
 });
 
 test('each side can place at most two roots', () => {
@@ -113,7 +111,8 @@ test('at the limit, only growth that would create another fortress is blocked', 
     state.currentTurn = 'red';
 
     assert.equal(ruleset.getFortressCount(state, 'red'), 1);
-    assert.equal(ruleset.canGrow(state, candidate.branch, 11).allowed, false);
+    state.addNode(null, 0, 0, 11, 'blue');
+    assert.equal(ruleset.canGrow(state, candidate.branch, 11).allowed, false, 'attacks cannot bypass the fortress cap');
     const ordinaryParent = state.getNode(candidate.branch.childrenIds[0]);
     state.addNode(ordinaryParent.id, 0, 0, 12, 'red');
     assert.equal(ordinaryParent.getDegree(), 2);
@@ -147,16 +146,13 @@ test('a fortress node cannot be used as a growth origin', () => {
     assert.deepEqual(ruleset.getLegalGrowthAreas(state, branch, [6]), []);
 });
 
-test('zero fortress capacity blocks fortress creation but leaves ordinary growth available', () => {
-    const ruleset = createRuleset(0);
+test('Quick v2 fixes the fortress capacity at one per side', () => {
+    const ruleset = createRuleset(1);
     const state = ruleset.createInitialState();
-    const { root, branch } = addDegreeThreeBranch(state);
-
-    assert.equal(ruleset.canGrow(state, branch, 5).allowed, false);
-    const ordinaryParent = state.getNode(branch.childrenIds[0]);
-    state.addNode(ordinaryParent.id, 0, 0, 6, 'red');
-    assert.equal(ordinaryParent.getDegree(), 2);
-    assert.equal(ruleset.canGrow(state, ordinaryParent, 7).allowed, true);
+    const { branch } = addDegreeThreeBranch(state);
+    state.addNode(branch.id, 0, 0, 5, 'red');
+    assert.equal(ruleset.maxFortresses, 1);
+    assert.equal(ruleset.getFortressCount(state, 'red'), 1);
 });
 
 test('Classic rules remain unchanged by Quick-specific restrictions', () => {
@@ -167,4 +163,40 @@ test('Classic rules remain unchanged by Quick-specific restrictions', () => {
     const classic = new ClassicRuleset({ mapManager: { adjacency } });
 
     assert.equal(classic.canGrow(quickState, branch, 6).allowed, true);
+});
+
+test('new Quick matches default to 1.1 while explicit 1.0 retains the historical state shape', () => {
+    const latest = createRuleset().createInitialState().quickState;
+    const legacy = new QuickRuleset({
+        mapManager: { adjacency, areas: mapAreas },
+        rulesetVersion: '1.0'
+    }).createInitialState().quickState;
+    assert.equal(latest.rulesetVersion, '1.1');
+    assert.equal(latest.extensions.prune, true);
+    assert.equal(latest.extensions.overdraft, true);
+    assert.equal(legacy.rulesetVersion, undefined);
+    assert.equal(legacy.debt, undefined);
+});
+
+test('Quick 1.1 growth can borrow the exact shortfall and still permits free attacks while debt is outstanding', () => {
+    const ruleset = createRuleset();
+    const state = ruleset.createInitialState();
+    state.quickState.phase = 'open';
+    state.currentTurn = 'red';
+    const root = state.addNode(null, 0, 0, 1, 'red');
+    state.quickState.budgets.red.current = 3;
+    state.quickState.ledger.red.currentBudget = 3;
+    const growth = ruleset.executeGrowthAction({
+        gameState: state, mapAreas, parentNodeId: root.id,
+        targetAreaId: 6, owner: 'red'
+    });
+    assert.equal(growth.ok, true);
+    assert.equal(state.quickState.debt.red, 3);
+    assert.equal(state.quickState.budgets.red.current, 0);
+    assert.equal(state.quickState.ledger.red.grossSpent, 6);
+    const defender = state.addNode(null, 0, 0, 7, 'blue');
+    const attack = ruleset.canGrow(state, growth.node, defender.areaId);
+    assert.equal(attack.allowed, true);
+    assert.equal(attack.budgetCost, 0);
+    assert.equal(ruleset.canGrow(state, growth.node, 8).allowed, false);
 });

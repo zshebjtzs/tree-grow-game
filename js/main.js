@@ -1,7 +1,7 @@
 // js/main.js
 import { ASSETS } from './config/assets.js';
 import { deriveMatchWorkspaceView, createMatchWorkspaceController } from './app/MatchWorkspaceViewModel.js';
-import { createResultPresentationData } from './app/ResultPresentationData.js';
+import { createResultPresentationData, createQuickStatisticsSummary } from './app/ResultPresentationData.js';
 import { createComparisonBarData } from './app/ResultComparisonBar.js';
 import { getTopologyBoundsCenter } from './presentation/lobby/TopologySummary.js';
 import { GameState } from './game/GameState.js';
@@ -21,7 +21,8 @@ import { getMapDimensions, resolveMapDimensions } from './renderer/MapLayout.js'
 import { isMapPanStart, createMapPanGesture, updateMapPanGesture, matchesMapPanPointer } from './renderer/MapPanGesture.js';
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
-import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
+import { QUICK_RULESET, QUICK_RULESET_V1_0, getQuickFortressLimit } from './modes/QuickRuleset.js';
+import { normalizeQuickExtensions, QUICK_EXTENSION_DEFAULTS } from './modes/QuickExtensionSystem.js';
 import { SINGLE_TRUNK_RULESET } from './modes/SingleTrunkRuleset.js';
 import { FRONTIER_RULESET } from './modes/FrontierRuleset.js';
 import { CAMPAIGN_RULESET } from './modes/CampaignRuleset.js';
@@ -254,6 +255,7 @@ modeRegistry.register(FRONTIER_MODE);
 modeRegistry.register(CAMPAIGN_MODE);
 const rulesetRegistry = new RulesetRegistry();
 rulesetRegistry.register(CLASSIC_RULESET);
+rulesetRegistry.register(QUICK_RULESET_V1_0);
 rulesetRegistry.register(QUICK_RULESET);
 rulesetRegistry.register(SINGLE_TRUNK_RULESET);
 rulesetRegistry.register(FRONTIER_RULESET);
@@ -320,6 +322,7 @@ let pendingDecisionTimeoutSide = null;
 let undoManager = null;
 let lastMatchResult = null;
 let lastResultTopologySnapshot = null;
+let lastResultQuickSnapshot = null;
 const LAST_MATCH_KEY = 'treeGrow:lastMatch:v1';
 let mapManager = new MapManager(1800, 1200);
 // Declare before the initial ruleset is created; the factory's default parameter
@@ -355,6 +358,7 @@ let replayImportWorker = null;
 let replayImportRequestId = 0;
 let replayTimelineEntries = [];
 let replayPreviewStep = null;
+let replaySelectedTarget = null;
 let replayDragStartStep = null;
 let replayDragActive = false;
 let replaySeekToken = 0;
@@ -486,15 +490,16 @@ function syncModeSetupFields() {
     const campaignMode = mode.id === 'campaign';
     const campaignModeOptions = document.getElementById('campaign-mode-options');
     if (campaignModeOptions) campaignModeOptions.hidden = !campaignMode;
-    areaCountInput.min = campaignMode ? '100' : '20';
-    areaCountInput.max = '100';
+    areaCountInput.min = campaignMode ? '100' : mode.id === 'quick' ? '24' : '20';
+    areaCountInput.max = mode.id === 'quick' ? '40' : '100';
     if (campaignMode) areaCountInput.value = '100';
+    else if (mode.id === 'quick' && (Number(areaCountInput.value) < 24 || Number(areaCountInput.value) > 40)) areaCountInput.value = '32';
     else if (Number(areaCountInput.value) > 100) areaCountInput.value = '100';
     quickModeOptions.hidden = !quickMode;
     const modeHint = quickModeOptions.querySelector('.map-setup-hint');
     if (modeHint) modeHint.textContent = frontierMode
         ? '边境争夺沿用快攻生长与堡垒规则；双方专属领土各约 15%，控制中立区域获得分数。整局棋钟为 1 分钟 + 0 秒，每回合另有 4 秒决策时限，超时自动跳过。'
-        : '可选范围根据地图区域数量动态计算。快攻模式支持双人及人机对战、存档、读档、对局回放与可选棋钟。';
+        : '地图规模 24–40 区域，标准规模为 32；每方固定 1 个堡垒上限。通过拓扑预算与周期信标争夺决定胜负。';
     if (clockSetupPanel) clockSetupPanel.hidden = mode.capabilities.clock !== true;
     if (frontierMode) {
         clockEnabledInput.checked = true;
@@ -508,6 +513,8 @@ function syncModeSetupFields() {
         syncClockSetupFields();
     }
 
+    const fortressSetupField = maxFortressesSelect.closest('.setup-field');
+    if (fortressSetupField) fortressSetupField.hidden = !frontierMode;
     const areaCount = Number(areaCountInput.value);
     const resolvedAreaCount = Number.isSafeInteger(areaCount) && areaCount > 0 ? areaCount : 50;
     const maximum = getQuickFortressLimit(resolvedAreaCount);
@@ -569,7 +576,8 @@ function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
         };
     }
     if (modeId === 'classic' || modeId === 'single-trunk') return { modeId, rulesetConfig: {} };
-    if (!['quick', 'frontier'].includes(modeId)) throw new RangeError(`未知游戏模式：${modeId}`);
+    if (modeId === 'quick') return { modeId, rulesetConfig: { maxFortresses: 1, quickExtensions: { ...QUICK_EXTENSION_DEFAULTS } } };
+    if (modeId !== 'frontier') throw new RangeError(`未知游戏模式：${modeId}`);
     const maximum = getQuickFortressLimit(areaCount);
     const maxFortresses = Number(maxFortressesSelect.value);
     if (!Number.isSafeInteger(maxFortresses) || maxFortresses < 0 || maxFortresses > maximum) {
@@ -629,9 +637,10 @@ function applySetupConfig(config) {
 }
 function readMapSetupConfig() {
     const areaCount = Number(areaCountInput.value);
-    const minimum = modeSelect.value === 'campaign' ? 100 : 20;
-    if (!Number.isInteger(areaCount) || areaCount < minimum || areaCount > 100) {
-        throw new TypeError('当前模式的区域数量必须是 ' + minimum + '–100 之间的整数。');
+    const minimum = modeSelect.value === 'campaign' ? 100 : modeSelect.value === 'quick' ? 24 : 20;
+    const maximum = modeSelect.value === 'quick' ? 40 : 100;
+    if (!Number.isInteger(areaCount) || areaCount < minimum || areaCount > maximum) {
+        throw new TypeError('当前模式的区域数量必须是 ' + minimum + '–' + maximum + ' 之间的整数。');
     }
     const rawSeed = generationSeedInput.value.trim();
     if (rawSeed !== '' && !/^[0-9]+$/.test(rawSeed)) {
@@ -1056,7 +1065,7 @@ function undoMatchAction(side) {
     invalidateAIRequest();
     presentation.cancel();
     if (combatTimeoutId !== null) { clearTimeout(combatTimeoutId); combatTimeoutId = null; }
-    isAnimating = false; isPaused = false; dyingNodes = []; selectedNodeId = null;
+    isAnimating = false; isPaused = false; dyingNodes = []; selectedNodeId = null; quickActionMode = null;
     hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); aiTargetAreaId = null; legalAreaIds = new Set();
     clearCombatExplanation(); clearAIExplanation();
     game = ruleset.restoreState(result.snapshot.gameState);
@@ -1071,6 +1080,7 @@ function undoMatchAction(side) {
         });
     }
     lastResultTopologySnapshot = null;
+    lastResultQuickSnapshot = null;
     if (game.isGameOver || appState.screen === 'result') showAppScreen('game');
     updateUI(); renderGame();
     if (isAIMode && gamePhase === 'playing' && !game.isGameOver &&
@@ -1091,13 +1101,19 @@ function finishMatch(winner, reason, { deferHistorySnapshot = false } = {}) {
     }
     if (!ruleset.markGameOver(game)) return;
     lastResultTopologySnapshot = captureResultTopology(game);
+    lastResultQuickSnapshot = activeModeConfig?.modeId === 'quick' ? ruleset.getQuickSnapshot(game) : null;
     matchClock?.finish();
     decisionClock?.finish();
     const context = matchLifecycle.current;
     if (context?.isActive) matchLifecycle.complete(context.sessionId);
     const baseResult = matchTracker?.finish(winner, reason, game) || null;
     lastMatchResult = baseResult
-        ? Object.freeze({ ...baseResult, modeId: activeModeConfig?.modeId || 'classic', ...(frontierScoreSnapshot ? { frontierScores: frontierScoreSnapshot } : {}) })
+        ? Object.freeze({
+            ...baseResult,
+            modeId: activeModeConfig?.modeId || 'classic',
+            ...(frontierScoreSnapshot ? { frontierScores: frontierScoreSnapshot } : {}),
+            ...(lastResultQuickSnapshot ? { quickSummary: createQuickStatisticsSummary(lastResultQuickSnapshot) } : {})
+        })
         : null;
     // A growth victory is finalized before its action is appended to history.
     // In that case, recordCompletedGrowth will capture the terminal snapshot
@@ -1231,8 +1247,12 @@ function describeMatchEvent(event, result) {
         case 'FREEZE': return { title: side + ' 的节点被冻结', detail: '节点 #' + event.nodeId + ' · 由' + resultSideLabel(event.causedBy, result) + '的攻击造成' };
         case 'ROOT_DESTROYED': return { title: side + ' 根节点被摧毁', detail: '本次损失 ' + event.count + ' 个，剩余 ' + event.remaining + ' 个' };
         case 'VICTORY': return event.side === null
-            ? { title: '双方平局', detail: '棋钟耗尽，双方当前区域分数相同' }
-            : { title: side + ' 获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地' : event.reason === 'timeout' ? '对方棋钟耗尽' : '摧毁对方全部根节点' };
+            ? { title: '双方平局', detail: event.reason === 'sudden_death_draw' ? '突袭决胜结束，双方拓扑指标完全相同' : '棋钟耗尽，双方当前区域分数相同' }
+            : { title: side + ' 获胜', detail: event.reason === 'enemy_base_reached' ? '成功突入敌方基地'
+                : event.reason === 'timeout' ? '对方棋钟耗尽'
+                    : event.reason === 'beacon-score' ? '率先达到信标胜利分数'
+                        : event.reason === 'sudden_death_tiebreak' ? '突袭决胜结束，拓扑指标领先'
+                            : '摧毁对方全部根节点' };
         default: return null;
     }
 }
@@ -1241,7 +1261,8 @@ function renderMatchResult(matchResult) {
         matchResult,
         matchConfig: activeMatchConfig,
         mapMetadata: { areaCount: mapAreaCount, seed: generationSeed },
-        finalTopology: lastResultTopologySnapshot
+        finalTopology: lastResultTopologySnapshot,
+        quickState: lastResultQuickSnapshot
     });
     const result = presentationData.result;
     const winnerLabel = resultSideLabel(result.winner, result);
@@ -1256,7 +1277,10 @@ function renderMatchResult(matchResult) {
         : result.winReason === 'enemy_base_reached' ? '胜利条件：成功突入敌方基地'
             : result.winReason === 'timeout' ? '胜利条件：对方棋钟耗尽'
                 : result.winReason === 'all_roots_destroyed' ? '胜利条件：摧毁对方全部根节点'
-                    : '对局已结束';
+                    : result.winReason === 'beacon-score' ? '胜利条件：率先获得 3 个信标分数'
+                        : result.winReason === 'sudden_death_tiebreak' ? '胜利条件：突袭决胜结束，按信标分数、存活根节点、占领区域和存活节点依次比较'
+                            : result.winReason === 'sudden_death_draw' ? '胜利条件：突袭决胜结束，双方拓扑指标完全相同'
+                                : '对局已结束';
     const resultOutcome = result.winner === null ? 'draw' : aiSides.length === 1 && !playerWon ? 'loss' : 'win';
     resultScreen.dataset.resultOutcome = resultOutcome;
     resultWinnerBadge.dataset.side = result.winner === null ? 'draw' : result.winner;
@@ -1303,7 +1327,27 @@ function renderMatchResult(matchResult) {
     if (result.frontierScores?.scores) overview.push(
         ['红方最终区域分数', result.frontierScores.scores.red, 'red'],
         ['蓝方最终区域分数', result.frontierScores.scores.blue, 'blue']
-    );
+    );    if (presentationData.quickStatistics) {
+        const quick = presentationData.quickStatistics;
+        overview.push(
+            ['红方剩余预算', quick.sides.red.budget + ' / ' + quick.sides.red.budgetMaximum, 'red'],
+            ['蓝方剩余预算', quick.sides.blue.budget + ' / ' + quick.sides.blue.budgetMaximum, 'blue'],
+            ['红方信标得分', quick.sides.red.beaconScore, 'red'],
+            ['蓝方信标得分', quick.sides.blue.beaconScore, 'blue'],
+            ['双方累计预算消耗', quick.sides.red.grossSpent + quick.sides.blue.grossSpent, null],
+            ['红方预算净消耗', quick.sides.red.netSpent, 'red'],
+            ['蓝方预算净消耗', quick.sides.blue.netSpent, 'blue'],
+            ['红方剪枝 / 回收', quick.sides.red.prunes + ' 次 / ' + quick.sides.red.recovered, 'red'],
+            ['蓝方剪枝 / 回收', quick.sides.blue.prunes + ' 次 / ' + quick.sides.blue.recovered, 'blue'],
+            ['借贷总额 / 未偿债务', (quick.sides.red.borrowedTotal + quick.sides.blue.borrowedTotal) + ' / ' + (quick.sides.red.debt + quick.sides.blue.debt), null],
+            ['拓扑切断次数', quick.sides.red.cuts + quick.sides.blue.cuts, null],
+            ['稳定夺取 / 中继加速', (quick.sides.red.stabilized + quick.sides.blue.stabilized) + ' / ' + (quick.sides.red.relayCaptures + quick.sides.blue.relayCaptures), null],
+            ['接入被中断次数', quick.sides.red.linksBroken + quick.sides.blue.linksBroken, null],
+            ['信标过期次数', quick.beaconsExpired, null],
+            ['规则版本', quick.rulesetVersion, null],
+            ['终局阶段', quick.phase === 'sudden_death' ? '突袭决胜' : quick.phase === 'settled' ? '已结算' : '常规阶段', null]
+        );
+    }
     resultOverview.replaceChildren();
     for (const [label, value, side] of overview) {
         const card = document.createElement('div');
@@ -1505,9 +1549,33 @@ function handleAIWorkerMessage(message) {
 
     console.log('【AI 追踪 4】主线程收到了 Worker 的返回值:', message);
     const { parentNodeId, targetAreaId } = message;
+    const moveType = message.moveType || 'growth';
     isAIThinking = false;
     aiProgress = null;
     updateUI();
+
+    if (moveType === 'prune' || moveType === 'cut-edge') {
+        if (activeModeConfig?.modeId !== 'quick') {
+            failAITurn('非 Quick 模式收到 Quick 专属行动');
+            return;
+        }
+        showAIExplanation(message.explanation);
+        const payload = moveType === 'prune'
+            ? { nodeId: message.nodeId }
+            : { parentId: message.parentId, childId: message.childId };
+        const validPayload = moveType === 'prune'
+            ? Number.isSafeInteger(payload.nodeId) && payload.nodeId > 0
+            : Number.isSafeInteger(payload.parentId) && payload.parentId > 0 &&
+                Number.isSafeInteger(payload.childId) && payload.childId > 0;
+        if (!validPayload || !performQuickNonGrowthAction(moveType, payload, { allowAI: true })) {
+            failAITurn('AI 返回的 Quick 扩展行动无效或未通过规则验证');
+        }
+        return;
+    }
+    if (moveType !== 'growth') {
+        failAITurn('AI 返回了未知的行动类型');
+        return;
+    }
 
     // Null/Null is the only valid representation of "no legal move".
     if (parentNodeId === null && targetAreaId === null) {
@@ -1703,6 +1771,15 @@ function performTurnSwitch() {
         ruleset.completePlayerTurn(game, game.currentTurn);
     }
     const turnResult = ruleset.advanceTurn(game);
+    // Rulesets may settle a round-level objective while advancing the turn.
+    // Resolve that terminal result before starting clocks or scheduling AI.
+    const postTurnVictory = ruleset.getVictoryResult(game);
+    if (postTurnVictory) {
+        finishMatch(postTurnVictory.winner, postTurnVictory.reason);
+        updateUI();
+        renderGame();
+        return;
+    }
     matchClock?.startTurn(game.currentTurn, { isHuman: !isAIPlayer(game.currentTurn) });
     decisionClock?.startTurn(game.currentTurn);
     if (turnResult.unfrozenNodeIds.length > 0) {
@@ -1800,6 +1877,7 @@ function triggerAITurn() {
     try {
         aiWorkerClient.request({
             ...identity,
+            ...(ruleset.rulesetVersion ? { rulesetVersion: ruleset.rulesetVersion } : {}),
             gameStateData: gameStateData,
             adjacency: adjacency,
             areaCenters: areaCenters,
@@ -2204,6 +2282,158 @@ function renderCampaignWorldPanel() {
     }
 }
 
+let quickActionMode = null;
+
+function performQuickNonGrowthAction(type, payload = {}, { allowAI = false } = {}) {
+    if (activeModeConfig?.modeId !== 'quick' || gamePhase !== 'playing' ||
+        isPaused || isAnimating || isAIThinking || (isAIPlayer(game.currentTurn) && !allowAI)) return false;
+    const owner = game.currentTurn;
+    const preview = game.clone();
+    const previewResult = type === 'prune'
+        ? ruleset.executePruneAction(preview, payload.nodeId, owner)
+        : type === 'cut-edge'
+            ? ruleset.executeCutEdgeAction(preview, payload.parentId, payload.childId, owner)
+            : { ok: false, reason: '未知的 Quick 行动' };
+    if (!previewResult.ok) {
+        showFeedback(previewResult.reason || '该行动当前不合法。', 'warning');
+        return false;
+    }
+    if (decisionClock && !decisionClock.completeAction(owner)) return false;
+    if (matchClock && !matchClock.completeAction(owner)) return false;
+    const beforeSnapshot = captureHistorySnapshot();
+    const result = type === 'prune'
+        ? ruleset.executePruneAction(game, payload.nodeId, owner)
+        : ruleset.executeCutEdgeAction(game, payload.parentId, payload.childId, owner);
+    if (!result.ok) {
+        showFeedback(result.reason || '行动执行失败。', 'warning');
+        return false;
+    }
+    selectedNodeId = null;
+    quickActionMode = null;
+    showFeedback(type === 'prune'
+        ? '剪枝完成：已回收 ' + result.recovered + ' 点预算。'
+        : '拓扑切断完成：目标边进入不稳定状态。', 'success', 2200);
+    performTurnSwitch();
+    recordCompletedGrowth(owner, {
+        type, owner,
+        ...(type === 'prune' ? { nodeId: payload.nodeId } : { parentId: payload.parentId, childId: payload.childId })
+    }, beforeSnapshot);
+    updateUI();
+    renderGame();
+    return true;
+}
+
+function renderQuickHUD() {
+    const quickSnapshot = activeModeConfig?.modeId === 'quick' && game
+        ? ruleset.getPresentationSnapshot(game).quick : null;
+    const visible = Boolean(quickSnapshot);
+    let panel = document.getElementById('quick-topology-hud');
+    if (!panel) {
+        const content = document.querySelector('#game-right-sidebar .match-sidebar-content');
+        if (!content) return;
+        panel = document.createElement('section');
+        panel.id = 'quick-topology-hud';
+        panel.className = 'info-slot quick-topology-hud';
+        panel.setAttribute('aria-label', '快攻模式拓扑预算与信标');
+        panel.innerHTML = `
+            <div class="info-slot-heading">时限拓扑 · QUICK 1.1</div>
+            <div class="quick-phase-line"><strong data-quick="phase">部署阶段</strong><span data-quick="round">第 1 轮</span></div>
+            <div class="quick-budget-grid">
+                <div class="quick-budget-side quick-red"><span>红方预算</span><strong data-quick="red-budget">0 / 0</strong><small data-quick="red-debt"></small><i><b data-quick="red-bar"></b></i></div>
+                <div class="quick-budget-side quick-blue"><span>蓝方预算</span><strong data-quick="blue-budget">0 / 0</strong><small data-quick="blue-debt"></small><i><b data-quick="blue-bar"></b></i></div>
+            </div>
+            <div class="quick-score-line"><span>信标得分</span><strong><b data-quick="red-score">0</b> <em>:</em> <b data-quick="blue-score">0</b> <small>/ 3</small></strong></div>
+            <div class="quick-beacon-list" data-quick="beacons"></div>
+            <p class="quick-action-cost" data-quick="cost">选择己方节点查看行动预算成本。</p>
+            <div class="quick-extension-actions">
+                <button type="button" data-quick-action="prune">剪枝回收</button>
+                <button type="button" data-quick-action="cut-edge">切断敌方边</button>
+            </div>
+            <p class="quick-phase-note" data-quick="note" role="status" aria-live="polite"></p>
+        `;
+        panel.addEventListener('click', event => {
+            const button = event.target.closest('[data-quick-action]');
+            if (!button) return;
+            if (button.dataset.quickAction === 'prune') {
+                if (!selectedNodeId) {
+                    showFeedback('先选择一个符合条件的己方叶节点。', 'warning');
+                    return;
+                }
+                performQuickNonGrowthAction('prune', { nodeId: selectedNodeId });
+            } else if (button.dataset.quickAction === 'cut-edge') {
+                if (isAIPlayer(game.currentTurn) || isPaused || isAnimating || isAIThinking) return;
+                quickActionMode = quickActionMode === 'cut-edge' ? null : 'cut-edge';
+                selectedNodeId = null;
+                showFeedback(quickActionMode ? '切断模式已启用：点击敌方非根边的子节点。' : '已退出切断模式。', 'info');
+                updateUI();
+                renderGame();
+            }
+        });
+        const anchor = content.querySelector('[data-workspace-module="situation"]');
+        content.insertBefore(panel, anchor?.nextSibling || content.firstChild);
+    }
+    panel.hidden = !visible;
+    if (!visible) return;
+    const state = quickSnapshot;
+    const labels = { deploy: '根节点部署', open: '拓扑扩张', beacon_window: '信标争夺', sudden_death: '终局加速', settled: '对局结算' };
+    const set = (key, value) => { const element = panel.querySelector('[data-quick="' + key + '"]'); if (element) element.textContent = String(value); };
+    set('phase', labels[state.phase] || state.phase);
+    set('round', '第 ' + state.round + ' 轮');
+    for (const side of ['red', 'blue']) {
+        const budget = state.budgets[side];
+        set(side + '-budget', budget.current + ' / ' + budget.maximum);
+        const debt = state.debt?.[side] || 0;
+        set(side + '-debt', debt > 0 ? 'DEBT ' + debt + ' · 每回合偿还 2' : (state.debt?.used?.[side] ? '借贷已使用' : '可用借贷 ≤6'));
+        const bar = panel.querySelector('[data-quick="' + side + '-bar"]');
+        if (bar) bar.style.width = Math.max(0, Math.min(100, budget.current / budget.maximum * 100)) + '%';
+        set(side + '-score', state.beaconScore[side]);
+    }
+    const list = panel.querySelector('[data-quick="beacons"]');
+    if (list) {
+        list.replaceChildren();
+        for (const beacon of state.beacons) {
+            const row = document.createElement('div');
+            row.className = 'quick-beacon-row';
+            const status = beacon.status === 'scheduled' ? '待激活 · 第 ' + beacon.activationRound + ' 轮'
+                : beacon.status === 'active' ? '争夺中 · 剩余 ' + Math.max(0, beacon.expiresRound - state.round + 1) + ' 轮'
+                : beacon.status === 'linked' ? (beacon.linkedBy === 'red' ? '红方接入 · 等待稳定' : '蓝方接入 · 等待稳定')
+                : beacon.status === 'captured' ? (beacon.capturedBy === 'red' ? '红方已夺取' : '蓝方已夺取') : '已过期';
+            row.innerHTML = '<span class="quick-beacon-index">B' + beacon.id + '</span><span class="quick-beacon-copy"><strong>区域 #' + beacon.areaId + '</strong><small>' + status + '</small></span>';
+            if (beacon.progressOwner) row.dataset.owner = beacon.progressOwner;
+            list.append(row);
+        }
+    }
+    const selected = selectedNodeId ? game.getNode(selectedNodeId) : null;
+    const cost = selected && !selected.isDestroyed && selected.owner === game.currentTurn
+        ? (selected.getDegree() === 3 && !selected.isRoot ? 10 : 6)
+        : null;
+    set('cost', cost === null ? '选择己方节点查看行动预算成本。' : '当前节点生长成本：' + cost + ' 点预算；攻击不消耗预算。');
+    const humanTurn = gamePhase === 'playing' && !isPaused && !isAnimating &&
+        !isAIThinking && !isAIPlayer(game.currentTurn);
+    const pruneButton = panel.querySelector('[data-quick-action="prune"]');
+    const cutButton = panel.querySelector('[data-quick-action="cut-edge"]');
+    if (pruneButton) {
+        pruneButton.disabled = !humanTurn || !state.extensions?.prune || !selected ||
+            selected.owner !== game.currentTurn;
+        pruneButton.textContent = state.extensions?.prune ? '剪枝回收所选叶节点' : '剪枝已关闭';
+    }
+    if (cutButton) {
+        cutButton.disabled = !humanTurn || !state.extensions?.cutEdge;
+        cutButton.dataset.active = String(quickActionMode === 'cut-edge');
+        cutButton.textContent = quickActionMode === 'cut-edge' ? '取消切断选择' : '选择敌方边进行切断';
+    }
+    const activeRelayCount = (state.relays || []).filter(relay => relay.owner === game.currentTurn).length;
+    const unstableCount = (state.unstableEdges || []).length;
+    const note = quickActionMode === 'cut-edge'
+        ? '切断模式：点击敌方非根边的子节点，切断其与父节点之间的边。'
+        : state.phase === 'sudden_death'
+            ? '突袭决胜：预算按完整轮次衰减；当前有 ' + unstableCount + ' 条不稳定边。'
+            : state.beacons.some(beacon => beacon.status === 'linked')
+                ? '信标已接入：必须守过对方行动回合，链路可被切断或冻结。'
+                : '剪枝可回收预算；中继可加速后续信标夺取。当前己方中继：' + activeRelayCount + '。';
+    set('note', note);
+}
+
 function renderFrontierScoreHUD() {
     const territories = activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
     const visible = Boolean(territories && gamePhase === 'playing');
@@ -2259,6 +2489,7 @@ function updateUI() {
     renderClockHUD();
     renderDecisionClockHUD();
     renderFrontierScoreHUD();
+    renderQuickHUD();
     renderCampaignHUD();
     if (restartBtn) restartBtn.disabled = isAnimating || isAIThinking;
     if (menuBtn) menuBtn.disabled = isAnimating || isAIThinking;
@@ -2434,6 +2665,14 @@ function getMatchPersistenceMetadata() {
         throw new TypeError('当前对局的模式与规则身份不一致');
     }
     const persistedRulesetConfig = { ...(context.config.rulesetConfig || {}) };
+    let persistedRulesetVersion = null;
+    if (context.modeId === 'quick') {
+        const quick = ruleset.getQuickSnapshot(game);
+        persistedRulesetVersion = quick.rulesetVersion || '1.0';
+        delete persistedRulesetConfig.rulesetVersion;
+        if (persistedRulesetVersion === '1.1') persistedRulesetConfig.quickExtensions = quick.extensions;
+        else delete persistedRulesetConfig.quickExtensions;
+    }
     if (context.modeId === 'frontier' && typeof ruleset.getTerritoryConfig === 'function') {
         const territories = ruleset.getTerritoryConfig();
         if (territories) persistedRulesetConfig.territories = territories;
@@ -2442,6 +2681,7 @@ function getMatchPersistenceMetadata() {
         modeId: context.modeId,
         rulesetId: context.rulesetId,
         rulesVersion: rulesetDefinition.rulesVersion,
+        ...(persistedRulesetVersion ? { rulesetVersion: persistedRulesetVersion } : {}),
         rulesetConfig: persistedRulesetConfig,
         engineVersion: CURRENT_ENGINE_VERSION
     };
@@ -2630,11 +2870,24 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             rulesetConfig = {};
         } else if (mode.id === 'quick') {
             const maximum = getQuickFortressLimit(data.mapSeeds.length);
-            if (Object.keys(rawRulesetConfig).length !== 1 || !Number.isSafeInteger(rawRulesetConfig.maxFortresses) ||
+            const quickVersion = data.rulesetVersion ?? '1.0';
+            if (!['1.0', '1.1'].includes(quickVersion)) {
+                throw new TypeError('不支持的快攻规则版本');
+            }
+            const expectedKeys = quickVersion === '1.1'
+                ? ['maxFortresses', 'quickExtensions']
+                : ['maxFortresses'];
+            if (Object.keys(rawRulesetConfig).length !== expectedKeys.length ||
+                expectedKeys.some(key => !Object.hasOwn(rawRulesetConfig, key)) ||
+                !Number.isSafeInteger(rawRulesetConfig.maxFortresses) ||
                 rawRulesetConfig.maxFortresses < 0 || rawRulesetConfig.maxFortresses > maximum) {
-                throw new TypeError(`快攻模式存档的堡垒上限必须在 0 至 ${maximum} 之间`);
+                throw new TypeError(`快攻模式存档的堡垒上限必须在 0 至 ${maximum} 之间，且扩展配置必须与规则版本一致`);
             }
             rulesetConfig = { maxFortresses: rawRulesetConfig.maxFortresses };
+            if (quickVersion === '1.1') {
+                rulesetConfig.quickExtensions = normalizeQuickExtensions(rawRulesetConfig.quickExtensions);
+            }
+            rulesetConfig.rulesetVersion = quickVersion;
         } else if (mode.id === 'frontier') {
             const maximum = getQuickFortressLimit(data.mapSeeds.length);
             const expectedKeys = data.gamePhase === 'playing' ? ['maxFortresses', 'territories'] : ['maxFortresses'];
@@ -2652,7 +2905,12 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         const restoredMapManager = new MapManager(mapDimensions.width, mapDimensions.height);
         const restoredMapAreas = restoredMapManager.loadMapFromSeeds(data.mapSeeds);
         const areaIds = new Set(restoredMapAreas.map(area => area.id));
-        const restoredRuleset = rulesetRegistry.create(data.rulesetId, { mapManager: restoredMapManager, maxFortresses: rulesetConfig.maxFortresses });
+        const restoredRuleset = rulesetRegistry.create(data.rulesetId, {
+            mapManager: restoredMapManager,
+            maxFortresses: rulesetConfig.maxFortresses,
+            rulesetVersion: rulesetConfig.rulesetVersion,
+            quickExtensions: rulesetConfig.quickExtensions
+        });
         if (mode.id === 'frontier' && data.gamePhase === 'playing') restoredRuleset.restoreTerritories(rulesetConfig.territories);
         const replayValidation = ['quick', 'single-trunk', 'frontier'].includes(mode.id) && data.gamePhase === 'playing'
             ? ReplaySaveValidator.validate(data)
@@ -2738,7 +2996,11 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         activeModeConfig = Object.freeze({
             modeId: mode.id,
             rulesetConfig: Object.freeze(['classic', 'single-trunk'].includes(mode.id) ? {} : {
-                maxFortresses: rulesetConfig.maxFortresses
+                maxFortresses: rulesetConfig.maxFortresses,
+                ...(mode.id === 'quick' ? {
+                    rulesetVersion: rulesetConfig.rulesetVersion,
+                    ...(rulesetConfig.quickExtensions ? { quickExtensions: rulesetConfig.quickExtensions } : {})
+                } : {})
             })
         });
         startModeMatchContext(mode.id, restoredConfig, {
@@ -2953,6 +3215,10 @@ function summarizeReplayEvents(events) {
         else if (event.type === 'FREEZE') summaries.push(`冻结节点 #${event.nodeId}`);
         else if (event.type === 'ROOT_DESTROYED') summaries.push(`根节点损失 ${event.count} 个`);
         else if (event.type === 'VICTORY') summaries.push(event.side === null ? '双方平局' : `${event.side === 'red' ? '红方' : '蓝方'}获胜`);
+        else if (event.type === 'beacon-captured') summaries.push(`${event.side === 'red' ? '红方' : '蓝方'}夺取信标 #${event.beaconId}`);
+        else if (event.type === 'beacon-expired') summaries.push(`信标 #${event.beaconId} 过期`);
+        else if (event.type === 'sudden-death-started') summaries.push('进入突袭决胜');
+        else if (event.type === 'sudden-death-settled') summaries.push('突袭决胜结算');
     }
     return summaries.join(' · ');
 }
@@ -3047,6 +3313,18 @@ function renderReplayStats(gameState, snapshot) {
         ['当前行动方', gameState.currentTurn === 'red' ? '红方' : '蓝方'],
         ['对局状态', winner ? (winner === 'red' ? '红方获胜' : '蓝方获胜') : gameState.isGameOver ? '已结束' : '进行中']
     ];
+    const quick = snapshot?.gameState?.quickState;
+    if (replayMetadata?.modeId === 'quick' && quick?.version === 2) {
+        values.push(
+            ['红方预算', quick.budgets.red.current + ' / ' + quick.budgets.red.maximum],
+            ['蓝方预算', quick.budgets.blue.current + ' / ' + quick.budgets.blue.maximum],
+            ['红方信标分', quick.beaconScore.red],
+            ['蓝方信标分', quick.beaconScore.blue],
+            ['拓扑阶段', quick.phase],
+            ['完整轮次', quick.round],
+            ['行动序号', quick.ply]
+        );
+    }
     if (replayMetadata?.modeId === 'frontier' && replayMetadata.rulesetConfig?.territories) {
         const score = new FrontierScoreTracker(replayMetadata.rulesetConfig.territories).getSnapshot(gameState);
         values.push(['红方区域分数', score.scores.red], ['蓝方区域分数', score.scores.blue]);
@@ -3079,8 +3357,19 @@ function updateReplayPlaybackStatus(state = null) {
 function renderReplayPosition(snapshot, step) {
     if (!replaySession || !replayMapManager || !replayMetadata) return;
     replayPreviewStep = null;
+    replaySelectedTarget = null;
     const replayGame = GameState.fromJSON(snapshot.gameState);
-    replayDrawer.renderNodes(replayGame.getAliveNodes(), null, [], replayMapManager.portals);
+    replayDrawer.renderMap(
+        replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
+        replayMapManager.shortEdges || [], new Set(), replaySelectedTarget?.areaId ?? null, null,
+        replayMetadata.modeId === 'frontier' ? replayMetadata.rulesetConfig?.territories : null,
+        replayMapManager.portals,
+        replayMetadata.modeId === 'quick' ? replayGame.quickState : null,
+        replayGame.currentTurn
+    );
+    replayDrawer.renderNodes(replayGame.getAliveNodes(), replaySelectedTarget?.nodeId ?? null, [], replayMapManager.portals,
+        null, null, null, null, null, null,
+        replayMetadata.modeId === 'quick' ? replayGame.quickState : null, replayGame.currentTurn);
     const record = step > 0 ? replaySession.getActionViewAt(step) : null;
     const timelineEntry = step > 0 ? replaySession.getTimelineEntryAt(step) : null;
     replayPositionTitle.textContent = record
@@ -3141,12 +3430,53 @@ function renderReplayPosition(snapshot, step) {
         } else {
             for (const event of events) {
                 const formatted = formatReplayEvent(event, replayMetadata);
+                if (!formatted) continue;
                 const item = document.createElement('li');
                 const heading = document.createElement('strong');
                 heading.textContent = formatted.title;
                 const detail = document.createElement('small');
                 detail.textContent = formatted.detail;
                 item.append(heading, detail);
+                const beacon = Number.isSafeInteger(event.beaconId)
+                    ? replayGame.quickState?.beacons?.find(value => value.id === event.beaconId)
+                    : null;
+                const node = Number.isSafeInteger(event.nodeId) ? replayGame.getNode(event.nodeId)
+                    : Number.isSafeInteger(event.childId) ? replayGame.getNode(event.childId)
+                    : Number.isSafeInteger(event.parentId) ? replayGame.getNode(event.parentId)
+                    : null;
+                const areaId = event.areaId ?? beacon?.areaId ?? node?.areaId ?? null;
+                if (node || Number.isSafeInteger(areaId)) {
+                    item.dataset.target = 'true';
+                    item.setAttribute('role', 'button');
+                    item.tabIndex = 0;
+                    const selectTarget = () => {
+                        replaySelectedTarget = {
+                            nodeId: node?.id ?? replayGame.getAliveNodes().find(value =>
+                                value.areaId === areaId && (!event.side || value.owner === event.side))?.id ?? null,
+                            areaId
+                        };
+                        replayDrawer.renderMap(
+                            replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
+                            replayMapManager.shortEdges || [], new Set(), areaId, null,
+                            replayMetadata.modeId === 'frontier' ? replayMetadata.rulesetConfig?.territories : null,
+                            replayMapManager.portals,
+                            replayMetadata.modeId === 'quick' ? replayGame.quickState : null,
+                            replayGame.currentTurn
+                        );
+                        replayDrawer.renderNodes(replayGame.getAliveNodes(), replaySelectedTarget.nodeId, [], replayMapManager.portals,
+                            null, null, null, null, null, null,
+                            replayMetadata.modeId === 'quick' ? replayGame.quickState : null, replayGame.currentTurn);
+                        eventList.querySelectorAll('[data-target="true"]').forEach(element => element.removeAttribute('aria-current'));
+                        item.setAttribute('aria-current', 'true');
+                    };
+                    item.addEventListener('click', selectTarget);
+                    item.addEventListener('keydown', keyEvent => {
+                        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+                            keyEvent.preventDefault();
+                            selectTarget();
+                        }
+                    });
+                }
                 eventList.appendChild(item);
             }
         }
@@ -3160,7 +3490,17 @@ function renderReplayPreview(step) {
     const snapshot = replaySession.getSnapshotViewAt(boundedStep);
     const replayGame = GameState.fromJSON(snapshot.gameState);
     replayPreviewStep = boundedStep;
-    replayDrawer.renderNodes(replayGame.getAliveNodes(), null, [], replayMapManager.portals);
+    replayDrawer.renderMap(
+        replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
+        replayMapManager.shortEdges || [], new Set(), null, null,
+        replayMetadata.modeId === 'frontier' ? replayMetadata.rulesetConfig?.territories : null,
+        replayMapManager.portals,
+        replayMetadata.modeId === 'quick' ? replayGame.quickState : null,
+        replayGame.currentTurn
+    );
+    replayDrawer.renderNodes(replayGame.getAliveNodes(), null, [], replayMapManager.portals,
+        null, null, null, null, null, null,
+        replayMetadata.modeId === 'quick' ? replayGame.quickState : null, replayGame.currentTurn);
     replayCurrentStep.textContent = String(boundedStep);
     replayProgress.value = String(boundedStep);
     replayPositionMeta.textContent = `预览第 ${boundedStep} / ${replaySession.totalSteps} 步 · 松开以定位`;
@@ -3784,6 +4124,7 @@ resultRematchBtn.addEventListener('click', () => {
     if (!activeMatchConfig) return;
     audio.play('growth');
     lastResultTopologySnapshot = null;
+    lastResultQuickSnapshot = null;
     beginNewMatch(activeMatchConfig, { areaCount: mapAreaCount, seed: generationSeed },
         matchLifecycle.current?.config?.clock ?? null, activeModeConfig);
 });
@@ -4031,6 +4372,20 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         return;
     }
 
+    if (activeModeConfig?.modeId === 'quick' && quickActionMode === 'cut-edge') {
+        if (!clickedNode || clickedNode.owner === game.currentTurn) {
+            showFeedback('请点击敌方边的子节点；根节点直接连接边不可切断。', 'warning');
+            return;
+        }
+        const parent = game.getNode(clickedNode.parentId);
+        if (!parent || parent.isRoot) {
+            showFeedback('该边与敌方根节点直接相连，不能切断。', 'warning');
+            return;
+        }
+        performQuickNonGrowthAction('cut-edge', { parentId: parent.id, childId: clickedNode.id });
+        return;
+    }
+
     // A highlighted enemy-occupied area is a valid attack destination.
     // Clicking the enemy node itself must therefore fall through to target-area handling.
     if (clickedNode && clickedNode.owner !== game.currentTurn &&
@@ -4219,6 +4574,7 @@ function refreshLegalAreaHighlights() {
 }
 
 function renderGame() {
+    const presentation = ruleset.getPresentationSnapshot(game);
     refreshLegalAreaHighlights();
     const isCampaign = activeModeConfig?.modeId === 'campaign';
     const tacticalSnapshot = isCampaign ? ruleset.getTacticalSnapshot(game) : null;
@@ -4226,7 +4582,7 @@ function renderGame() {
         : activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
     if (isCampaign && mapOverlay?.worldEvolution) {
         const preview = mapOverlay.worldEvolution.preview;
-        const currentSide = ruleset.getPresentationSnapshot(game).currentTurn;
+        const currentSide = presentation.currentTurn;
         const privateAreas = preview?.intelBySide?.[currentSide] || [];
         const forecastAreas = mapOverlay.worldEvolution.privateForecastBySide?.[currentSide]?.candidateAreaIds || [];
         const visibleAreas = preview
@@ -4254,14 +4610,19 @@ function renderGame() {
     }
     drawer.renderMap(
         mapAreas, redBaseId, blueBaseId, mapManager.shortEdges || [],
-        legalAreaIds, hoverAreaId, aiTargetAreaId, mapOverlay, mapManager.portals
+        legalAreaIds, hoverAreaId, aiTargetAreaId, mapOverlay, mapManager.portals,
+        activeModeConfig?.modeId === 'quick' ? presentation.quick : null,
+        presentation?.currentTurn ?? null
     );
     drawer.renderNodes(
-        ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
+        presentation.aliveNodes, selectedNodeId, dyingNodes,
         mapManager.portals, presentation?.animationState || null, presentation?.combatStates || null,
-        tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null, hoverNodeId
+        tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null, hoverNodeId,
+        activeModeConfig?.modeId === 'quick' ? presentation.quick : null,
+        presentation.currentTurn
     );
     renderCampaignHUD();
+    renderQuickHUD();
     persistLastMatch();
 }
 // Expose a lightweight startup diagnostic after the game module and UI event

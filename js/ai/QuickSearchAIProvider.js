@@ -18,10 +18,7 @@ export class QuickSearchAIProvider {
 
         const profile = getDifficultyProfile(difficulty);
         const adapter = new QuickAIAdapter({
-            adjacency,
-            areaCenters,
-            profile,
-            maxFortresses: rulesetConfig?.maxFortresses
+            adjacency, areaCenters, profile, rulesetConfig
         });
 
         this.id = 'quick-search';

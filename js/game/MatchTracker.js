@@ -54,7 +54,9 @@ export class MatchTracker{
   if(this.finished)return;for(const side of SIDES){const count=game.getPlayerRootNodes(side).length,lost=Math.max(0,this.rootCounts[side]-count);if(lost){this.players[side].rootDestroyedCount+=lost;this.push('ROOT_DESTROYED',side,{count:lost,remaining:count},at);}this.rootCounts[side]=count;}this.observe(game);
  }
  finish(winner,reason,game,at=Date.now()){
-  if(this.finished)return this.getResult(game);if((winner!==null&&!SIDES.includes(winner))||(winner===null&&reason!=='timeout')||!['enemy_base_reached','all_roots_destroyed','timeout'].includes(reason))throw new TypeError('胜利结果无效');
+  if(this.finished)return this.getResult(game);const validReasons=['enemy_base_reached','all_roots_destroyed','timeout','beacon-score','sudden_death_tiebreak','sudden_death_draw'];
+  const drawReason=reason==='timeout'||reason==='sudden_death_draw';
+  if((winner!==null&&!SIDES.includes(winner))||(winner===null&&!drawReason)||(winner!==null&&reason==='sudden_death_draw')||!validReasons.includes(reason))throw new TypeError('胜利结果无效');
   this.syncAfterMutation(game,at);this.endedAt=Math.max(at,this.startedAt);this.finished=true;this.push('VICTORY',winner,{reason},this.endedAt);return this.getResult(game);
  }
  getResult(game,at=Date.now()){
