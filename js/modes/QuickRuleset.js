@@ -190,9 +190,6 @@ export class QuickRuleset extends ClassicRuleset {
             .flatMap(beacon => getQuickReliableBeaconChain(gameState, quick, beacon.linkedBy, beacon) || [])
             .map(node => node.id);
         const result = executeQuickPrune({ gameState, quick, nodeId, side, linkedNodeIds });
-        if (result.ok) {
-            quick.eventLog.push({ type: 'action-prune', round: quick.round, side, nodeId });
-        }
         return result;
     }
 
