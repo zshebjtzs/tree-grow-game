@@ -11,7 +11,7 @@ export function getQuickBudgetConfig(areaCount) {
     if (!Number.isSafeInteger(areaCount) || areaCount < 1) throw new TypeError('Quick areaCount must be a positive safe integer');
     return Object.freeze({ initial: Math.floor(1.875 * areaCount), maximum: Math.floor(2.5 * areaCount) });
 }
-export function createQuickTopologyState(areaCount, beaconCandidates = [], extensions = {}, rulesetVersion = '1.1') {
+export function createQuickTopologyState(areaCount, beaconCandidates = [], extensions = {}, rulesetVersion = '1.0') {
     const budget = getQuickBudgetConfig(areaCount);
     if (!Array.isArray(beaconCandidates) || beaconCandidates.length !== 3 ||
         beaconCandidates.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(beaconCandidates).size !== 3) {
