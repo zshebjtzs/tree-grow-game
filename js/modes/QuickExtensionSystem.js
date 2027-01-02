@@ -220,7 +220,7 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
         if (beacon.status === 'linked' && beacon.linkedBy === side &&
             beacon.expiresRound >= quick.round &&
             (!beacon.stabilizeAtTurn || beacon.stabilizeAtTurn === quick.turnSequence)) {
-            if (beacon.status === 'linked' && isReliableBeaconChain(gameState, quick, side, beacon)) {
+            if (beacon.status === 'linked' && getQuickReliableBeaconChain(gameState, quick, side, beacon)) {
                 beacon.status = 'captured';
                 beacon.capturedBy = side;
                 beacon.capturedTurn = quick.turnSequence;
