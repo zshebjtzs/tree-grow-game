@@ -69,10 +69,22 @@ function validateQuickV2Ledger(quick, areaCount, label) {
             .reduce((sum, event) => sum + event.amount, 0);
         const decayed = quick.eventLog.filter(event => event.type === 'budget-decayed' && event.side === side)
             .reduce((sum, event) => sum + event.amount, 0);
+        const extension = quick.rulesetVersion === '1.1';
+        const ledger = extension ? quick.ledger?.[side] : null;
+        const repaid = extension ? ledger?.repaidTotal : 0;
+        const borrowed = extension ? ledger?.borrowedTotal : 0;
+        const expected = extension
+            ? Math.max(0, Math.min(budget.maximum, initial + borrowed - spent + gained - decayed - repaid))
+            : Math.max(0, Math.min(budget.maximum, initial - spent + gained - decayed));
         if (spent !== budget.spent || gained !== budget.gained ||
             spent !== quick.statistics.budgetSpent[side] ||
             gained !== quick.statistics.budgetGained[side] ||
-            budget.current !== Math.max(0, Math.min(budget.maximum, initial - spent + gained - decayed))) {
+            budget.current !== expected ||
+            (extension && (!ledger || ledger.grossSpent !== spent || ledger.recovered !== gained ||
+                ledger.currentBudget !== budget.current || ledger.debtRemaining !== quick.debt[side] ||
+                ledger.debtRemaining !== borrowed - repaid || quick.extensionStatistics.borrowed[side] !== borrowed ||
+                quick.extensionStatistics.recovered[side] !== gained ||
+                quick.extensionStatistics.debtPeak[side] > 6))) {
             throw new TypeError(`${label}的${side}方预算流水与余额不一致`);
         }
     }
@@ -90,6 +102,28 @@ function validateQuickV2Ledger(quick, areaCount, label) {
         if (growths[side] !== quick.statistics.growths[side] ||
             quick.statistics.attacks[side] > quick.statistics.growths[side]) {
             throw new TypeError(`${label}的行动统计与事件日志不一致`);
+        }
+    }
+    if (quick.rulesetVersion === '1.1') {
+        const seenEdges = new Set();
+        for (const item of quick.unstableEdges) {
+            if (!item || !Number.isSafeInteger(item.parentId) || !Number.isSafeInteger(item.childId) ||
+                !['red', 'blue'].includes(item.owner) || ![1, 2].includes(item.remainingTurns)) {
+                throw new TypeError(`${label}包含无效的不稳定边`);
+            }
+            const edgeId = `${item.parentId}:${item.childId}`;
+            if (seenEdges.has(edgeId) || item.edgeId !== edgeId) throw new TypeError(`${label}包含重复的不稳定边`);
+            seenEdges.add(edgeId);
+        }
+        for (const beacon of quick.beacons) {
+            if (beacon.status === 'linked' && (!['red', 'blue'].includes(beacon.linkedBy) ||
+                !Number.isSafeInteger(beacon.linkTurn) || !Number.isSafeInteger(beacon.stabilizeAtTurn))) {
+                throw new TypeError(`${label}包含无效的信标接入状态`);
+            }
+            if (beacon.status !== 'linked' && (beacon.linkedBy !== null ||
+                beacon.linkTurn !== null || beacon.stabilizeAtTurn !== null)) {
+                throw new TypeError(`${label}的非接入信标包含残留接入状态`);
+            }
         }
     }
     const captured = { red: 0, blue: 0 };
