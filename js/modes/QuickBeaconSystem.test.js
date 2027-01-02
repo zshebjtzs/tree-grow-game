@@ -63,7 +63,7 @@ test('a valid relay accelerates capture and becomes overloaded', () => {
 
     const nextNode = game.addNode(relayNode.id, 2, 0, 3, 'red');
     quick.beacons[1] = {
-        ...quick.beacons[1], status: 'active', startedRound: 4, expiresRound: 7
+        ...quick.beacons[1], areaId: 3, status: 'active', startedRound: 4, expiresRound: 7
     };
     const events = processQuickBeaconTurnEnd(game, quick, 'red');
     assert.equal(quick.beacons[1].status, 'captured');
@@ -87,8 +87,10 @@ test('an un-stabilized link that reaches expiry receives the additional linked p
 
 test('Quick 1.1 sudden-death tiebreak uses budget then net-spend efficiency', () => {
     const { game, quick } = fixture();
+    game.currentTurn = 'blue';
     const blueRoot = game.addNode(null, 10, 0, 24, 'blue');
     game.addNode(blueRoot.id, 11, 0, 23, 'blue');
+    game.currentTurn = 'red';
     quick.phase = 'sudden_death';
     quick.suddenDeathRounds = 6;
     quick.beaconScore = { red: 1, blue: 1 };
