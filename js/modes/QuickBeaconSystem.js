@@ -205,6 +205,7 @@ export function processQuickBeaconTurnEnd(gameState, state, side) {
             const event = captureQuickBeacon(gameState, state, beacon, side, { relay });
             state.extensionStatistics.relayCaptures[side]++;
             events.push(event);
+            if (state.beaconScore[side] >= QUICK_DEFAULTS.targetScore) break;
             continue;
         }
         if (state.extensions?.beaconStability) {
@@ -223,6 +224,7 @@ export function processQuickBeaconTurnEnd(gameState, state, side) {
             events.push(event);
         } else {
             events.push(captureQuickBeacon(gameState, state, beacon, side));
+            if (state.beaconScore[side] >= QUICK_DEFAULTS.targetScore) break;
         }
     }
     return Object.freeze(events.map(event => Object.freeze(event)));
