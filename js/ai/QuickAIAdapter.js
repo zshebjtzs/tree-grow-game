@@ -75,6 +75,8 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
             prunedNodes: state.quickState.prunedNodes,
             extensions: state.quickState.extensions,
             turnSequence: state.quickState.turnSequence,
+            turnActions: state.quickState.turnActions,
+            suddenDeathDecayPending: state.quickState.suddenDeathDecayPending,
             suddenDeathRounds: state.quickState.suddenDeathRounds
         }) : base;
     }
