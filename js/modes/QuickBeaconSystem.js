@@ -1,4 +1,8 @@
 import { QUICK_DEFAULTS } from './QuickTopologyState.js';
+import {
+    applyQuickBudgetIncome, getQuickReliableBeaconChain,
+    isQuickEdgeUnstable, isQuickNodePruned
+} from './QuickExtensionSystem.js';
 function hash(value) {
     let result = 2166136261;
     for (const char of String(value)) { result ^= char.charCodeAt(0); result = Math.imul(result, 16777619); }
@@ -53,8 +57,9 @@ export function selectQuickBeaconCandidates(mapManager, count = QUICK_DEFAULTS.b
     }
     return Object.freeze(selected);
 }
-export function getQuickBeaconController(gameState, areaId) {
-    const occupants=gameState.getAliveNodes().filter(node=>node.areaId===areaId);
+export function getQuickBeaconController(gameState, areaId, quick = null) {
+    const occupants=gameState.getAliveNodes().filter(node=>
+        node.areaId===areaId && !isQuickNodePruned(quick, node.id));
     if(!occupants.length) return null;
     const owners=new Set(occupants.map(node=>node.owner));
     return owners.size===1?occupants[0].owner:null;
@@ -62,8 +67,28 @@ export function getQuickBeaconController(gameState, areaId) {
 export function refreshQuickBeaconControl(gameState, state) {
     const changes = [];
     for (const beacon of state.beacons) {
-        if (beacon.status !== 'active') continue;
-        const controller = getQuickBeaconController(gameState, beacon.areaId);
+        if (!['active', 'linked'].includes(beacon.status)) continue;
+        const controller = getQuickBeaconController(gameState, beacon.areaId, state);
+        if (beacon.status === 'linked') {
+            const chain = getQuickReliableBeaconChain(gameState, state, beacon.linkedBy, beacon);
+            if (controller !== beacon.linkedBy || !chain) {
+                const previous = beacon.linkedBy;
+                beacon.status = 'active';
+                beacon.linkedBy = null;
+                beacon.linkTurn = null;
+                beacon.stabilizeAtTurn = null;
+                beacon.progressOwner = null;
+                beacon.stableRounds = 0;
+                if (previous && state.extensionStatistics) state.extensionStatistics.linksBroken[previous]++;
+                const event = {
+                    type: 'BEACON_LINK_BROKEN', round: state.round,
+                    beaconId: beacon.id, areaId: beacon.areaId, side: previous
+                };
+                state.eventLog.push(event);
+                changes.push(Object.freeze(event));
+            }
+            continue;
+        }
         if (controller === beacon.progressOwner) continue;
         const previous = beacon.progressOwner;
         beacon.progressOwner = controller;
@@ -78,68 +103,96 @@ export function refreshQuickBeaconControl(gameState, state) {
     return Object.freeze(changes);
 }
 
-export function activateDueQuickBeacons(state) {
-    const activated=[];
-    for(const beacon of state.beacons) if(beacon.status==='scheduled'&&beacon.activationRound===state.round) {
-        beacon.status='active'; beacon.startedRound=state.round;
-        beacon.expiresRound=state.round+beacon.durationRounds-1; state.phase='beacon_window';
-        activated.push(beacon.id);
-        state.eventLog.push({type:'beacon-activated',round:state.round,beaconId:beacon.id,areaId:beacon.areaId});
-    }
-    return activated;
-}
-function changeBudget(state,side,delta,reason) {
-    const budget=state.budgets[side], before=budget.current;
-    const after=Math.max(0,Math.min(budget.maximum,before+delta)); budget.current=after;
-    if(delta>0) { const actual=after-before; budget.gained+=actual; budget.peak=Math.max(budget.peak,after); state.statistics.budgetGained[side]+=actual; }
-    state.eventLog.push({type:delta>=0?'budget-gained':'budget-decayed',round:state.round,side,amount:Math.abs(after-before),reason});
-}
-export function resolveQuickTiebreak(gameState,state) {
-    const metrics=side=>({score:state.beaconScore[side],roots:gameState.getPlayerRootNodes(side).length,
-        areas:new Set(gameState.getAliveNodesByOwner(side).map(node=>node.areaId)).size,
-        nodes:gameState.getAliveNodesByOwner(side).length});
-    const red=metrics('red'),blue=metrics('blue');
-    for(const key of ['score','roots','areas','nodes']) if(red[key]!==blue[key])
-        return Object.freeze({winner:red[key]>blue[key]?'red':'blue',reason:'sudden_death_tiebreak',metrics:Object.freeze({red,blue})});
-    return Object.freeze({winner:null,reason:'sudden_death_draw',metrics:Object.freeze({red,blue})});
-}
-export function settleQuickRound(gameState,state) {
-    const completedRound=state.round, events=[];
-    for(const beacon of state.beacons) {
-        if(beacon.status!=='active'||beacon.startedRound>completedRound) continue;
-        const controller=getQuickBeaconController(gameState,beacon.areaId);
-        if(controller!==beacon.progressOwner) {
-            beacon.progressOwner=controller;
-            beacon.stableRounds=0;
-        } else if(controller!==null) beacon.stableRounds++;
-        if(completedRound<beacon.expiresRound) continue;
-        // Control is sampled after every authoritative growth/combat mutation.
-        // Holding the same connected ownership through the window is sufficient;
-        // the number of completed rounds is retained for statistics only.
-        if(beacon.progressOwner!==null&&controller===beacon.progressOwner) {
-            const winner=beacon.progressOwner; beacon.status='captured'; beacon.capturedBy=winner;
-            state.beaconScore[winner]+=QUICK_DEFAULTS.beaconScore; state.statistics.beaconsCaptured[winner]++;
-            changeBudget(state,winner,QUICK_DEFAULTS.beaconReward,'beacon-captured');
-            events.push({type:'beacon-captured',beaconId:beacon.id,areaId:beacon.areaId,side:winner});
-        } else {
-            beacon.status='expired'; state.statistics.beaconsExpired++;
-            for(const side of ['red','blue']) changeBudget(state,side,-QUICK_DEFAULTS.beaconExpiryPenalty,'beacon-expired');
-            events.push({type:'beacon-expired',beaconId:beacon.id,areaId:beacon.areaId});
+function captureQuickBeacon(gameState, state, beacon, side, { relay = null } = {}) {
+    beacon.status = 'captured';
+    beacon.capturedBy = side;
+    beacon.capturedTurn = state.turnSequence ?? state.ply;
+    beacon.progressOwner = side;
+    beacon.linkedBy = null;
+    beacon.linkTurn = null;
+    beacon.stabilizeAtTurn = null;
+    state.beaconScore[side] += QUICK_DEFAULTS.beaconScore;
+    state.statistics.beaconsCaptured[side]++;
+    if (state.rulesetVersion === '1.1') {
+        applyQuickBudgetIncome(state, side, QUICK_DEFAULTS.beaconReward, 'beacon-captured');
+        if (relay) {
+            relay.overloaded = true;
+            relay.overloadRemaining = 2;
+            state.eventLog.push({
+                type: 'RELAY_OVERLOADED', round: state.round, side,
+                beaconId: relay.beaconId, areaId: relay.areaId, remainingTurns: 2
+            });
+        } else if (state.extensions?.beaconRelay) {
+            state.relays.push({
+                beaconId: beacon.id, areaId: beacon.areaId, owner: side,
+                overloaded: false, overloadRemaining: 0
+            });
         }
-        state.eventLog.push({type:events.at(-1).type,round:completedRound,beaconId:beacon.id,areaId:beacon.areaId,side:beacon.capturedBy});
+        if (state.extensions?.beaconStability) state.extensionStatistics.stabilized[side]++;
+    } else {
+        changeBudget(state, side, QUICK_DEFAULTS.beaconReward, 'beacon-captured');
     }
-    state.round++;
-    if(state.phase==='sudden_death') {
-        state.suddenDeathRounds++;
-        for(const side of ['red','blue']) changeBudget(state,side,-QUICK_DEFAULTS.suddenDeathBudgetDecay,'sudden-death');
-    } else if(state.beacons.every(beacon=>['captured','expired'].includes(beacon.status))) {
-        state.phase='sudden_death'; state.eventLog.push({type:'sudden-death-started',round:state.round});
-    } else state.phase=state.beacons.some(beacon=>beacon.status==='active')?'beacon_window':'open';
-    activateDueQuickBeacons(state);
-    if(state.phase==='sudden_death'&&state.suddenDeathRounds>=QUICK_DEFAULTS.suddenDeathMaxRounds) {
-        state.phase='settled'; state.result=resolveQuickTiebreak(gameState,state);
-        state.eventLog.push({type:'sudden-death-settled',round:state.round,winner:state.result.winner,reason:state.result.reason});
-        events.push({type:'sudden-death-settled',...state.result});
-    }
-    return Object.freeze(events.map(event=>Object.freeze(event)));
+    const event = { type: 'beacon-captured', round: state.round, beaconId: beacon.id, areaId: beacon.areaId, side };
+    state.eventLog.push(event);
+    return event;
 }
+
+export function processQuickBeaconTurnEnd(gameState, state, side) {
+    if (state.rulesetVersion !== '1.1') return Object.freeze([]);
+    const events = [];
+    for (const beacon of state.beacons) {
+        if (beacon.status === 'linked') {
+            const controller = getQuickBeaconController(gameState, beacon.areaId, state);
+            const chain = getQuickReliableBeaconChain(gameState, state, beacon.linkedBy, beacon);
+            if (controller !== beacon.linkedBy || !chain) {
+                const previous = beacon.linkedBy;
+                beacon.status = 'active';
+                beacon.linkedBy = null;
+                beacon.linkTurn = null;
+                beacon.stabilizeAtTurn = null;
+                beacon.progressOwner = null;
+                state.extensionStatistics.linksBroken[previous]++;
+                const event = { type: 'BEACON_LINK_BROKEN', round: state.round, side: previous, beaconId: beacon.id };
+                state.eventLog.push(event);
+                events.push(event);
+            }
+            continue;
+        }
+        if (beacon.status !== 'active' || getQuickBeaconController(gameState, beacon.areaId, state) !== side) continue;
+        const chain = getQuickReliableBeaconChain(gameState, state, side, beacon);
+        if (!chain) continue;
+        let relay = null;
+        if (state.extensions?.beaconRelay) {
+            relay = state.relays.find(item => chain.some(node => node.areaId === item.areaId) &&
+                item.owner === side && !item.overloaded && item.overloadRemaining === 0 &&
+                !isQuickNodePruned(state, gameState.getAliveNodes().find(node => node.areaId === item.areaId && node.owner === side)?.id) &&
+                !gameState.getAliveNodes().find(node => node.areaId === item.areaId && node.owner === side)?.isFrozen);
+        }
+        if (relay) {
+            const event = captureQuickBeacon(gameState, state, beacon, side, { relay });
+            state.extensionStatistics.relayCaptures[side]++;
+            events.push(event);
+            continue;
+        }
+        if (state.extensions?.beaconStability) {
+            beacon.status = 'linked';
+            beacon.linkedBy = side;
+            beacon.linkTurn = state.turnSequence;
+            beacon.stabilizeAtTurn = state.turnSequence + 2;
+            beacon.progressOwner = side;
+            beacon.stableRounds = 0;
+            const event = {
+                type: 'BEACON_LINKED', round: state.round, side,
+                beaconId: beacon.id, areaId: beacon.areaId,
+                linkTurn: beacon.linkTurn, stabilizeAtTurn: beacon.stabilizeAtTurn
+            };
+            state.eventLog.push(event);
+            events.push(event);
+        } else {
+            const event = captureQuickBeacon(gameState, state, beacon, side);
+            events.push(event);
+        }
+    }
+    return Object.freeze(events.map(event => Object.freeze(event)));
+}
+
