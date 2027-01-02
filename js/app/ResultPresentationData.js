@@ -25,11 +25,11 @@ export function createQuickStatisticsSummary(quickState) {
         debt: quickState.debt?.[side] || 0,
         borrowedTotal: quickState.ledger?.[side]?.borrowedTotal || 0,
         repaidTotal: quickState.ledger?.[side]?.repaidTotal || 0,
-        grossSpent: quickState.ledger?.[side]?.grossSpent ?? quickState.budgets[side].spent,
-        recovered: quickState.ledger?.[side]?.recovered ?? quickState.budgets[side].gained,
+        grossSpent: quickState.ledger?.[side]?.grossSpent ?? quickState.budgets[side].spent ?? 0,
+        recovered: quickState.ledger?.[side]?.recovered ?? quickState.budgets[side].gained ?? 0,
         netSpent: quickState.ledger?.[side]
             ? quickState.ledger[side].grossSpent - quickState.ledger[side].recovered
-            : quickState.budgets[side].spent - quickState.budgets[side].gained,
+            : (quickState.budgets[side].spent ?? 0) - (quickState.budgets[side].gained ?? 0),
         prunes: quickState.extensionStatistics?.prunes?.[side] || 0,
         cuts: quickState.extensionStatistics?.cuts?.[side] || 0,
         stabilized: quickState.extensionStatistics?.stabilized?.[side] || 0,
