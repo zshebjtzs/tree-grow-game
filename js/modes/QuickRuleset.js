@@ -95,8 +95,13 @@ export class QuickRuleset extends ClassicRuleset {
         this.areaCount = config.areaCount;
         this.mapManager = options.mapManager;
         this.beaconSeed = Number.isSafeInteger(options.seed) ? options.seed : 0;
-        this.quickExtensions = normalizeQuickExtensions(options.quickExtensions || {});
-        this.rulesetVersion = '1.1';
+        this.rulesetVersion = options.rulesetVersion ?? '1.1';
+        if (!['1.0', '1.1'].includes(this.rulesetVersion)) {
+            throw new RangeError('Quick rulesetVersion must be 1.0 or 1.1');
+        }
+        this.quickExtensions = this.rulesetVersion === '1.1'
+            ? normalizeQuickExtensions(options.quickExtensions || {})
+            : null;
         // Frontier deliberately keeps the pre-v2 Quick growth contract; only Quick itself
         // receives budget/beacon state and the fixed v2 fortress cap.
         this._quickLegacyMode = options._quickLegacyMode === true;
@@ -124,7 +129,7 @@ export class QuickRuleset extends ClassicRuleset {
         if (this.id !== 'quick') return super.createInitialState();
         const state = super.createInitialState();
         const candidates = selectQuickBeaconCandidates(this.mapManager, QUICK_DEFAULTS.beaconCount, this.beaconSeed);
-        state.quickState = createQuickTopologyState(this.areaCount, candidates, this.quickExtensions);
+        state.quickState = createQuickTopologyState(this.areaCount, candidates, this.quickExtensions || {}, this.rulesetVersion);
         return state;
     }
 
