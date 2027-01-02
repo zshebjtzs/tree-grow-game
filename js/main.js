@@ -4573,6 +4573,7 @@ function refreshLegalAreaHighlights() {
 }
 
 function renderGame() {
+    const presentation = presentation;
     refreshLegalAreaHighlights();
     const isCampaign = activeModeConfig?.modeId === 'campaign';
     const tacticalSnapshot = isCampaign ? ruleset.getTacticalSnapshot(game) : null;
@@ -4580,7 +4581,7 @@ function renderGame() {
         : activeModeConfig?.modeId === 'frontier' ? ruleset.territories : null;
     if (isCampaign && mapOverlay?.worldEvolution) {
         const preview = mapOverlay.worldEvolution.preview;
-        const currentSide = ruleset.getPresentationSnapshot(game).currentTurn;
+        const currentSide = presentation.currentTurn;
         const privateAreas = preview?.intelBySide?.[currentSide] || [];
         const forecastAreas = mapOverlay.worldEvolution.privateForecastBySide?.[currentSide]?.candidateAreaIds || [];
         const visibleAreas = preview
@@ -4609,15 +4610,15 @@ function renderGame() {
     drawer.renderMap(
         mapAreas, redBaseId, blueBaseId, mapManager.shortEdges || [],
         legalAreaIds, hoverAreaId, aiTargetAreaId, mapOverlay, mapManager.portals,
-        activeModeConfig?.modeId === 'quick' ? ruleset.getPresentationSnapshot(game).quick : null,
+        activeModeConfig?.modeId === 'quick' ? presentation.quick : null,
         presentation?.currentTurn ?? null
     );
     drawer.renderNodes(
-        ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
+        presentation.aliveNodes, selectedNodeId, dyingNodes,
         mapManager.portals, presentation?.animationState || null, presentation?.combatStates || null,
         tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null, hoverNodeId,
-        activeModeConfig?.modeId === 'quick' ? ruleset.getPresentationSnapshot(game).quick : null,
-        game.currentTurn
+        activeModeConfig?.modeId === 'quick' ? presentation.quick : null,
+        presentation.currentTurn
     );
     renderCampaignHUD();
     renderQuickHUD();
