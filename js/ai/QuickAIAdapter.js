@@ -33,7 +33,9 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
         this.mapAreas = mapAreas;
         this.quickRuleset = new QuickRuleset({
             mapManager, areaCount: mapAreas.length,
-            seed: Number.isSafeInteger(rulesetConfig.seed) ? rulesetConfig.seed : 0
+            seed: Number.isSafeInteger(rulesetConfig.seed) ? rulesetConfig.seed : 0,
+            rulesetVersion: rulesetConfig.rulesetVersion,
+            quickExtensions: rulesetConfig.quickExtensions
         });
         this.ruleEngine = this.quickRuleset;
         const baseScoreMove = this.positionEvaluator.scoreMove.bind(this.positionEvaluator);
