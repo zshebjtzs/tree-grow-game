@@ -184,7 +184,16 @@ export class QuickRuleset extends ClassicRuleset {
             node.owner !== options.owner && node.areaId === options.targetAreaId
         );
         const cost = targetEnemy ? 0 : (!parent.isRoot && parent.getDegree() === 3 ? 10 : 6);
-        if (state.budgets[options.owner]?.current < cost) return { ok: false, reason: '拓扑预算不足，无法执行该次生长' };
+        const budget = state.budgets[options.owner];
+        const shortfall = Math.max(0, cost - budget.current);
+        const debt = state.debt?.[options.owner] ?? 0;
+        const canBorrow = state.extensions?.overdraft === true &&
+            state.debt?.used?.[options.owner] === false && debt === 0 &&
+            shortfall >= 1 && shortfall <= 6;
+        if ((shortfall > 0 && !canBorrow) || (debt > 0 && budget.current === 0) ||
+            (debt > 0 && !parent.isRoot && parent.getDegree() === 3)) {
+            return { ok: false, reason: '拓扑预算不足或债务限制阻止该次生长' };
+        }
 
         const result = executeGrowthAction({ ...options, ruleEngine: this.#quickRuleEngine });
         if (!result.ok) return result;
