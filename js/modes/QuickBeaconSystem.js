@@ -1,4 +1,5 @@
 import { QUICK_DEFAULTS } from './QuickTopologyState.js';
+import { getQuickAliveNodesByOwner } from './QuickExtensionSystem.js';
 import {
     applyQuickBudgetIncome, getQuickReliableBeaconChain,
     isQuickNodePruned
@@ -142,7 +143,8 @@ function captureQuickBeacon(gameState, state, beacon, side, { relay = null } = {
                 type: 'RELAY_OVERLOADED', round: state.round, side,
                 beaconId: relay.beaconId, areaId: relay.areaId, remainingTurns: 2
             });
-        } else if (state.extensions?.beaconRelay) {
+        }
+        if (state.extensions?.beaconRelay && !state.relays.some(item => item.beaconId === beacon.id)) {
             state.relays.push({
                 beaconId: beacon.id, areaId: beacon.areaId, owner: side,
                 overloaded: false, overloadRemaining: 0
@@ -219,8 +221,8 @@ export function resolveQuickTiebreak(gameState,state) {
     const metrics=side=>({
         score:state.beaconScore[side],
         roots:gameState.getPlayerRootNodes(side).length,
-        areas:new Set(gameState.getAliveNodesByOwner(side).map(node=>node.areaId)).size,
-        nodes:gameState.getAliveNodesByOwner(side).length
+        areas:new Set(getQuickAliveNodesByOwner(gameState,state,side).map(node=>node.areaId)).size,
+        nodes:getQuickAliveNodesByOwner(gameState,state,side).length
     });
     const red=metrics('red'),blue=metrics('blue');
     for(const key of ['score','roots','areas','nodes']) if(red[key]!==blue[key])
