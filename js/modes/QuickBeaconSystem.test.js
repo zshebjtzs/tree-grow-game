@@ -92,9 +92,9 @@ test('Quick 1.1 sudden-death tiebreak uses budget then net-spend efficiency', ()
     quick.suddenDeathRounds = 6;
     quick.beaconScore = { red: 1, blue: 1 };
     quick.budgets.red.current = 10;
-    quick.budgets.blue.current = 9;
+    quick.budgets.blue.current = 10;
     quick.ledger.red.currentBudget = 10;
-    quick.ledger.blue.currentBudget = 9;
+    quick.ledger.blue.currentBudget = 10;
     quick.ledger.red.grossSpent = 20;
     quick.ledger.red.recovered = 5;
     quick.ledger.blue.grossSpent = 30;
@@ -109,10 +109,27 @@ test('Quick 1.1 sudden-death tiebreak uses budget then net-spend efficiency', ()
 test('Quick 1.1 can disable budget tiebreak metrics independently', () => {
     const { game, quick } = fixture();
     game.addNode(null, 10, 0, 24, 'blue');
-    quick.extensions.budgetTiebreak = false;
+    quick.extensions = Object.freeze({ ...quick.extensions, budgetTiebreak: false });
     quick.budgets.red.current = 10;
     quick.budgets.blue.current = 9;
     const result = resolveQuickTiebreak(game, quick);
     assert.equal(result.winner, null);
     assert.equal(result.reason, 'sudden_death_draw');
+});
+
+test('Quick 1.1 compares remaining budget before net spending', () => {
+    const { game, quick } = fixture();
+    game.addNode(null, 10, 0, 24, 'blue');
+    quick.budgets.red.current = 11;
+    quick.budgets.blue.current = 10;
+    quick.ledger.red.currentBudget = 11;
+    quick.ledger.blue.currentBudget = 10;
+    quick.ledger.red.grossSpent = 40;
+    quick.ledger.red.recovered = 5;
+    quick.ledger.blue.grossSpent = 20;
+    quick.ledger.blue.recovered = 5;
+    const result = resolveQuickTiebreak(game, quick);
+    assert.equal(result.winner, 'red');
+    assert.equal(result.metrics.red.netSpent, 35);
+    assert.equal(result.metrics.blue.netSpent, 15);
 });
