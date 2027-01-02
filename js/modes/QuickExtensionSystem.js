@@ -218,6 +218,7 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
     const events = [];
     for (const beacon of quick.beacons) {
         if (beacon.status === 'linked' && beacon.linkedBy === side &&
+            beacon.expiresRound >= quick.round &&
             (!beacon.stabilizeAtTurn || beacon.stabilizeAtTurn === quick.turnSequence)) {
             if (beacon.status === 'linked' && isReliableBeaconChain(gameState, quick, side, beacon)) {
                 beacon.status = 'captured';
