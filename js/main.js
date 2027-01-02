@@ -4529,7 +4529,8 @@ function renderGame() {
         ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
         mapManager.portals, presentation?.animationState || null, presentation?.combatStates || null,
         tacticalSnapshot, campaignItemTargeting, presentation?.animationStates || null, hoverNodeId,
-        activeModeConfig?.modeId === 'quick' ? ruleset.getPresentationSnapshot(game).quick : null
+        activeModeConfig?.modeId === 'quick' ? ruleset.getPresentationSnapshot(game).quick : null,
+        game.currentTurn
     );
     renderCampaignHUD();
     renderQuickHUD();
