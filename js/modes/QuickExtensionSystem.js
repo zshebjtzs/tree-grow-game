@@ -240,7 +240,7 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
 
     for (const beacon of quick.beacons) {
         if (beacon.status === 'captured' || beacon.status === 'expired' ||
-            !Number.isSafeInteger(beacon.expiresRound) || beacon.expiresRound > quick.round) continue;
+            !Number.isSafeInteger(beacon.expiresRound) || beacon.expiresRound >= quick.round) continue;
         const linkedBy = beacon.linkedBy;
         beacon.status = 'expired';
         beacon.linkedBy = null;
@@ -298,5 +298,17 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
     }
     quick.turnActions.pruneUsed[side] = false;
     quick.turnActions.cutUsed[side] = false;
+    if (side === 'red' && quick.suddenDeathDecayPending === true) {
+        for (const target of SIDES) {
+            const before = quick.budgets[target].current;
+            quick.budgets[target].current = Math.max(0, before - 2);
+            if (quick.ledger?.[target]) quick.ledger[target].currentBudget = quick.budgets[target].current;
+            quick.eventLog.push({
+                type: 'budget-decayed', round: quick.round, side: target,
+                amount: before - quick.budgets[target].current, reason: 'sudden-death'
+            });
+        }
+        quick.suddenDeathDecayPending = false;
+    }
     return Object.freeze(events);
 }
