@@ -111,7 +111,10 @@ test('Quick 1.1 sudden-death tiebreak uses budget then net-spend efficiency', ()
 
 test('Quick 1.1 can disable budget tiebreak metrics independently', () => {
     const { game, quick } = fixture();
-    game.addNode(null, 10, 0, 24, 'blue');
+    game.currentTurn = 'blue';
+    const blueRoot = game.addNode(null, 10, 0, 24, 'blue');
+    game.addNode(blueRoot.id, 11, 0, 23, 'blue');
+    game.currentTurn = 'red';
     quick.extensions = Object.freeze({ ...quick.extensions, budgetTiebreak: false });
     quick.budgets.red.current = 10;
     quick.budgets.blue.current = 9;
@@ -122,7 +125,10 @@ test('Quick 1.1 can disable budget tiebreak metrics independently', () => {
 
 test('Quick 1.1 compares remaining budget before net spending', () => {
     const { game, quick } = fixture();
-    game.addNode(null, 10, 0, 24, 'blue');
+    game.currentTurn = 'blue';
+    const blueRoot = game.addNode(null, 10, 0, 24, 'blue');
+    game.addNode(blueRoot.id, 11, 0, 23, 'blue');
+    game.currentTurn = 'red';
     quick.budgets.red.current = 11;
     quick.budgets.blue.current = 10;
     quick.ledger.red.currentBudget = 11;
