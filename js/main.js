@@ -4522,7 +4522,8 @@ function renderGame() {
     drawer.renderMap(
         mapAreas, redBaseId, blueBaseId, mapManager.shortEdges || [],
         legalAreaIds, hoverAreaId, aiTargetAreaId, mapOverlay, mapManager.portals,
-        activeModeConfig?.modeId === 'quick' ? ruleset.getPresentationSnapshot(game).quick : null
+        activeModeConfig?.modeId === 'quick' ? ruleset.getPresentationSnapshot(game).quick : null,
+        game.currentTurn
     );
     drawer.renderNodes(
         ruleset.getPresentationSnapshot(game).aliveNodes, selectedNodeId, dyingNodes,
