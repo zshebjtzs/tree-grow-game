@@ -329,6 +329,12 @@ export class QuickRuleset extends ClassicRuleset {
                 return processQuickTurnStart({ gameState, quick: state, side: gameState.currentTurn });
             })()
             : [];
+        if (state.rulesetVersion === '1.1' &&
+            state.phase !== 'sudden_death' && state.phase !== 'settled' &&
+            state.beacons.every(beacon => ['captured', 'expired'].includes(beacon.status))) {
+            state.phase = 'sudden_death';
+            state.eventLog.push({ type: 'sudden-death-started', round: state.round });
+        }
         if (state.rulesetVersion === '1.1' && state.phase === 'sudden_death' &&
             state.suddenDeathRounds >= QUICK_DEFAULTS.suddenDeathMaxRounds &&
             state.suddenDeathDecayPending !== true) {
