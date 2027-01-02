@@ -20,7 +20,8 @@ export function createQuickTopologyState(areaCount, beaconCandidates = [], exten
     const beacons = beaconCandidates.map((areaId, index) => ({
         id: index + 1, areaId, activationRound: QUICK_DEFAULTS.beaconRounds[index],
         durationRounds: 4, status: 'scheduled', startedRound: null, expiresRound: null,
-        progressOwner: null, stableRounds: 0, capturedBy: null
+        progressOwner: null, stableRounds: 0, capturedBy: null,
+        linkedBy: null, linkTurn: null, stabilizeAtTurn: null, capturedTurn: null
     }));
     const makeBudget = () => ({ current: budget.initial, maximum: budget.maximum, spent: 0, gained: 0, peak: budget.initial });
     return {
@@ -76,11 +77,16 @@ export function validateQuickTopologyState(state, areaCount) {
     for (const beacon of state.beacons) {
         if (!beacon || !Number.isSafeInteger(beacon.id) || ids.has(beacon.id) ||
             !Number.isSafeInteger(beacon.areaId) || beacon.areaId < 1 || beacon.areaId > areaCount ||
-            !['scheduled','active','captured','expired'].includes(beacon.status) ||
+            !['scheduled','active','linked','captured','expired'].includes(beacon.status) ||
             !Number.isSafeInteger(beacon.activationRound) || !Number.isSafeInteger(beacon.durationRounds) ||
             beacon.durationRounds < 1 || !Number.isSafeInteger(beacon.stableRounds) || beacon.stableRounds < 0 ||
             !(beacon.progressOwner === null || ['red','blue'].includes(beacon.progressOwner)) ||
-            !(beacon.capturedBy === null || ['red','blue'].includes(beacon.capturedBy))) {
+            !(beacon.capturedBy === null || ['red','blue'].includes(beacon.capturedBy)) ||
+            !(beacon.linkedBy === null || ['red','blue'].includes(beacon.linkedBy)) ||
+            !(beacon.linkTurn === null || Number.isSafeInteger(beacon.linkTurn)) ||
+            !(beacon.stabilizeAtTurn === null || Number.isSafeInteger(beacon.stabilizeAtTurn)) ||
+            !(beacon.capturedTurn === null || Number.isSafeInteger(beacon.capturedTurn)) ||
+            (beacon.status === 'linked' && (!beacon.linkedBy || !Number.isSafeInteger(beacon.stabilizeAtTurn)))) {
             throw new TypeError('Quick v2 beacon state is invalid');
         }
         ids.add(beacon.id);
