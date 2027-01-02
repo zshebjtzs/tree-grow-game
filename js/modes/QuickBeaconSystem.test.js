@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameState } from '../game/GameState.js';
 import { createQuickTopologyState } from './QuickTopologyState.js';
-import { processQuickBeaconTurnEnd, refreshQuickBeaconControl } from './QuickBeaconSystem.js';
+import { processQuickBeaconTurnEnd, refreshQuickBeaconControl, resolveQuickTiebreak } from './QuickBeaconSystem.js';
 import { processQuickTurnStart } from './QuickExtensionSystem.js';
 
 function fixture() {
@@ -83,4 +83,36 @@ test('an un-stabilized link that reaches expiry receives the additional linked p
     assert.equal(quick.budgets.red.current, 39);
     assert.equal(quick.budgets.blue.current, 41);
     assert.equal(quick.statistics.beaconsExpired, 1);
+});
+
+test('Quick 1.1 sudden-death tiebreak uses budget then net-spend efficiency', () => {
+    const { game, quick } = fixture();
+    game.addNode(null, 10, 0, 24, 'blue');
+    quick.phase = 'sudden_death';
+    quick.suddenDeathRounds = 6;
+    quick.beaconScore = { red: 1, blue: 1 };
+    quick.budgets.red.current = 10;
+    quick.budgets.blue.current = 9;
+    quick.ledger.red.currentBudget = 10;
+    quick.ledger.blue.currentBudget = 9;
+    quick.ledger.red.grossSpent = 20;
+    quick.ledger.red.recovered = 5;
+    quick.ledger.blue.grossSpent = 30;
+    quick.ledger.blue.recovered = 5;
+    const result = resolveQuickTiebreak(game, quick);
+    assert.equal(result.winner, 'red');
+    assert.equal(result.reason, 'sudden_death_tiebreak');
+    assert.equal(result.metrics.red.netSpent, 15);
+    assert.equal(result.metrics.blue.netSpent, 25);
+});
+
+test('Quick 1.1 can disable budget tiebreak metrics independently', () => {
+    const { game, quick } = fixture();
+    game.addNode(null, 10, 0, 24, 'blue');
+    quick.extensions.budgetTiebreak = false;
+    quick.budgets.red.current = 10;
+    quick.budgets.blue.current = 9;
+    const result = resolveQuickTiebreak(game, quick);
+    assert.equal(result.winner, null);
+    assert.equal(result.reason, 'sudden_death_draw');
 });
