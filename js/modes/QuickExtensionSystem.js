@@ -58,6 +58,16 @@ export function isQuickNodePruned(quick, nodeId) {
     return quick?.prunedNodes?.some(item => item.nodeId === nodeId) === true;
 }
 
+export function getQuickNodeDegree(quick, node) {
+    if (!node || isQuickNodePruned(quick, node.id)) return 0;
+    const prunedChildren = node.childrenIds.filter(id => isQuickNodePruned(quick, id)).length;
+    return Math.max(0, node.getDegree() - prunedChildren);
+}
+
+export function getQuickAliveNodesByOwner(gameState, quick, side) {
+    return gameState.getAliveNodesByOwner(side).filter(node => !isQuickNodePruned(quick, node.id));
+}
+
 export function isQuickEdgeUnstable(quick, parentId, childId) {
     const edgeId = `${parentId}:${childId}`;
     return quick?.unstableEdges?.some(item => item.edgeId === edgeId) === true;
