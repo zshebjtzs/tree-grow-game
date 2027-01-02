@@ -240,8 +240,10 @@ function validateQuickV2({ data, history, mapManager }) {
     const expectedConfigKeys = rulesetVersion === '1.1'
         ? ['maxFortresses', 'quickExtensions']
         : ['maxFortresses'];
-    if (data.rulesetConfig?.maxFortresses !== 1 ||
-        Object.keys(data.rulesetConfig || {}).length !== expectedConfigKeys.length ||
+    if (data.rulesetConfig?.maxFortresses !== 1) {
+        throw new TypeError('Quick v2 的每方堡垒上限必须为 1');
+    }
+    if (Object.keys(data.rulesetConfig || {}).length !== expectedConfigKeys.length ||
         expectedConfigKeys.some(key => !Object.hasOwn(data.rulesetConfig, key))) {
         throw new TypeError('Quick 规则配置与规则版本不匹配');
     }
