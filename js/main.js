@@ -22,6 +22,7 @@ import { isMapPanStart, createMapPanGesture, updateMapPanGesture, matchesMapPanP
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
+import { normalizeQuickExtensions } from './modes/QuickExtensionSystem.js';
 import { SINGLE_TRUNK_RULESET } from './modes/SingleTrunkRuleset.js';
 import { FRONTIER_RULESET } from './modes/FrontierRuleset.js';
 import { CAMPAIGN_RULESET } from './modes/CampaignRuleset.js';
@@ -2637,6 +2638,12 @@ function getMatchPersistenceMetadata() {
         throw new TypeError('当前对局的模式与规则身份不一致');
     }
     const persistedRulesetConfig = { ...(context.config.rulesetConfig || {}) };
+    let persistedRulesetVersion = null;
+    if (context.modeId === 'quick') {
+        const quick = ruleset.getQuickSnapshot(game);
+        persistedRulesetVersion = quick.rulesetVersion || '1.0';
+        if (persistedRulesetVersion === '1.1') persistedRulesetConfig.quickExtensions = quick.extensions;
+    }
     if (context.modeId === 'frontier' && typeof ruleset.getTerritoryConfig === 'function') {
         const territories = ruleset.getTerritoryConfig();
         if (territories) persistedRulesetConfig.territories = territories;
@@ -2645,6 +2652,7 @@ function getMatchPersistenceMetadata() {
         modeId: context.modeId,
         rulesetId: context.rulesetId,
         rulesVersion: rulesetDefinition.rulesVersion,
+        ...(persistedRulesetVersion ? { rulesetVersion: persistedRulesetVersion } : {}),
         rulesetConfig: persistedRulesetConfig,
         engineVersion: CURRENT_ENGINE_VERSION
     };
@@ -2833,11 +2841,24 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
             rulesetConfig = {};
         } else if (mode.id === 'quick') {
             const maximum = getQuickFortressLimit(data.mapSeeds.length);
-            if (Object.keys(rawRulesetConfig).length !== 1 || !Number.isSafeInteger(rawRulesetConfig.maxFortresses) ||
+            const quickVersion = data.rulesetVersion ?? '1.0';
+            if (!['1.0', '1.1'].includes(quickVersion)) {
+                throw new TypeError('不支持的快攻规则版本');
+            }
+            const expectedKeys = quickVersion === '1.1'
+                ? ['maxFortresses', 'quickExtensions']
+                : ['maxFortresses'];
+            if (Object.keys(rawRulesetConfig).length !== expectedKeys.length ||
+                expectedKeys.some(key => !Object.hasOwn(rawRulesetConfig, key)) ||
+                !Number.isSafeInteger(rawRulesetConfig.maxFortresses) ||
                 rawRulesetConfig.maxFortresses < 0 || rawRulesetConfig.maxFortresses > maximum) {
-                throw new TypeError(`快攻模式存档的堡垒上限必须在 0 至 ${maximum} 之间`);
+                throw new TypeError(`快攻模式存档的堡垒上限必须在 0 至 ${maximum} 之间，且扩展配置必须与规则版本一致`);
             }
             rulesetConfig = { maxFortresses: rawRulesetConfig.maxFortresses };
+            if (quickVersion === '1.1') {
+                rulesetConfig.quickExtensions = normalizeQuickExtensions(rawRulesetConfig.quickExtensions);
+            }
+            rulesetConfig.rulesetVersion = quickVersion;
         } else if (mode.id === 'frontier') {
             const maximum = getQuickFortressLimit(data.mapSeeds.length);
             const expectedKeys = data.gamePhase === 'playing' ? ['maxFortresses', 'territories'] : ['maxFortresses'];
@@ -2855,7 +2876,12 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         const restoredMapManager = new MapManager(mapDimensions.width, mapDimensions.height);
         const restoredMapAreas = restoredMapManager.loadMapFromSeeds(data.mapSeeds);
         const areaIds = new Set(restoredMapAreas.map(area => area.id));
-        const restoredRuleset = rulesetRegistry.create(data.rulesetId, { mapManager: restoredMapManager, maxFortresses: rulesetConfig.maxFortresses });
+        const restoredRuleset = rulesetRegistry.create(data.rulesetId, {
+            mapManager: restoredMapManager,
+            maxFortresses: rulesetConfig.maxFortresses,
+            rulesetVersion: rulesetConfig.rulesetVersion,
+            quickExtensions: rulesetConfig.quickExtensions
+        });
         if (mode.id === 'frontier' && data.gamePhase === 'playing') restoredRuleset.restoreTerritories(rulesetConfig.territories);
         const replayValidation = ['quick', 'single-trunk', 'frontier'].includes(mode.id) && data.gamePhase === 'playing'
             ? ReplaySaveValidator.validate(data)
@@ -2941,7 +2967,11 @@ function applyLoadedGameData(rawData, sourceName = '存档') {
         activeModeConfig = Object.freeze({
             modeId: mode.id,
             rulesetConfig: Object.freeze(['classic', 'single-trunk'].includes(mode.id) ? {} : {
-                maxFortresses: rulesetConfig.maxFortresses
+                maxFortresses: rulesetConfig.maxFortresses,
+                ...(mode.id === 'quick' ? {
+                    rulesetVersion: rulesetConfig.rulesetVersion,
+                    ...(rulesetConfig.quickExtensions ? { quickExtensions: rulesetConfig.quickExtensions } : {})
+                } : {})
             })
         });
         startModeMatchContext(mode.id, restoredConfig, {
