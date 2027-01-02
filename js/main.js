@@ -2643,7 +2643,9 @@ function getMatchPersistenceMetadata() {
     if (context.modeId === 'quick') {
         const quick = ruleset.getQuickSnapshot(game);
         persistedRulesetVersion = quick.rulesetVersion || '1.0';
+        delete persistedRulesetConfig.rulesetVersion;
         if (persistedRulesetVersion === '1.1') persistedRulesetConfig.quickExtensions = quick.extensions;
+        else delete persistedRulesetConfig.quickExtensions;
     }
     if (context.modeId === 'frontier' && typeof ruleset.getTerritoryConfig === 'function') {
         const territories = ruleset.getTerritoryConfig();
