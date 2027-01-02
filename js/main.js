@@ -1064,7 +1064,7 @@ function undoMatchAction(side) {
     invalidateAIRequest();
     presentation.cancel();
     if (combatTimeoutId !== null) { clearTimeout(combatTimeoutId); combatTimeoutId = null; }
-    isAnimating = false; isPaused = false; dyingNodes = []; selectedNodeId = null;
+    isAnimating = false; isPaused = false; dyingNodes = []; selectedNodeId = null; quickActionMode = null;
     hoverAreaId = null; hoverNodeId = null; syncNodeHoverPanels(null); aiTargetAreaId = null; legalAreaIds = new Set();
     clearCombatExplanation(); clearAIExplanation();
     game = ruleset.restoreState(result.snapshot.gameState);
