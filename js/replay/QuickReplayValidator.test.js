@@ -140,11 +140,19 @@ test('Quick 1.1 replay deterministically replays prune and cut-edge actions', ()
     game.currentTurn = 'red';
     game.quickState = createQuickTopologyState(24, [8, 16, 22], {}, '1.1');
     game.quickState.phase = 'open';
-    const redRoot = game.addNode(null, 0, 0, 1, 'red');
-    const pruneLeaf = game.addNode(redRoot.id, 1, 0, 2, 'red');
-    const redBranch = game.addNode(redRoot.id, 2, 0, 3, 'red');
-    const cutLeaf = game.addNode(redBranch.id, 3, 0, 4, 'red');
-    game.addNode(null, 230, 0, 24, 'blue');
+    const point = areaId => input.data.mapSeeds[areaId - 1];
+    const redRootPoint = point(1);
+    const pruneLeafPoint = point(2);
+    const redBranchPoint = point(3);
+    const cutLeafPoint = point(4);
+    const blueRootPoint = point(24);
+    const redRoot = game.addNode(null, redRootPoint[0], redRootPoint[1], 1, 'red');
+    const pruneLeaf = game.addNode(redRoot.id, pruneLeafPoint[0], pruneLeafPoint[1], 2, 'red');
+    const redBranch = game.addNode(redRoot.id, redBranchPoint[0], redBranchPoint[1], 3, 'red');
+    const cutLeaf = game.addNode(redBranch.id, cutLeafPoint[0], cutLeafPoint[1], 4, 'red');
+    game.currentTurn = 'blue';
+    game.addNode(null, blueRootPoint[0], blueRootPoint[1], 24, 'blue');
+    game.currentTurn = 'red';
     const ruleset = new QuickRuleset({
         mapManager: input.mapManager, areaCount: 24, rulesetVersion: '1.1'
     });
