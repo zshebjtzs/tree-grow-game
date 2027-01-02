@@ -173,7 +173,7 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
         const quick = game.quickState;
         if (quick?.extensions?.prune) {
             for (const node of getQuickAliveNodesByOwner(game, quick, side)) {
-                if (!node.isRoot && !node.isFrozen && node.childrenIds.length === 0 && node.getDegree() === 1) {
+                if (!node.isRoot && node.childrenIds.length === 0 && node.getDegree() === 1) {
                     moves.push({ type: 'prune', nodeId: node.id });
                 }
             }
