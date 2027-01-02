@@ -62,9 +62,11 @@ test('Quick 1.1 AI generates and simulates pruning and edge-disruption actions',
     game.quickState.phase = 'open';
     const redRoot = game.addNode(null, 0, 0, 1, 'red');
     const redLeaf = game.addNode(redRoot.id, 10, 0, 2, 'red');
+    game.currentTurn = 'blue';
     const blueRoot = game.addNode(null, 230, 0, 24, 'blue');
     const blueBranch = game.addNode(blueRoot.id, 220, 0, 23, 'blue');
     const blueLeaf = game.addNode(blueBranch.id, 210, 0, 22, 'blue');
+    game.currentTurn = 'red';
     const adapter = createAdapter();
     const moves = adapter.generateMoves(game, 'red', { red: 1, blue: 24 });
     const prune = moves.find(move => move.type === 'prune' && move.nodeId === redLeaf.id);
