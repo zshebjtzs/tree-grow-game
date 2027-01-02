@@ -21,7 +21,7 @@ import { getMapDimensions, resolveMapDimensions } from './renderer/MapLayout.js'
 import { isMapPanStart, createMapPanGesture, updateMapPanGesture, matchesMapPanPointer } from './renderer/MapPanGesture.js';
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
-import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
+import { QUICK_RULESET, QUICK_RULESET_V1_0, getQuickFortressLimit } from './modes/QuickRuleset.js';
 import { normalizeQuickExtensions, QUICK_EXTENSION_DEFAULTS } from './modes/QuickExtensionSystem.js';
 import { SINGLE_TRUNK_RULESET } from './modes/SingleTrunkRuleset.js';
 import { FRONTIER_RULESET } from './modes/FrontierRuleset.js';
@@ -255,6 +255,7 @@ modeRegistry.register(FRONTIER_MODE);
 modeRegistry.register(CAMPAIGN_MODE);
 const rulesetRegistry = new RulesetRegistry();
 rulesetRegistry.register(CLASSIC_RULESET);
+rulesetRegistry.register(QUICK_RULESET_V1_0);
 rulesetRegistry.register(QUICK_RULESET);
 rulesetRegistry.register(SINGLE_TRUNK_RULESET);
 rulesetRegistry.register(FRONTIER_RULESET);
