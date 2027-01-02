@@ -183,7 +183,7 @@ export function processQuickBeaconTurnEnd(gameState, state, side) {
                 beacon.stabilizeAtTurn = null;
                 beacon.progressOwner = null;
                 state.extensionStatistics.linksBroken[previous]++;
-                const event = { type: 'BEACON_LINK_BROKEN', round: state.round, side: previous, beaconId: beacon.id };
+                const event = { type: 'BEACON_LINK_BROKEN', round: state.round, side: previous, beaconId: beacon.id, areaId: beacon.areaId };
                 state.eventLog.push(event);
                 events.push(event);
             }
