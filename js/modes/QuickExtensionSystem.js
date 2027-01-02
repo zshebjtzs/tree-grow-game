@@ -243,6 +243,11 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
             !Number.isSafeInteger(beacon.expiresRound) || beacon.expiresRound >= quick.round) continue;
         const linkedBy = beacon.linkedBy;
         beacon.status = 'expired';
+        quick.statistics.beaconsExpired++;
+        quick.eventLog.push({
+            type: 'beacon-expired', round: quick.round,
+            beaconId: beacon.id, areaId: beacon.areaId, side: null
+        });
         beacon.linkedBy = null;
         beacon.linkTurn = null;
         beacon.stabilizeAtTurn = null;
