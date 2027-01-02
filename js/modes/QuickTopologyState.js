@@ -24,7 +24,7 @@ export function createQuickTopologyState(areaCount, beaconCandidates = [], exten
     }));
     const makeBudget = () => ({ current: budget.initial, maximum: budget.maximum, spent: 0, gained: 0, peak: budget.initial });
     return {
-        version: 2, extensionVersion: '1.1', turnSequence: 0,
+        version: 2, rulesetVersion: '1.1', turnSequence: 0,
         ...createQuickExtensionState({ extensions: normalizeQuickExtensions(extensions), initialBudget: budget.initial, budgetCap: budget.maximum }),
         phase: 'deploy', round: 1, ply: 0,
         budgets: { red: makeBudget(), blue: makeBudget() }, beacons,
@@ -43,6 +43,24 @@ export function validateQuickTopologyState(state, areaCount) {
         !Number.isSafeInteger(state.round) || state.round < 1 || !Number.isSafeInteger(state.ply) || state.ply < 0 ||
         !state.budgets || !state.beaconScore || !Array.isArray(state.beacons) || state.beacons.length !== 3 ||
         !state.statistics || !Array.isArray(state.eventLog)) throw new TypeError('Quick v2 topology state is malformed');
+    if (state.rulesetVersion !== undefined && state.rulesetVersion !== '1.1') {
+        throw new TypeError('Quick rulesetVersion is unsupported');
+    }
+    if (state.rulesetVersion === '1.1') {
+        if (!state.extensions || !state.debt || !state.ledger || !state.turnActions ||
+            !Array.isArray(state.prunedNodes) || !Array.isArray(state.unstableEdges) ||
+            !Array.isArray(state.relays)) throw new TypeError('Quick 1.1 extension state is malformed');
+        normalizeQuickExtensions(state.extensions);
+        for (const side of ['red', 'blue']) {
+            if (!Number.isSafeInteger(state.debt[side]) || state.debt[side] < 0 || state.debt[side] > 6 ||
+                typeof state.debt.used?.[side] !== 'boolean' ||
+                !state.ledger[side] || !Number.isSafeInteger(state.ledger[side].grossSpent) ||
+                !Number.isSafeInteger(state.ledger[side].recovered) ||
+                !Number.isSafeInteger(state.ledger[side].debtRemaining)) {
+                throw new TypeError('Quick 1.1 debt or ledger state is invalid');
+            }
+        }
+    }
     const limits = getQuickBudgetConfig(areaCount);
     for (const side of ['red','blue']) {
         const b = state.budgets[side];
