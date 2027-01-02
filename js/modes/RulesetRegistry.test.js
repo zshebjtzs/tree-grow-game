@@ -51,3 +51,20 @@ test('validates definitions and runtime identity', () => {
     });
     assert.throws(() => registry.create('broken'), /incompatible runtime/);
 });
+
+test('dispatches product ruleset versions independently and preserves the default alias', () => {
+    const registry = new RulesetRegistry();
+    registry.register({
+        id: 'quick', rulesVersion: 2, rulesetVersion: '1.0',
+        createRuntime: () => ({ id: 'quick', rulesVersion: 2, rulesetVersion: '1.0' })
+    });
+    registry.register({
+        id: 'quick', rulesVersion: 2, rulesetVersion: '1.1', defaultVersion: true,
+        createRuntime: () => ({ id: 'quick', rulesVersion: 2, rulesetVersion: '1.1' })
+    });
+    assert.equal(registry.get('quick', '1.0').rulesetVersion, '1.0');
+    assert.equal(registry.create('quick', { rulesetVersion: '1.0' }).rulesetVersion, '1.0');
+    assert.equal(registry.create('quick').rulesetVersion, '1.1');
+    assert.equal(registry.get('quick').rulesetVersion, '1.1');
+    assert.equal(registry.list().length, 2);
+});
