@@ -22,7 +22,7 @@ import { isMapPanStart, createMapPanGesture, updateMapPanGesture, matchesMapPanP
 import { RulesetRegistry } from './modes/RulesetRegistry.js';
 import { CLASSIC_RULESET } from './modes/ClassicRuleset.js';
 import { QUICK_RULESET, getQuickFortressLimit } from './modes/QuickRuleset.js';
-import { normalizeQuickExtensions } from './modes/QuickExtensionSystem.js';
+import { normalizeQuickExtensions, QUICK_EXTENSION_DEFAULTS } from './modes/QuickExtensionSystem.js';
 import { SINGLE_TRUNK_RULESET } from './modes/SingleTrunkRuleset.js';
 import { FRONTIER_RULESET } from './modes/FrontierRuleset.js';
 import { CAMPAIGN_RULESET } from './modes/CampaignRuleset.js';
@@ -574,7 +574,7 @@ function readModeSetupConfig(areaCount = Number(areaCountInput.value)) {
         };
     }
     if (modeId === 'classic' || modeId === 'single-trunk') return { modeId, rulesetConfig: {} };
-    if (modeId === 'quick') return { modeId, rulesetConfig: { maxFortresses: 1 } };
+    if (modeId === 'quick') return { modeId, rulesetConfig: { maxFortresses: 1, quickExtensions: { ...QUICK_EXTENSION_DEFAULTS } } };
     if (modeId !== 'frontier') throw new RangeError(`未知游戏模式：${modeId}`);
     const maximum = getQuickFortressLimit(areaCount);
     const maxFortresses = Number(maxFortressesSelect.value);
