@@ -1,7 +1,7 @@
 // js/main.js
 import { ASSETS } from './config/assets.js';
 import { deriveMatchWorkspaceView, createMatchWorkspaceController } from './app/MatchWorkspaceViewModel.js';
-import { createResultPresentationData } from './app/ResultPresentationData.js';
+import { createResultPresentationData, createQuickStatisticsSummary } from './app/ResultPresentationData.js';
 import { createComparisonBarData } from './app/ResultComparisonBar.js';
 import { getTopologyBoundsCenter } from './presentation/lobby/TopologySummary.js';
 import { GameState } from './game/GameState.js';
@@ -1105,7 +1105,12 @@ function finishMatch(winner, reason, { deferHistorySnapshot = false } = {}) {
     if (context?.isActive) matchLifecycle.complete(context.sessionId);
     const baseResult = matchTracker?.finish(winner, reason, game) || null;
     lastMatchResult = baseResult
-        ? Object.freeze({ ...baseResult, modeId: activeModeConfig?.modeId || 'classic', ...(frontierScoreSnapshot ? { frontierScores: frontierScoreSnapshot } : {}) })
+        ? Object.freeze({
+            ...baseResult,
+            modeId: activeModeConfig?.modeId || 'classic',
+            ...(frontierScoreSnapshot ? { frontierScores: frontierScoreSnapshot } : {}),
+            ...(lastResultQuickSnapshot ? { quickSummary: createQuickStatisticsSummary(lastResultQuickSnapshot) } : {})
+        })
         : null;
     // A growth victory is finalized before its action is appended to history.
     // In that case, recordCompletedGrowth will capture the terminal snapshot
@@ -1326,8 +1331,17 @@ function renderMatchResult(matchResult) {
             ['蓝方剩余预算', quick.sides.blue.budget + ' / ' + quick.sides.blue.budgetMaximum, 'blue'],
             ['红方信标得分', quick.sides.red.beaconScore, 'red'],
             ['蓝方信标得分', quick.sides.blue.beaconScore, 'blue'],
-            ['双方累计预算消耗', quick.sides.red.budgetSpent + quick.sides.blue.budgetSpent, null],
+            ['双方累计预算消耗', quick.sides.red.grossSpent + quick.sides.blue.grossSpent, null],
+            ['红方预算净消耗', quick.sides.red.netSpent, 'red'],
+            ['蓝方预算净消耗', quick.sides.blue.netSpent, 'blue'],
+            ['红方剪枝 / 回收', quick.sides.red.prunes + ' 次 / ' + quick.sides.red.recovered, 'red'],
+            ['蓝方剪枝 / 回收', quick.sides.blue.prunes + ' 次 / ' + quick.sides.blue.recovered, 'blue'],
+            ['借贷总额 / 未偿债务', (quick.sides.red.borrowedTotal + quick.sides.blue.borrowedTotal) + ' / ' + (quick.sides.red.debt + quick.sides.blue.debt), null],
+            ['拓扑切断次数', quick.sides.red.cuts + quick.sides.blue.cuts, null],
+            ['稳定夺取 / 中继加速', (quick.sides.red.stabilized + quick.sides.blue.stabilized) + ' / ' + (quick.sides.red.relayCaptures + quick.sides.blue.relayCaptures), null],
+            ['接入被中断次数', quick.sides.red.linksBroken + quick.sides.blue.linksBroken, null],
             ['信标过期次数', quick.beaconsExpired, null],
+            ['规则版本', quick.rulesetVersion, null],
             ['终局阶段', quick.phase === 'sudden_death' ? '突袭决胜' : quick.phase === 'settled' ? '已结算' : '常规阶段', null]
         );
     }
