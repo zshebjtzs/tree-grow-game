@@ -11,7 +11,7 @@ export function getQuickBudgetConfig(areaCount) {
     if (!Number.isSafeInteger(areaCount) || areaCount < 1) throw new TypeError('Quick areaCount must be a positive safe integer');
     return Object.freeze({ initial: Math.floor(1.875 * areaCount), maximum: Math.floor(2.5 * areaCount) });
 }
-export function createQuickTopologyState(areaCount, beaconCandidates = [], extensions = {}) {
+export function createQuickTopologyState(areaCount, beaconCandidates = [], extensions = {}, rulesetVersion = '1.1') {
     const budget = getQuickBudgetConfig(areaCount);
     if (!Array.isArray(beaconCandidates) || beaconCandidates.length !== 3 ||
         beaconCandidates.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(beaconCandidates).size !== 3) {
@@ -25,8 +25,11 @@ export function createQuickTopologyState(areaCount, beaconCandidates = [], exten
     }));
     const makeBudget = () => ({ current: budget.initial, maximum: budget.maximum, spent: 0, gained: 0, peak: budget.initial });
     return {
-        version: 2, rulesetVersion: '1.1', turnSequence: 0,
-        ...createQuickExtensionState({ extensions: normalizeQuickExtensions(extensions), initialBudget: budget.initial, budgetCap: budget.maximum }),
+        version: 2,
+        ...(rulesetVersion === '1.1' ? {
+            rulesetVersion: '1.1', turnSequence: 0,
+            ...createQuickExtensionState({ extensions: normalizeQuickExtensions(extensions), initialBudget: budget.initial, budgetCap: budget.maximum })
+        } : {}),
         phase: 'deploy', round: 1, ply: 0,
         budgets: { red: makeBudget(), blue: makeBudget() }, beacons,
         beaconScore: { red: 0, blue: 0 }, suddenDeathRounds: 0,
