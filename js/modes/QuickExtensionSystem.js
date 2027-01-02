@@ -78,6 +78,7 @@ export function applyQuickBudgetCost(quick, side, cost, reason, { allowOverdraft
         }
         quick.debt.used[side] = true;
         quick.debt[side] += shortfall;
+        ledger.debtRemaining = quick.debt[side];
         ledger.borrowedTotal += shortfall;
         quick.extensionStatistics.borrowed[side] += shortfall;
         quick.extensionStatistics.debtPeak[side] = Math.max(
