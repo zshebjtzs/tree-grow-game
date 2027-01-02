@@ -182,21 +182,21 @@ export function executeQuickCutEdge({ gameState, quick, parentId, childId, side 
     return { ok: true, edgeId };
 }
 
-function isReliableBeaconChain(gameState, quick, side, beacon) {
+export function getQuickReliableBeaconChain(gameState, quick, side, beacon) {
     const occupant = gameState.getAliveNodes().find(node => node.areaId === beacon.areaId && node.owner === side);
-    if (!occupant || occupant.isFrozen || isQuickNodePruned(quick, occupant.id)) return false;
+    if (!occupant || occupant.isFrozen || isQuickNodePruned(quick, occupant.id)) return null;
     const visited = new Set();
     let node = occupant;
     while (node) {
         if (visited.has(node.id) || node.owner !== side || node.isDestroyed || node.isFrozen ||
-            isQuickNodePruned(quick, node.id)) return false;
+            isQuickNodePruned(quick, node.id)) return null;
         visited.add(node.id);
-        if (node.isRoot) return true;
+        if (node.isRoot) return [...visited].map(id => gameState.getNode(id));
         const parent = gameState.getNode(node.parentId);
-        if (!parent || isQuickEdgeUnstable(quick, parent.id, node.id)) return false;
+        if (!parent || isQuickEdgeUnstable(quick, parent.id, node.id)) return null;
         node = parent;
     }
-    return false;
+    return null;
 }
 
 export function processQuickTurnStart({ gameState, quick, side } = {}) {
@@ -210,9 +210,22 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
                 beacon.capturedBy = side;
                 beacon.capturedTurn = quick.turnSequence;
                 beacon.linkedBy = null;
+                beacon.linkTurn = null;
+                beacon.stabilizeAtTurn = null;
                 quick.beaconScore[side] += 1;
                 quick.statistics.beaconsCaptured[side]++;
+                applyQuickBudgetIncome(quick, side, 12, 'beacon-captured');
+                if (quick.extensions?.beaconRelay) {
+                    quick.relays.push({
+                        beaconId: beacon.id, areaId: beacon.areaId, owner: side,
+                        overloadRemaining: 0, overloaded: false
+                    });
+                }
                 if (quick.extensions?.beaconStability) quick.extensionStatistics.stabilized[side]++;
+                quick.eventLog.push({
+                    type: 'beacon-captured', round: quick.round,
+                    beaconId: beacon.id, areaId: beacon.areaId, side
+                });
                 events.push({ type: 'BEACON_STABILIZED', round: quick.round, side, beaconId: beacon.id });
             } else {
                 beacon.status = 'active';
@@ -236,11 +249,13 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
         for (const target of SIDES) {
             const before = quick.budgets[target].current;
             quick.budgets[target].current = Math.max(0, before - 4);
+            if (quick.ledger?.[target]) quick.ledger[target].currentBudget = quick.budgets[target].current;
             quick.eventLog.push({ type: 'budget-decayed', round: quick.round, side: target, amount: before - quick.budgets[target].current, reason: 'beacon-expired' });
         }
         if (linkedBy) {
             const before = quick.budgets[linkedBy].current;
             quick.budgets[linkedBy].current = Math.max(0, before - 2);
+            if (quick.ledger?.[linkedBy]) quick.ledger[linkedBy].currentBudget = quick.budgets[linkedBy].current;
             quick.eventLog.push({ type: 'budget-decayed', round: quick.round, side: linkedBy, amount: before - quick.budgets[linkedBy].current, reason: 'linked-beacon-expired' });
         }
         events.push({ type: 'beacon-expired', round: quick.round, beaconId: beacon.id, linkedBy });
