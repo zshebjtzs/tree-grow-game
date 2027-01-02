@@ -4573,7 +4573,7 @@ function refreshLegalAreaHighlights() {
 }
 
 function renderGame() {
-    const presentation = presentation;
+    const presentation = ruleset.getPresentationSnapshot(game);
     refreshLegalAreaHighlights();
     const isCampaign = activeModeConfig?.modeId === 'campaign';
     const tacticalSnapshot = isCampaign ? ruleset.getTacticalSnapshot(game) : null;
