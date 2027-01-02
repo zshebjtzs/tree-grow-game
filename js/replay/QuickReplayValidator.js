@@ -193,14 +193,28 @@ function validateQuickV2Ledger(quick, areaCount, label, game = null) {
         (quick.phase === 'deploy' && quick.beacons.some(beacon => beacon.status !== 'scheduled')) ||
         (quick.phase === 'beacon_window' && activeCount === 0) ||
         (quick.phase === 'open' && (activeCount > 0 || unresolvedCount === 0)) ||
-        (quick.phase === 'sudden_death' && unresolvedCount !== 0) ||
-        (quick.phase === 'settled' && (unresolvedCount !== 0 || quick.suddenDeathRounds < 6))) {
+        (quick.phase === 'sudden_death' && unresolvedCount !== 0)) {
         throw new TypeError(`${label}的信标阶段与事件日志不一致`);
     }
-    if (quick.phase === 'settled' && (!quick.result ||
-        !['red', 'blue', null].includes(quick.result.winner) ||
-        !['sudden_death_tiebreak', 'sudden_death_draw'].includes(quick.result.reason))) {
-        throw new TypeError(`${label}的终局结算记录无效`);
+    if (quick.phase === 'settled') {
+        const result = quick.result;
+        const validReasons = ['sudden_death_tiebreak', 'sudden_death_draw', 'beacon-score',
+            'all_roots_destroyed', 'enemy_base_reached'];
+        if (!result || !['red', 'blue', null].includes(result.winner) || !validReasons.includes(result.reason)) {
+            throw new TypeError(`${label}的终局结算记录无效`);
+        }
+        if (['sudden_death_tiebreak', 'sudden_death_draw'].includes(result.reason) &&
+            (unresolvedCount !== 0 || quick.suddenDeathRounds < 6)) {
+            throw new TypeError(`${label}的突袭决胜终局条件无效`);
+        }
+        if (result.reason === 'beacon-score' &&
+            (!result.winner || quick.beaconScore[result.winner] < 3)) {
+            throw new TypeError(`${label}的信标得分终局条件无效`);
+        }
+        if (result.reason === 'all_roots_destroyed' &&
+            (!result.winner || game?.getPlayerRootNodes(result.winner === 'red' ? 'blue' : 'red').length !== 0)) {
+            throw new TypeError(`${label}的根节点终局条件无效`);
+        }
     }
     if (quick.phase !== 'settled' && quick.result !== null) {
         throw new TypeError(`${label}在未结束阶段包含终局结果`);
