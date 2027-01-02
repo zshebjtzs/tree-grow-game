@@ -68,6 +68,17 @@ export function getQuickBeaconController(gameState, areaId, quick = null) {
 }
 export function refreshQuickBeaconControl(gameState, state) {
     const changes = [];
+    if (state.rulesetVersion === '1.1') {
+        state.relays = state.relays.filter(relay => {
+            const node = gameState.getAliveNodes().find(item => item.areaId === relay.areaId && item.owner === relay.owner);
+            return Boolean(node && !node.isFrozen && !isQuickNodePruned(state, node.id) &&
+                getQuickBeaconController(gameState, relay.areaId, state) === relay.owner);
+        });
+        state.unstableEdges = state.unstableEdges.filter(edge =>
+            gameState.getAliveNodes().some(node => node.id === edge.parentId) &&
+            gameState.getAliveNodes().some(node => node.id === edge.childId)
+        );
+    }
     for (const beacon of state.beacons) {
         if (!['active', 'linked'].includes(beacon.status)) continue;
         const controller = getQuickBeaconController(gameState, beacon.areaId, state);
