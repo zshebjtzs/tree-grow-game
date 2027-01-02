@@ -335,6 +335,15 @@ export class QuickRuleset extends ClassicRuleset {
                 return processQuickTurnStart({ gameState, quick: state, side: gameState.currentTurn });
             })()
             : [];
+        const startVictory = state.rulesetVersion === '1.1' ? this.getVictoryResult(gameState) : null;
+        if (startVictory) {
+            state.phase = 'settled';
+            state.result = startVictory;
+            return Object.freeze({
+                ...result,
+                quickEvents: Object.freeze([...turnStartEvents, ...turnEndEvents, ...roundEvents])
+            });
+        }
         if (state.rulesetVersion === '1.1' &&
             state.phase !== 'sudden_death' && state.phase !== 'settled' &&
             state.beacons.every(beacon => ['captured', 'expired'].includes(beacon.status))) {
