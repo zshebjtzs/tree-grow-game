@@ -40,11 +40,18 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
         this.ruleEngine = this.quickRuleset;
         const baseScoreMove = this.positionEvaluator.scoreMove.bind(this.positionEvaluator);
         const baseEvaluateState = this.positionEvaluator.evaluateState.bind(this.positionEvaluator);
+        const evaluateQuickState = (game, side, bases) => {
+            const quick = game.quickState;
+            const ownStumps = quick?.prunedNodes?.filter(item => item.owner === side).length || 0;
+            const enemy = side === 'red' ? 'blue' : 'red';
+            const enemyStumps = quick?.prunedNodes?.filter(item => item.owner === enemy).length || 0;
+            return baseEvaluateState(game, side, bases) + (enemyStumps - ownStumps) * 28;
+        };
         this.positionEvaluator.scoreMove = (game, move, side, bases, simulatedNext = null) => {
             const next = simulatedNext || this.simulateMove(game, move, side, bases, { alreadyValidated: true });
             if (move.type && move.type !== 'growth') {
                 if (!next) return -100000;
-                return (baseEvaluateState(next, side, bases) - baseEvaluateState(game, side, bases)) * 0.8 +
+                return (evaluateQuickState(next, side, bases) - evaluateQuickState(game, side, bases)) * 0.8 +
                     this.getQuickStrategicValue(next, side) -
                     this.getQuickStrategicValue(game, side) * 0.35;
             }
@@ -54,7 +61,7 @@ export class QuickAIAdapter extends TreeGrowAIAdapter {
         };
         this.positionEvaluator.evaluateState = (game, perspective, bases) => {
             const enemy = perspective === 'red' ? 'blue' : 'red';
-            return baseEvaluateState(game, perspective, bases) +
+            return evaluateQuickState(game, perspective, bases) +
                 this.getQuickStrategicValue(game, perspective) -
                 this.getQuickStrategicValue(game, enemy);
         };
