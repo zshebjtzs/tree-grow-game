@@ -217,7 +217,7 @@ export class QuickRuleset extends ClassicRuleset {
         const canBorrow = state.extensions?.overdraft === true &&
             state.debt?.used?.[options.owner] === false && debt === 0 &&
             shortfall >= 1 && shortfall <= 6;
-        if ((shortfall > 0 && !canBorrow) || (debt > 0 && budget.current === 0) ||
+        if ((shortfall > 0 && !canBorrow) || (debt > 0 && budget.current === 0 && cost > 0) ||
             (debt > 0 && !parent.isRoot && parentDegree === 3)) {
             return { ok: false, reason: '拓扑预算不足或债务限制阻止该次生长' };
         }
