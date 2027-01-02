@@ -94,7 +94,7 @@ function validateQuickV2Ledger(quick, areaCount, label, game = null) {
         const prunedIds = new Set();
         for (const item of quick.prunedNodes) {
             const node = game?.getNode(item.nodeId);
-            if (!node || node.owner !== item.owner || node.areaId !== item.areaId ||
+            if (!node || node.isDestroyed || node.owner !== item.owner || node.areaId !== item.areaId ||
                 node.parentId !== item.parentId || node.isRoot || node.childrenIds.length !== 0 ||
                 ![1, 2].includes(item.remainingTurns) || prunedIds.has(item.nodeId)) {
                 throw new TypeError(`${label}包含无效的枯枝残桩`);
@@ -106,7 +106,7 @@ function validateQuickV2Ledger(quick, areaCount, label, game = null) {
             const parent = game?.getNode(item.parentId);
             const child = game?.getNode(item.childId);
             const edgeId = `${item.parentId}:${item.childId}`;
-            if (!parent || !child || parent.isRoot || child.parentId !== parent.id ||
+            if (!parent || !child || parent.isDestroyed || child.isDestroyed || parent.isRoot || child.parentId !== parent.id ||
                 parent.owner !== child.owner || !['red', 'blue'].includes(item.owner) ||
                 ![1, 2].includes(item.remainingTurns) || item.edgeId !== edgeId ||
                 unstableIds.has(edgeId)) throw new TypeError(`${label}包含无效的不稳定边`);
