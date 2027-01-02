@@ -71,6 +71,8 @@ test('Quick 1.1 AI generates and simulates pruning and edge-disruption actions',
     const cut = moves.find(move => move.type === 'cut-edge' && move.childId === blueLeaf.id);
     assert.ok(prune);
     assert.ok(cut);
+    assert.ok(Number.isFinite(adapter.positionEvaluator.scoreMove(game, prune, 'red', { red: 1, blue: 24 })));
+    assert.ok(Number.isFinite(adapter.positionEvaluator.scoreMove(game, cut, 'red', { red: 1, blue: 24 })));
 
     const pruned = adapter.simulateMove(game, prune, 'red', { red: 1, blue: 24 });
     assert.ok(pruned);
