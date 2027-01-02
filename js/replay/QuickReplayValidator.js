@@ -213,14 +213,19 @@ function validateQuickV2({ data, history, mapManager }) {
         data.mapSeeds.length !== areaCount) {
         throw new TypeError('Quick v2 存档地图区域数量必须为 24 至 40');
     }
-    if (data.rulesetConfig?.maxFortresses !== 1) {
-        throw new TypeError('Quick v2 的每方堡垒上限必须为 1');
-    }
-    const snapshots = [history.initialSnapshot, ...history.actions.flatMap(record => [record.before, record.after])];
     const rulesetVersion = data.rulesetVersion ?? '1.0';
     if (!['1.0', '1.1'].includes(rulesetVersion)) throw new RangeError('不支持的快攻产品规则版本');
+    const expectedConfigKeys = rulesetVersion === '1.1'
+        ? ['maxFortresses', 'quickExtensions']
+        : ['maxFortresses'];
+    if (data.rulesetConfig?.maxFortresses !== 1 ||
+        Object.keys(data.rulesetConfig || {}).length !== expectedConfigKeys.length ||
+        expectedConfigKeys.some(key => !Object.hasOwn(data.rulesetConfig, key))) {
+        throw new TypeError('Quick 规则配置与规则版本不匹配');
+    }
+    const snapshots = [history.initialSnapshot, ...history.actions.flatMap(record => [record.before, record.after])];
     const configuredExtensions = rulesetVersion === '1.1'
-        ? normalizeQuickExtensions(data.rulesetConfig?.quickExtensions)
+        ? normalizeQuickExtensions(data.rulesetConfig.quickExtensions)
         : null;
     if (rulesetVersion === '1.0' && data.rulesetConfig?.quickExtensions !== undefined) {
         throw new TypeError('Quick 1.0 存档不能包含 1.1 扩展配置');
