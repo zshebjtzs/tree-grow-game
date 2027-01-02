@@ -25,7 +25,9 @@ function quickState() {
 test('extension configuration defaults on and rejects unknown keys', () => {
     assert.equal(normalizeQuickExtensions().prune, true);
     assert.equal(normalizeQuickExtensions({ cutEdge: false }).cutEdge, false);
+    assert.equal(normalizeQuickExtensions({ prune: false, overdraft: false }).prune, false);
     assert.throws(() => normalizeQuickExtensions({ unknown: true }), TypeError);
+    assert.throws(() => normalizeQuickExtensions({ prune: 1 }), TypeError);
 });
 
 test('overdraft pays only the actual shortfall and records gross spending once', () => {
@@ -94,4 +96,35 @@ test('turn start repays debt and expires owned temporary effects', () => {
     assert.equal(quick.unstableEdges.length, 0);
     assert.ok(events.some(event => event.type === 'NODE_STUMP_REMOVED'));
     assert.ok(events.some(event => event.type === 'EDGE_RESTORED'));
+});
+
+test('disabled extensions reject their actions without changing the budget', () => {
+    const game = new GameState();
+    game.currentTurn = 'red';
+    const root = game.addNode(null, 0, 0, 1, 'red');
+    const leaf = game.addNode(root.id, 1, 1, 2, 'red');
+    const quick = quickState();
+    quick.extensions = normalizeQuickExtensions({ prune: false, overdraft: false, cutEdge: false });
+    quick.budgets.red.current = 0;
+    assert.equal(executeQuickPrune({ gameState: game, quick, nodeId: leaf.id, side: 'red' }).ok, false);
+    assert.equal(executeQuickCutEdge({ gameState: game, quick, parentId: root.id, childId: leaf.id, side: 'blue' }).ok, false);
+    assert.equal(applyQuickBudgetCost(quick, 'red', 4, 'growth').ok, false);
+    assert.equal(quick.budgets.red.current, 0);
+});
+
+test('two-turn temporary effects expire after two owned turn-start boundaries', () => {
+    const game = new GameState();
+    const quick = quickState();
+    quick.prunedNodes.push({ nodeId: 3, owner: 'red', remainingTurns: 2 });
+    quick.unstableEdges.push({ edgeId: '2:3', owner: 'red', remainingTurns: 2 });
+    quick.relays.push({ beaconId: 1, areaId: 2, owner: 'red', overloaded: true, overloadRemaining: 2 });
+    processQuickTurnStart({ gameState: game, quick, side: 'red' });
+    assert.equal(quick.prunedNodes[0].remainingTurns, 1);
+    assert.equal(quick.unstableEdges[0].remainingTurns, 1);
+    assert.equal(quick.relays[0].overloadRemaining, 1);
+    processQuickTurnStart({ gameState: game, quick, side: 'red' });
+    assert.equal(quick.prunedNodes.length, 0);
+    assert.equal(quick.unstableEdges.length, 0);
+    assert.equal(quick.relays[0].overloadRemaining, 0);
+    assert.equal(quick.relays[0].overloaded, false);
 });
