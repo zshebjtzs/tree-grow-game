@@ -76,6 +76,68 @@ export function validateQuickTopologyState(state, areaCount) {
             throw new TypeError('Quick v2 budget or score state is invalid');
         }
     }
+    if (state.rulesetVersion === '1.1') {
+        if (!Number.isSafeInteger(state.turnSequence) || state.turnSequence < 0 ||
+            (state.suddenDeathDecayPending !== undefined && typeof state.suddenDeathDecayPending !== 'boolean')) {
+            throw new TypeError('Quick 1.1 turn sequence is invalid');
+        }
+        for (const side of ['red', 'blue']) {
+            const ledger = state.ledger[side];
+            const stats = state.extensionStatistics;
+            if (!ledger || ![
+                ledger.initialBudget, ledger.budgetCap, ledger.currentBudget,
+                ledger.grossSpent, ledger.borrowedTotal, ledger.debtRemaining,
+                ledger.recovered, ledger.repaidTotal
+            ].every(value => Number.isSafeInteger(value) && value >= 0) ||
+                ledger.initialBudget !== limits.initial || ledger.budgetCap !== limits.maximum ||
+                ledger.currentBudget !== state.budgets[side].current ||
+                ledger.grossSpent !== state.budgets[side].spent ||
+                ledger.recovered !== state.budgets[side].gained ||
+                ledger.debtRemaining !== state.debt[side] ||
+                ledger.debtRemaining !== ledger.borrowedTotal - ledger.repaidTotal ||
+                ledger.borrowedTotal > 6 || ledger.repaidTotal > ledger.borrowedTotal ||
+                state.debt.used[side] !== (ledger.borrowedTotal > 0) ||
+                !stats || ![
+                    stats.prunes?.[side], stats.recovered?.[side], stats.borrowed?.[side],
+                    stats.debtPeak?.[side], stats.cuts?.[side], stats.stabilized?.[side],
+                    stats.relayCaptures?.[side], stats.linksBroken?.[side]
+                ].every(value => Number.isSafeInteger(value) && value >= 0) ||
+                stats.borrowed[side] !== ledger.borrowedTotal ||
+                stats.recovered[side] !== ledger.recovered ||
+                stats.debtPeak[side] > 6 ||
+                typeof state.turnActions.pruneUsed?.[side] !== 'boolean' ||
+                typeof state.turnActions.cutUsed?.[side] !== 'boolean') {
+                throw new TypeError('Quick 1.1 budget ledger or extension statistics are invalid');
+            }
+        }
+        const prunedIds = new Set();
+        for (const item of state.prunedNodes) {
+            if (!item || !Number.isSafeInteger(item.nodeId) || !Number.isSafeInteger(item.parentId) ||
+                !Number.isSafeInteger(item.areaId) || !['red', 'blue'].includes(item.owner) ||
+                ![1, 2].includes(item.remainingTurns) || prunedIds.has(item.nodeId)) {
+                throw new TypeError('Quick 1.1 pruned-node state is invalid');
+            }
+            prunedIds.add(item.nodeId);
+        }
+        const unstableIds = new Set();
+        for (const item of state.unstableEdges) {
+            const edgeId = item && `${item.parentId}:${item.childId}`;
+            if (!item || !Number.isSafeInteger(item.parentId) || !Number.isSafeInteger(item.childId) ||
+                !['red', 'blue'].includes(item.owner) || ![1, 2].includes(item.remainingTurns) ||
+                item.edgeId !== edgeId || unstableIds.has(edgeId)) {
+                throw new TypeError('Quick 1.1 unstable-edge state is invalid');
+            }
+            unstableIds.add(edgeId);
+        }
+        for (const relay of state.relays) {
+            if (!relay || !Number.isSafeInteger(relay.beaconId) || !Number.isSafeInteger(relay.areaId) ||
+                !['red', 'blue'].includes(relay.owner) || typeof relay.overloaded !== 'boolean' ||
+                ![0, 1, 2].includes(relay.overloadRemaining) ||
+                relay.overloaded !== (relay.overloadRemaining > 0)) {
+                throw new TypeError('Quick 1.1 relay state is invalid');
+            }
+        }
+    }
     const ids = new Set();
     for (const beacon of state.beacons) {
         if (!beacon || !Number.isSafeInteger(beacon.id) || ids.has(beacon.id) ||
@@ -89,7 +151,11 @@ export function validateQuickTopologyState(state, areaCount) {
             !(beacon.linkTurn === null || Number.isSafeInteger(beacon.linkTurn)) ||
             !(beacon.stabilizeAtTurn === null || Number.isSafeInteger(beacon.stabilizeAtTurn)) ||
             !(beacon.capturedTurn === null || Number.isSafeInteger(beacon.capturedTurn)) ||
-            (beacon.status === 'linked' && (!beacon.linkedBy || !Number.isSafeInteger(beacon.stabilizeAtTurn)))) {
+            (beacon.status === 'linked' && (!beacon.linkedBy || !Number.isSafeInteger(beacon.linkTurn) ||
+                !Number.isSafeInteger(beacon.stabilizeAtTurn)) ||
+            (beacon.status === 'captured' && (!beacon.capturedBy || !Number.isSafeInteger(beacon.capturedTurn))) ||
+            (beacon.status !== 'linked' && (beacon.linkedBy !== null || beacon.linkTurn !== null ||
+                beacon.stabilizeAtTurn !== null))) {
             throw new TypeError('Quick v2 beacon state is invalid');
         }
         ids.add(beacon.id);
