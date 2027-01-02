@@ -71,6 +71,7 @@ test('PRUNE only accepts eligible own leaf nodes and enforces one per turn', () 
 
 test('CUT_EDGE rejects root edges and destabilizes a valid enemy non-root edge', () => {
     const game = new GameState();
+    game.currentTurn = 'blue';
     const blueRoot = game.addNode(null, 0, 0, 1, 'blue');
     const blueBranch = game.addNode(blueRoot.id, 1, 1, 2, 'blue');
     const blueLeaf = game.addNode(blueBranch.id, 2, 2, 3, 'blue');
