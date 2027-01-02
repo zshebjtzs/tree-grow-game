@@ -310,6 +310,10 @@ function validateQuickV2({ data, history, mapManager }) {
         matchTracker: data.matchTracker ?? null,
         lastMatchResult: data.lastMatchResult ?? null
     }, areaCount, mapManager, '当前对局');
+    if ((current.quick.rulesetVersion || '1.0') !== rulesetVersion) {
+        throw new TypeError('当前对局与存档头的 Quick 规则版本不一致');
+    }
+    validateQuickV2Ledger(current.quick, areaCount, '当前对局', current.game);
     for (const side of ['red', 'blue']) {
         if (replayedGrowths[side] !== current.quick.statistics.growths[side] ||
             replayedAttacks[side] !== current.quick.statistics.attacks[side]) {
