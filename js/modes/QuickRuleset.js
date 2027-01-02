@@ -11,7 +11,7 @@ import {
     getQuickBudgetConfig, validateQuickTopologyState
 } from './QuickTopologyState.js';
 import {
-    activateDueQuickBeacons, refreshQuickBeaconControl, selectQuickBeaconCandidates, settleQuickRound
+    activateDueQuickBeacons, processQuickBeaconTurnEnd, refreshQuickBeaconControl, selectQuickBeaconCandidates, settleQuickRound, resolveQuickTiebreak
 } from './QuickBeaconSystem.js';
 
 export function getQuickFortressLimit(areaCount) {
@@ -187,7 +187,9 @@ export class QuickRuleset extends ClassicRuleset {
 
     executeCutEdgeAction(gameState, parentId, childId, side = gameState?.currentTurn) {
         const quick = this.#quickState(gameState);
-        return executeQuickCutEdge({ gameState, quick, parentId, childId, side });
+        const result = executeQuickCutEdge({ gameState, quick, parentId, childId, side });
+        if (result.ok) refreshQuickBeaconControl(gameState, quick);
+        return result;
     }
 
     executeGrowthAction(options) {
@@ -301,13 +303,27 @@ export class QuickRuleset extends ClassicRuleset {
         if (this.id !== 'quick') return super.advanceTurn(gameState);
         const state = this.#quickState(gameState);
         const result = super.advanceTurn(gameState);
+        const turnEndEvents = state.rulesetVersion === '1.1'
+            ? processQuickBeaconTurnEnd(gameState, state, result.endingOwner)
+            : [];
+        const roundEvents = result.endingOwner === 'blue' ? settleQuickRound(gameState, state) : [];
         const turnStartEvents = state.rulesetVersion === '1.1'
             ? (() => {
                 state.turnSequence = (state.turnSequence || 0) + 1;
                 return processQuickTurnStart({ gameState, quick: state, side: gameState.currentTurn });
             })()
             : [];
-        const events = result.endingOwner === 'blue' ? settleQuickRound(gameState, state) : [];
+        if (state.rulesetVersion === '1.1' && state.phase === 'sudden_death' &&
+            state.suddenDeathRounds >= QUICK_DEFAULTS.suddenDeathMaxRounds &&
+            state.suddenDeathDecayPending !== true) {
+            state.phase = 'settled';
+            state.result = resolveQuickTiebreak(gameState, state);
+            state.eventLog.push({
+                type: 'sudden-death-settled', round: state.round,
+                winner: state.result.winner, reason: state.result.reason
+            });
+        }
+        const events = [...turnEndEvents, ...roundEvents];
         return Object.freeze({
             ...result,
             quickEvents: Object.freeze([...turnStartEvents, ...events]),
