@@ -319,11 +319,13 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
         quick.debt[side] -= payment;
         quick.ledger[side].currentBudget = quick.budgets[side].current;
         quick.ledger[side].debtRemaining = quick.debt[side];
-        quick.ledger[side].repaidTotal += payment;
-        quick.eventLog.push({
-            type: 'BUDGET_DEBT_CHANGED', round: quick.round, side,
-            delta: -payment, debt: quick.debt[side], reason: 'repayment'
-        });
+        if (payment > 0) {
+            quick.ledger[side].repaidTotal += payment;
+            quick.eventLog.push({
+                type: 'BUDGET_DEBT_CHANGED', round: quick.round, side,
+                delta: -payment, debt: quick.debt[side], reason: 'repayment'
+            });
+        }
     }
     quick.turnActions.pruneUsed[side] = false;
     quick.turnActions.cutUsed[side] = false;
