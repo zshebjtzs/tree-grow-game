@@ -149,12 +149,30 @@ export class QuickRuleset extends ClassicRuleset {
     }
 
     #spendBudget(state, side, amount, reason) {
+        if (state.rulesetVersion !== '1.1') {
+            const budget = state.budgets[side];
+            budget.current -= amount;
+            budget.spent += amount;
+            state.statistics.budgetSpent[side] += amount;
+            state.eventLog.push({ type: 'budget-spent', round: state.round, side, amount, reason });
+            return { ok: true, borrowed: 0, paid: amount };
+        }
         const result = applyQuickBudgetCost(state, side, amount, reason);
         if (!result.ok) throw new RangeError(result.reason);
         return result;
     }
 
     #gainBudget(state, side, amount, reason) {
+        if (state.rulesetVersion !== '1.1') {
+            const budget = state.budgets[side];
+            const actual = Math.min(amount, budget.maximum - budget.current);
+            budget.current += actual;
+            budget.gained += actual;
+            budget.peak = Math.max(budget.peak, budget.current);
+            state.statistics.budgetGained[side] += actual;
+            state.eventLog.push({ type: 'budget-gained', round: state.round, side, amount: actual, reason });
+            return actual;
+        }
         return applyQuickBudgetIncome(state, side, amount, reason);
     }
 
@@ -283,8 +301,12 @@ export class QuickRuleset extends ClassicRuleset {
         if (this.id !== 'quick') return super.advanceTurn(gameState);
         const state = this.#quickState(gameState);
         const result = super.advanceTurn(gameState);
-        state.turnSequence = (state.turnSequence || 0) + 1;
-        const turnStartEvents = processQuickTurnStart({ gameState, quick: state, side: gameState.currentTurn });
+        const turnStartEvents = state.rulesetVersion === '1.1'
+            ? (() => {
+                state.turnSequence = (state.turnSequence || 0) + 1;
+                return processQuickTurnStart({ gameState, quick: state, side: gameState.currentTurn });
+            })()
+            : [];
         const events = result.endingOwner === 'blue' ? settleQuickRound(gameState, state) : [];
         return Object.freeze({
             ...result,
