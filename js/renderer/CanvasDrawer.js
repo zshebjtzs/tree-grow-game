@@ -842,7 +842,7 @@ export class CanvasDrawer {
             if (quickState.rulesetVersion === '1.1' && quickState.extensions?.prune) {
                 const hovered = byId.get(hoverNodeId);
                 if (hovered && hovered.owner === currentTurn && !hovered.isRoot &&
-                    !hovered.isFrozen && hovered.childrenIds.length === 0 && hovered.getDegree() === 1 &&
+                    hovered.childrenIds.length === 0 && hovered.getDegree() === 1 &&
                     !quickState.prunedNodes.some(item => item.nodeId === hovered.id) &&
                     !quickState.beacons.some(beacon => beacon.areaId === hovered.areaId)) {
                     const linked = new Set();
