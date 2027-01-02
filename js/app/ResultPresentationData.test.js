@@ -33,3 +33,29 @@ test('result presentation includes Quick metrics only when supplied', () => {
 test('Quick statistics summary rejects malformed rule state', () => {
     assert.throws(() => createQuickStatisticsSummary({ version: 1 }), TypeError);
 });
+
+test('Quick 1.1 summary exposes extension statistics and budget efficiency', () => {
+    const state = {
+        ...quickState,
+        rulesetVersion: '1.1',
+        debt: { red: 2, blue: 0 },
+        ledger: {
+            red: { currentBudget: 12, grossSpent: 50, borrowedTotal: 2, debtRemaining: 2, recovered: 18, repaidTotal: 0 },
+            blue: { currentBudget: 8, grossSpent: 55, borrowedTotal: 0, debtRemaining: 0, recovered: 12, repaidTotal: 0 }
+        },
+        extensionStatistics: {
+            prunes: { red: 2, blue: 1 }, recovered: { red: 18, blue: 12 },
+            borrowed: { red: 2, blue: 0 }, debtPeak: { red: 4, blue: 0 },
+            cuts: { red: 3, blue: 2 }, stabilized: { red: 1, blue: 2 },
+            relayCaptures: { red: 2, blue: 1 }, linksBroken: { red: 1, blue: 3 }
+        }
+    };
+    const summary = createQuickStatisticsSummary(state);
+    assert.equal(summary.rulesetVersion, '1.1');
+    assert.equal(summary.sides.red.prunes, 2);
+    assert.equal(summary.sides.red.borrowedTotal, 2);
+    assert.equal(summary.sides.red.netSpent, 32);
+    assert.equal(summary.sides.blue.cuts, 2);
+    assert.equal(summary.sides.blue.relayCaptures, 1);
+    assert.equal(summary.sides.blue.linksBroken, 3);
+});
