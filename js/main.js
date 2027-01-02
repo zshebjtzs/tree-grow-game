@@ -4237,6 +4237,20 @@ document.getElementById('gameCanvas').addEventListener('click', (e) => {
         return;
     }
 
+    if (activeModeConfig?.modeId === 'quick' && quickActionMode === 'cut-edge') {
+        if (!clickedNode || clickedNode.owner === game.currentTurn) {
+            showFeedback('请点击敌方边的子节点；根节点直接连接边不可切断。', 'warning');
+            return;
+        }
+        const parent = game.getNode(clickedNode.parentId);
+        if (!parent || parent.isRoot) {
+            showFeedback('该边与敌方根节点直接相连，不能切断。', 'warning');
+            return;
+        }
+        performQuickNonGrowthAction('cut-edge', { parentId: parent.id, childId: clickedNode.id });
+        return;
+    }
+
     // A highlighted enemy-occupied area is a valid attack destination.
     // Clicking the enemy node itself must therefore fall through to target-area handling.
     if (clickedNode && clickedNode.owner !== game.currentTurn &&
