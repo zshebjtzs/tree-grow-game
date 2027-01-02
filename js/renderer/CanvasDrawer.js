@@ -839,6 +839,31 @@ export class CanvasDrawer {
                 ctx.beginPath(); ctx.moveTo(node.x - 4, node.y - 4); ctx.lineTo(node.x + 4, node.y + 4);
                 ctx.strokeStyle = '#c3c9bc'; ctx.lineWidth = 1.8; ctx.stroke();
             }
+            if (quickState.rulesetVersion === '1.1' && quickState.extensions?.prune) {
+                const hovered = byId.get(hoverNodeId);
+                if (hovered && hovered.owner === quickState.currentTurn && !hovered.isRoot &&
+                    !hovered.isFrozen && hovered.childrenIds.length === 0 && hovered.getDegree() === 1 &&
+                    !quickState.prunedNodes.some(item => item.nodeId === hovered.id) &&
+                    !quickState.beacons.some(beacon => beacon.areaId === hovered.areaId)) {
+                    const linked = new Set();
+                    for (const beacon of quickState.beacons.filter(item => item.status === 'linked')) {
+                        let cursor = alive.find(node => node.areaId === beacon.areaId && node.owner === beacon.linkedBy);
+                        const seen = new Set();
+                        while (cursor && !seen.has(cursor.id)) {
+                            seen.add(cursor.id); linked.add(cursor.id);
+                            if (cursor.isRoot) break;
+                            cursor = byId.get(cursor.parentId);
+                        }
+                    }
+                    if (!linked.has(hovered.id)) {
+                        ctx.fillStyle = '#c9d5c7';
+                        ctx.font = '700 10px ui-monospace,monospace';
+                        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+                        ctx.fillText('PRUNE +' + (quickState.phase === 'sudden_death' ? '5' : '4'),
+                            hovered.x + 17, hovered.y - 17);
+                    }
+                }
+            }
             ctx.restore();
         }
         ctx.restore();
