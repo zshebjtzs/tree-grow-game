@@ -171,7 +171,7 @@ function validateQuickV2Ledger(quick, areaCount, label, game = null) {
             throw new TypeError(`${label}的未夺取信标包含非法夺取方`);
         }
         if (beacon.status === 'expired') expired++;
-        if (beacon.status === 'active' &&
+        if (['active', 'linked'].includes(beacon.status) &&
             (!Number.isSafeInteger(beacon.startedRound) || !Number.isSafeInteger(beacon.expiresRound) ||
                 beacon.expiresRound < beacon.startedRound)) {
             throw new TypeError(`${label}包含无效的信标活动窗口`);
