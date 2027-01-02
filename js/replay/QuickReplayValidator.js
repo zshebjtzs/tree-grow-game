@@ -115,8 +115,8 @@ function validateQuickV2Ledger(quick, areaCount, label) {
         quick.ply !== quick.statistics.growths.red + quick.statistics.growths.blue) {
         throw new TypeError(`${label}的信标得分或行动统计与状态不一致`);
     }
-    const activeCount = quick.beacons.filter(beacon => beacon.status === 'active').length;
-    const unresolvedCount = quick.beacons.filter(beacon => beacon.status === 'scheduled' || beacon.status === 'active').length;
+    const activeCount = quick.beacons.filter(beacon => beacon.status === 'active' || beacon.status === 'linked').length;
+    const unresolvedCount = quick.beacons.filter(beacon => beacon.status === 'scheduled' || beacon.status === 'active' || beacon.status === 'linked').length;
     const activatedEvents = quick.eventLog.filter(event => event.type === 'beacon-activated').length;
     const capturedEvents = quick.eventLog.filter(event => event.type === 'beacon-captured').length;
     const expiredEvents = quick.eventLog.filter(event => event.type === 'beacon-expired').length;
