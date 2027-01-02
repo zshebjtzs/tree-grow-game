@@ -3,7 +3,7 @@ import { executeGrowthAction } from '../game/GrowthActionService.js';
 import { ClassicRuleset } from './ClassicRuleset.js';
 import {
     applyQuickBudgetCost, applyQuickBudgetIncome, executeQuickPrune,
-    executeQuickCutEdge, isQuickNodePruned, processQuickTurnStart,
+    executeQuickCutEdge, getQuickNodeDegree, getQuickAliveNodesByOwner, getQuickReliableBeaconChain, isQuickNodePruned, processQuickTurnStart,
     normalizeQuickExtensions
 } from './QuickExtensionSystem.js';
 import {
@@ -40,7 +40,7 @@ export class QuickRuleEngine extends RuleEngine {
     }
 
     getFortressCount(gameState, owner) {
-        return gameState.getAliveNodesByOwner(owner).filter(node => node.getDegree() >= 4).length;
+        return getQuickAliveNodesByOwner(gameState, gameState.quickState, owner).filter(node => getQuickNodeDegree(gameState.quickState, node) >= 4).length;
     }
 
     canGrow(gameState, parentNode, childAreaId, options = {}) {
@@ -51,13 +51,14 @@ export class QuickRuleEngine extends RuleEngine {
         }
         const quick = gameState.quickState;
         if (quick?.phase === 'deploy') return { allowed: false, reason: '双方根节点部署完成前不能生长' };
-        if (canonicalParent.getDegree() >= 4) return { allowed: false, reason: '快攻模式下堡垒节点不能继续生长' };
+        const parentDegree = getQuickNodeDegree(quick, canonicalParent);
+        if (parentDegree >= 4) return { allowed: false, reason: '快攻模式下堡垒节点不能继续生长' };
         if (isQuickNodePruned(quick, canonicalParent.id)) return { allowed: false, reason: '枯枝残桩不能作为生长起点' };
 
         const targetEnemy = gameState.getAliveNodes().some(node =>
             node.owner !== canonicalParent.owner && node.areaId === childAreaId
         );
-        const cost = targetEnemy ? 0 : (!canonicalParent.isRoot && canonicalParent.getDegree() === 3 ? 10 : 6);
+        const cost = targetEnemy ? 0 : (!canonicalParent.isRoot && parentDegree === 3 ? 10 : 6);
         if (quick) {
             const budget = quick.budgets[canonicalParent.owner];
             const debt = quick.debt?.[canonicalParent.owner] ?? 0;
@@ -67,7 +68,7 @@ export class QuickRuleEngine extends RuleEngine {
                 shortfall >= 1 && shortfall <= 6;
             if ((shortfall > 0 && !canBorrow) ||
                 (debt > 0 && budget.current === 0) ||
-                (debt > 0 && !canonicalParent.isRoot && canonicalParent.getDegree() === 3)) {
+                (debt > 0 && !canonicalParent.isRoot && parentDegree === 3)) {
                 return { allowed: false, reason: '拓扑预算不足或债务限制阻止该次生长' };
             }
         }
@@ -95,6 +96,7 @@ export class QuickRuleset extends ClassicRuleset {
         this.mapManager = options.mapManager;
         this.beaconSeed = Number.isSafeInteger(options.seed) ? options.seed : 0;
         this.quickExtensions = normalizeQuickExtensions(options.quickExtensions || {});
+        this.rulesetVersion = '1.1';
         // Frontier deliberately keeps the pre-v2 Quick growth contract; only Quick itself
         // receives budget/beacon state and the fixed v2 fortress cap.
         this._quickLegacyMode = options._quickLegacyMode === true;
@@ -178,7 +180,11 @@ export class QuickRuleset extends ClassicRuleset {
 
     executePruneAction(gameState, nodeId, side = gameState?.currentTurn) {
         const quick = this.#quickState(gameState);
-        const result = executeQuickPrune({ gameState, quick, nodeId, side });
+        const linkedNodeIds = quick.beacons
+            .filter(beacon => beacon.status === 'linked')
+            .flatMap(beacon => getQuickReliableBeaconChain(gameState, quick, beacon.linkedBy, beacon) || [])
+            .map(node => node.id);
+        const result = executeQuickPrune({ gameState, quick, nodeId, side, linkedNodeIds });
         if (result.ok) {
             quick.eventLog.push({ type: 'action-prune', round: quick.round, side, nodeId });
         }
@@ -203,7 +209,8 @@ export class QuickRuleset extends ClassicRuleset {
         const targetEnemy = options.gameState.getAliveNodes().some(node =>
             node.owner !== options.owner && node.areaId === options.targetAreaId
         );
-        const cost = targetEnemy ? 0 : (!parent.isRoot && parent.getDegree() === 3 ? 10 : 6);
+        const parentDegree = getQuickNodeDegree(state, parent);
+        const cost = targetEnemy ? 0 : (!parent.isRoot && parentDegree === 3 ? 10 : 6);
         const budget = state.budgets[options.owner];
         const shortfall = Math.max(0, cost - budget.current);
         const debt = state.debt?.[options.owner] ?? 0;
@@ -211,7 +218,7 @@ export class QuickRuleset extends ClassicRuleset {
             state.debt?.used?.[options.owner] === false && debt === 0 &&
             shortfall >= 1 && shortfall <= 6;
         if ((shortfall > 0 && !canBorrow) || (debt > 0 && budget.current === 0) ||
-            (debt > 0 && !parent.isRoot && parent.getDegree() === 3)) {
+            (debt > 0 && !parent.isRoot && parentDegree === 3)) {
             return { ok: false, reason: '拓扑预算不足或债务限制阻止该次生长' };
         }
 
@@ -222,7 +229,7 @@ export class QuickRuleset extends ClassicRuleset {
         refreshQuickBeaconControl(options.gameState, state);
         state.statistics.growths[options.owner]++;
         if (result.action.isAttack) state.statistics.attacks[options.owner]++;
-        if (!parent.isRoot && parent.getDegree() === 4) state.statistics.fortressCreations[options.owner]++;
+        if (!parent.isRoot && getQuickNodeDegree(state, parent) === 4) state.statistics.fortressCreations[options.owner]++;
         state.eventLog.push({
             type: 'growth', round: state.round, ply: state.ply, side: options.owner,
             nodeId: result.node.id, targetAreaId: options.targetAreaId, cost
@@ -275,6 +282,10 @@ export class QuickRuleset extends ClassicRuleset {
         for (const node of deleted) {
             if (node.owner === gameState.currentTurn) continue;
             state.statistics.destroyedNodes[gameState.currentTurn]++;
+            if (isQuickNodePruned(state, node.id)) {
+                state.prunedNodes = state.prunedNodes.filter(item => item.nodeId !== node.id);
+                continue;
+            }
             if (node.isRoot) {
                 state.statistics.terminalRootReward[gameState.currentTurn] += 10;
                 state.eventLog.push({ type: 'terminal-root-reward', round: state.round,
