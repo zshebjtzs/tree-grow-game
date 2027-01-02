@@ -41,6 +41,22 @@ test('Quick 1.1 requires one opponent turn before ordinary beacon stabilization'
     assert.equal(quick.relays.length, 1);
 });
 
+test('a linked beacon stabilizes before expiry when the owner starts the next turn', () => {
+    const { game, quick } = fixture();
+    processQuickBeaconTurnEnd(game, quick, 'red');
+    quick.round = 8;
+    quick.turnSequence = 3;
+    game.currentTurn = 'red';
+
+    const events = processQuickTurnStart({ gameState: game, quick, side: 'red' });
+
+    assert.equal(quick.beacons[0].status, 'captured');
+    assert.equal(quick.beacons[0].capturedBy, 'red');
+    assert.equal(quick.beaconScore.red, 1);
+    assert.equal(quick.statistics.beaconsExpired, 0);
+    assert.ok(events.some(event => event.type === 'BEACON_STABILIZED'));
+});
+ 
 test('a broken reliable chain immediately releases a linked beacon', () => {
     const { game, quick, root, relayNode } = fixture();
     processQuickBeaconTurnEnd(game, quick, 'red');
@@ -73,12 +89,13 @@ test('a valid relay accelerates capture and becomes overloaded', () => {
     assert.ok(quick.relays.some(relay => relay.areaId === nextNode.areaId));
 });
 
-test('an un-stabilized link that reaches expiry receives the additional linked penalty', () => {
+test('a linked beacon expires on the opponent turn and applies the additional linked penalty', () => {
     const { game, quick } = fixture();
     processQuickBeaconTurnEnd(game, quick, 'red');
     quick.round = 8;
-    quick.turnSequence = 3;
-    processQuickTurnStart({ gameState: game, quick, side: 'red' });
+    quick.turnSequence = 2;
+    game.currentTurn = 'blue';
+    processQuickTurnStart({ gameState: game, quick, side: 'blue' });
     assert.equal(quick.beacons[0].status, 'expired');
     assert.equal(quick.budgets.red.current, 39);
     assert.equal(quick.budgets.blue.current, 41);
