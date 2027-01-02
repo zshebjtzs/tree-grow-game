@@ -244,6 +244,7 @@ export function processQuickTurnStart({ gameState, quick, side } = {}) {
                 const event = { type: 'BEACON_STABILIZED', round: quick.round, side, beaconId: beacon.id, areaId: beacon.areaId };
                 quick.eventLog.push(event);
                 events.push(event);
+                if (quick.beaconScore[side] >= 3) return Object.freeze(events);
             } else {
                 beacon.status = 'active';
                 beacon.linkedBy = null;
