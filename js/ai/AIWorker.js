@@ -60,8 +60,12 @@ self.onmessage = function(event) {
         });
         postWorkerMessage(identity, {
             type: 'decision',
+            moveType: result.move?.type || 'growth',
             parentNodeId: result.move?.parentNodeId ?? null,
             targetAreaId: result.move?.targetAreaId ?? null,
+            nodeId: result.move?.nodeId ?? null,
+            parentId: result.move?.parentId ?? null,
+            childId: result.move?.childId ?? null,
             explanation: result.explanation,
             searchStats: result.searchStats
         });
