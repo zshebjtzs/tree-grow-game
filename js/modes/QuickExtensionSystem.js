@@ -15,6 +15,9 @@ export function normalizeQuickExtensions(value = {}) {
     }
     const unknown = Object.keys(value).filter(key => !(key in QUICK_EXTENSION_DEFAULTS));
     if (unknown.length) throw new TypeError(`Unknown Quick extensions: ${unknown.join(', ')}`);
+    for (const [key, enabled] of Object.entries(value)) {
+        if (typeof enabled !== 'boolean') throw new TypeError(`Quick extension ${key} must be a boolean`);
+    }
     return Object.freeze(Object.fromEntries(
         Object.entries(QUICK_EXTENSION_DEFAULTS).map(([key, enabled]) => [key, value[key] === undefined ? enabled : value[key] === true])
     ));
