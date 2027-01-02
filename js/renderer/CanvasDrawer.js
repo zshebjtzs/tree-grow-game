@@ -622,7 +622,7 @@ export class CanvasDrawer {
     }
 
     // 第三个参数：dyingNodes（即将被摧毁的节点列表）
-    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null, animationStates = null, hoverNodeId = null, quickState = null) {
+    renderNodes(nodes, selectedNodeId = null, dyingNodes = [], portals = {}, animationState = null, combatState = null, tacticalSnapshot = null, targeting = null, animationStates = null, hoverNodeId = null, quickState = null, currentTurn = null) {
         const ctx = this.ctx;
         // Every node render is a complete frame: restore the cached map before
         // drawing the current position, so destroyed nodes/edges cannot persist.
@@ -841,7 +841,7 @@ export class CanvasDrawer {
             }
             if (quickState.rulesetVersion === '1.1' && quickState.extensions?.prune) {
                 const hovered = byId.get(hoverNodeId);
-                if (hovered && hovered.owner === quickState.currentTurn && !hovered.isRoot &&
+                if (hovered && hovered.owner === currentTurn && !hovered.isRoot &&
                     !hovered.isFrozen && hovered.childrenIds.length === 0 && hovered.getDegree() === 1 &&
                     !quickState.prunedNodes.some(item => item.nodeId === hovered.id) &&
                     !quickState.beacons.some(beacon => beacon.areaId === hovered.areaId)) {
