@@ -164,3 +164,39 @@ test('Classic rules remain unchanged by Quick-specific restrictions', () => {
 
     assert.equal(classic.canGrow(quickState, branch, 6).allowed, true);
 });
+
+test('new Quick matches default to 1.1 while explicit 1.0 retains the historical state shape', () => {
+    const latest = createRuleset().createInitialState().quickState;
+    const legacy = new QuickRuleset({
+        mapManager: { adjacency, areas: mapAreas },
+        rulesetVersion: '1.0'
+    }).createInitialState().quickState;
+    assert.equal(latest.rulesetVersion, '1.1');
+    assert.equal(latest.extensions.prune, true);
+    assert.equal(latest.extensions.overdraft, true);
+    assert.equal(legacy.rulesetVersion, undefined);
+    assert.equal(legacy.debt, undefined);
+});
+
+test('Quick 1.1 growth can borrow the exact shortfall and still permits free attacks while debt is outstanding', () => {
+    const ruleset = createRuleset();
+    const state = ruleset.createInitialState();
+    state.quickState.phase = 'open';
+    state.currentTurn = 'red';
+    const root = state.addNode(null, 0, 0, 1, 'red');
+    state.quickState.budgets.red.current = 3;
+    state.quickState.ledger.red.currentBudget = 3;
+    const growth = ruleset.executeGrowthAction({
+        gameState: state, mapAreas, parentNodeId: root.id,
+        targetAreaId: 6, owner: 'red'
+    });
+    assert.equal(growth.ok, true);
+    assert.equal(state.quickState.debt.red, 3);
+    assert.equal(state.quickState.budgets.red.current, 0);
+    assert.equal(state.quickState.ledger.red.grossSpent, 6);
+    const defender = state.addNode(null, 0, 0, 7, 'blue');
+    const attack = ruleset.canGrow(state, growth.node, defender.areaId);
+    assert.equal(attack.allowed, true);
+    assert.equal(attack.budgetCost, 0);
+    assert.equal(ruleset.canGrow(state, growth.node, 8).allowed, false);
+});
