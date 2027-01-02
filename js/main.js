@@ -3332,7 +3332,17 @@ function renderReplayPosition(snapshot, step) {
     if (!replaySession || !replayMapManager || !replayMetadata) return;
     replayPreviewStep = null;
     const replayGame = GameState.fromJSON(snapshot.gameState);
-    replayDrawer.renderNodes(replayGame.getAliveNodes(), null, [], replayMapManager.portals);
+    replayDrawer.renderMap(
+        replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
+        replayMapManager.shortEdges || [], new Set(), null, null,
+        replayMetadata.modeId === 'frontier' ? replayMetadata.rulesetConfig?.territories : null,
+        replayMapManager.portals,
+        replayMetadata.modeId === 'quick' ? replayGame.quickState : null,
+        replayGame.currentTurn
+    );
+    replayDrawer.renderNodes(replayGame.getAliveNodes(), null, [], replayMapManager.portals,
+        null, null, null, null, null, null,
+        replayMetadata.modeId === 'quick' ? replayGame.quickState : null, replayGame.currentTurn);
     const record = step > 0 ? replaySession.getActionViewAt(step) : null;
     const timelineEntry = step > 0 ? replaySession.getTimelineEntryAt(step) : null;
     replayPositionTitle.textContent = record
@@ -3412,7 +3422,17 @@ function renderReplayPreview(step) {
     const snapshot = replaySession.getSnapshotViewAt(boundedStep);
     const replayGame = GameState.fromJSON(snapshot.gameState);
     replayPreviewStep = boundedStep;
-    replayDrawer.renderNodes(replayGame.getAliveNodes(), null, [], replayMapManager.portals);
+    replayDrawer.renderMap(
+        replayMapAreas, replayMetadata.redBaseId, replayMetadata.blueBaseId,
+        replayMapManager.shortEdges || [], new Set(), null, null,
+        replayMetadata.modeId === 'frontier' ? replayMetadata.rulesetConfig?.territories : null,
+        replayMapManager.portals,
+        replayMetadata.modeId === 'quick' ? replayGame.quickState : null,
+        replayGame.currentTurn
+    );
+    replayDrawer.renderNodes(replayGame.getAliveNodes(), null, [], replayMapManager.portals,
+        null, null, null, null, null, null,
+        replayMetadata.modeId === 'quick' ? replayGame.quickState : null, replayGame.currentTurn);
     replayCurrentStep.textContent = String(boundedStep);
     replayProgress.value = String(boundedStep);
     replayPositionMeta.textContent = `预览第 ${boundedStep} / ${replaySession.totalSteps} 步 · 松开以定位`;
