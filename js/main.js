@@ -2240,6 +2240,47 @@ function renderCampaignWorldPanel() {
     }
 }
 
+let quickActionMode = null;
+
+function performQuickNonGrowthAction(type, payload = {}) {
+    if (activeModeConfig?.modeId !== 'quick' || gamePhase !== 'playing' ||
+        isPaused || isAnimating || isAIThinking || isAIPlayer(game.currentTurn)) return false;
+    const owner = game.currentTurn;
+    const preview = game.clone();
+    const previewResult = type === 'prune'
+        ? ruleset.executePruneAction(preview, payload.nodeId, owner)
+        : type === 'cut-edge'
+            ? ruleset.executeCutEdgeAction(preview, payload.parentId, payload.childId, owner)
+            : { ok: false, reason: '未知的 Quick 行动' };
+    if (!previewResult.ok) {
+        showFeedback(previewResult.reason || '该行动当前不合法。', 'warning');
+        return false;
+    }
+    if (decisionClock && !decisionClock.completeAction(owner)) return false;
+    if (matchClock && !matchClock.completeAction(owner)) return false;
+    const beforeSnapshot = captureHistorySnapshot();
+    const result = type === 'prune'
+        ? ruleset.executePruneAction(game, payload.nodeId, owner)
+        : ruleset.executeCutEdgeAction(game, payload.parentId, payload.childId, owner);
+    if (!result.ok) {
+        showFeedback(result.reason || '行动执行失败。', 'warning');
+        return false;
+    }
+    selectedNodeId = null;
+    quickActionMode = null;
+    showFeedback(type === 'prune'
+        ? '剪枝完成：已回收 ' + result.recovered + ' 点预算。'
+        : '拓扑切断完成：目标边进入不稳定状态。', 'success', 2200);
+    performTurnSwitch();
+    recordCompletedGrowth(owner, {
+        type, owner,
+        ...(type === 'prune' ? { nodeId: payload.nodeId } : { parentId: payload.parentId, childId: payload.childId })
+    }, beforeSnapshot);
+    updateUI();
+    renderGame();
+    return true;
+}
+
 function renderQuickHUD() {
     const quickSnapshot = activeModeConfig?.modeId === 'quick' && game
         ? ruleset.getPresentationSnapshot(game).quick : null;
@@ -2253,17 +2294,39 @@ function renderQuickHUD() {
         panel.className = 'info-slot quick-topology-hud';
         panel.setAttribute('aria-label', '快攻模式拓扑预算与信标');
         panel.innerHTML = `
-            <div class="info-slot-heading">时限拓扑 · QUICK V2</div>
+            <div class="info-slot-heading">时限拓扑 · QUICK 1.1</div>
             <div class="quick-phase-line"><strong data-quick="phase">部署阶段</strong><span data-quick="round">第 1 轮</span></div>
             <div class="quick-budget-grid">
-                <div class="quick-budget-side quick-red"><span>红方预算</span><strong data-quick="red-budget">0 / 0</strong><i><b data-quick="red-bar"></b></i></div>
-                <div class="quick-budget-side quick-blue"><span>蓝方预算</span><strong data-quick="blue-budget">0 / 0</strong><i><b data-quick="blue-bar"></b></i></div>
+                <div class="quick-budget-side quick-red"><span>红方预算</span><strong data-quick="red-budget">0 / 0</strong><small data-quick="red-debt"></small><i><b data-quick="red-bar"></b></i></div>
+                <div class="quick-budget-side quick-blue"><span>蓝方预算</span><strong data-quick="blue-budget">0 / 0</strong><small data-quick="blue-debt"></small><i><b data-quick="blue-bar"></b></i></div>
             </div>
             <div class="quick-score-line"><span>信标得分</span><strong><b data-quick="red-score">0</b> <em>:</em> <b data-quick="blue-score">0</b> <small>/ 3</small></strong></div>
             <div class="quick-beacon-list" data-quick="beacons"></div>
             <p class="quick-action-cost" data-quick="cost">选择己方节点查看行动预算成本。</p>
+            <div class="quick-extension-actions">
+                <button type="button" data-quick-action="prune">剪枝回收</button>
+                <button type="button" data-quick-action="cut-edge">切断敌方边</button>
+            </div>
             <p class="quick-phase-note" data-quick="note" role="status" aria-live="polite"></p>
         `;
+        panel.addEventListener('click', event => {
+            const button = event.target.closest('[data-quick-action]');
+            if (!button) return;
+            if (button.dataset.quickAction === 'prune') {
+                if (!selectedNodeId) {
+                    showFeedback('先选择一个符合条件的己方叶节点。', 'warning');
+                    return;
+                }
+                performQuickNonGrowthAction('prune', { nodeId: selectedNodeId });
+            } else if (button.dataset.quickAction === 'cut-edge') {
+                if (isAIPlayer(game.currentTurn) || isPaused || isAnimating || isAIThinking) return;
+                quickActionMode = quickActionMode === 'cut-edge' ? null : 'cut-edge';
+                selectedNodeId = null;
+                showFeedback(quickActionMode ? '切断模式已启用：点击敌方非根边的子节点。' : '已退出切断模式。', 'info');
+                updateUI();
+                renderGame();
+            }
+        });
         const anchor = content.querySelector('[data-workspace-module="situation"]');
         content.insertBefore(panel, anchor?.nextSibling || content.firstChild);
     }
@@ -2277,6 +2340,8 @@ function renderQuickHUD() {
     for (const side of ['red', 'blue']) {
         const budget = state.budgets[side];
         set(side + '-budget', budget.current + ' / ' + budget.maximum);
+        const debt = state.debt?.[side] || 0;
+        set(side + '-debt', debt > 0 ? 'DEBT ' + debt + ' · 每回合偿还 2' : (state.debt?.used?.[side] ? '借贷已使用' : '可用借贷 ≤6'));
         const bar = panel.querySelector('[data-quick="' + side + '-bar"]');
         if (bar) bar.style.width = Math.max(0, Math.min(100, budget.current / budget.maximum * 100)) + '%';
         set(side + '-score', state.beaconScore[side]);
@@ -2289,6 +2354,7 @@ function renderQuickHUD() {
             row.className = 'quick-beacon-row';
             const status = beacon.status === 'scheduled' ? '待激活 · 第 ' + beacon.activationRound + ' 轮'
                 : beacon.status === 'active' ? '争夺中 · 剩余 ' + Math.max(0, beacon.expiresRound - state.round + 1) + ' 轮'
+                : beacon.status === 'linked' ? (beacon.linkedBy === 'red' ? '红方接入 · 等待稳定' : '蓝方接入 · 等待稳定')
                 : beacon.status === 'captured' ? (beacon.capturedBy === 'red' ? '红方已夺取' : '蓝方已夺取') : '已过期';
             row.innerHTML = '<span class="quick-beacon-index">B' + beacon.id + '</span><span class="quick-beacon-copy"><strong>区域 #' + beacon.areaId + '</strong><small>' + status + '</small></span>';
             if (beacon.progressOwner) row.dataset.owner = beacon.progressOwner;
@@ -2300,11 +2366,29 @@ function renderQuickHUD() {
         ? (selected.getDegree() === 3 && !selected.isRoot ? 10 : 6)
         : null;
     set('cost', cost === null ? '选择己方节点查看行动预算成本。' : '当前节点生长成本：' + cost + ' 点预算；攻击不消耗预算。');
-    const note = state.phase === 'sudden_death'
-        ? '终局加速：预算持续衰减，扩张空间正在收缩。'
-        : state.beacons.some(beacon => beacon.status === 'active')
-            ? '信标必须保持控制至窗口结算；连接链可被攻击切断。'
-            : '下一信标按既定轮次激活，提前布局可争取先手。';
+    const humanTurn = gamePhase === 'playing' && !isPaused && !isAnimating &&
+        !isAIThinking && !isAIPlayer(game.currentTurn);
+    const pruneButton = panel.querySelector('[data-quick-action="prune"]');
+    const cutButton = panel.querySelector('[data-quick-action="cut-edge"]');
+    if (pruneButton) {
+        pruneButton.disabled = !humanTurn || !state.extensions?.prune || !selected ||
+            selected.owner !== game.currentTurn;
+        pruneButton.textContent = state.extensions?.prune ? '剪枝回收所选叶节点' : '剪枝已关闭';
+    }
+    if (cutButton) {
+        cutButton.disabled = !humanTurn || !state.extensions?.cutEdge;
+        cutButton.dataset.active = String(quickActionMode === 'cut-edge');
+        cutButton.textContent = quickActionMode === 'cut-edge' ? '取消切断选择' : '选择敌方边进行切断';
+    }
+    const activeRelayCount = (state.relays || []).filter(relay => relay.owner === game.currentTurn).length;
+    const unstableCount = (state.unstableEdges || []).length;
+    const note = quickActionMode === 'cut-edge'
+        ? '切断模式：点击敌方非根边的子节点，切断其与父节点之间的边。'
+        : state.phase === 'sudden_death'
+            ? '突袭决胜：预算按完整轮次衰减；当前有 ' + unstableCount + ' 条不稳定边。'
+            : state.beacons.some(beacon => beacon.status === 'linked')
+                ? '信标已接入：必须守过对方行动回合，链路可被切断或冻结。'
+                : '剪枝可回收预算；中继可加速后续信标夺取。当前己方中继：' + activeRelayCount + '。';
     set('note', note);
 }
 
