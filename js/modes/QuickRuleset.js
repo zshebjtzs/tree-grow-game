@@ -2,6 +2,11 @@ import { RuleEngine } from '../game/RuleEngine.js';
 import { executeGrowthAction } from '../game/GrowthActionService.js';
 import { ClassicRuleset } from './ClassicRuleset.js';
 import {
+    applyQuickBudgetCost, applyQuickBudgetIncome, executeQuickPrune,
+    executeQuickCutEdge, isQuickNodePruned, processQuickTurnStart,
+    normalizeQuickExtensions
+} from './QuickExtensionSystem.js';
+import {
     QUICK_DEFAULTS, QUICK_RULES_VERSION, createQuickTopologyState,
     getQuickBudgetConfig, validateQuickTopologyState
 } from './QuickTopologyState.js';
@@ -47,13 +52,24 @@ export class QuickRuleEngine extends RuleEngine {
         const quick = gameState.quickState;
         if (quick?.phase === 'deploy') return { allowed: false, reason: '双方根节点部署完成前不能生长' };
         if (canonicalParent.getDegree() >= 4) return { allowed: false, reason: '快攻模式下堡垒节点不能继续生长' };
+        if (isQuickNodePruned(quick, canonicalParent.id)) return { allowed: false, reason: '枯枝残桩不能作为生长起点' };
 
         const targetEnemy = gameState.getAliveNodes().some(node =>
             node.owner !== canonicalParent.owner && node.areaId === childAreaId
         );
         const cost = targetEnemy ? 0 : (!canonicalParent.isRoot && canonicalParent.getDegree() === 3 ? 10 : 6);
-        if (quick && quick.budgets[canonicalParent.owner].current < cost) {
-            return { allowed: false, reason: '拓扑预算不足，无法执行该次生长' };
+        if (quick) {
+            const budget = quick.budgets[canonicalParent.owner];
+            const debt = quick.debt?.[canonicalParent.owner] ?? 0;
+            const shortfall = Math.max(0, cost - budget.current);
+            const canBorrow = quick.extensions?.overdraft === true &&
+                quick.debt?.used?.[canonicalParent.owner] === false && debt === 0 &&
+                shortfall >= 1 && shortfall <= 6;
+            if ((shortfall > 0 && !canBorrow) ||
+                (debt > 0 && budget.current === 0) ||
+                (debt > 0 && !canonicalParent.isRoot && canonicalParent.getDegree() === 3)) {
+                return { allowed: false, reason: '拓扑预算不足或债务限制阻止该次生长' };
+            }
         }
 
         const result = super.canGrow(gameState, canonicalParent, childAreaId, options);
@@ -78,6 +94,7 @@ export class QuickRuleset extends ClassicRuleset {
         this.areaCount = config.areaCount;
         this.mapManager = options.mapManager;
         this.beaconSeed = Number.isSafeInteger(options.seed) ? options.seed : 0;
+        this.quickExtensions = normalizeQuickExtensions(options.quickExtensions || {});
         // Frontier deliberately keeps the pre-v2 Quick growth contract; only Quick itself
         // receives budget/beacon state and the fixed v2 fortress cap.
         this._quickLegacyMode = options._quickLegacyMode === true;
@@ -105,7 +122,7 @@ export class QuickRuleset extends ClassicRuleset {
         if (this.id !== 'quick') return super.createInitialState();
         const state = super.createInitialState();
         const candidates = selectQuickBeaconCandidates(this.mapManager, QUICK_DEFAULTS.beaconCount, this.beaconSeed);
-        state.quickState = createQuickTopologyState(this.areaCount, candidates);
+        state.quickState = createQuickTopologyState(this.areaCount, candidates, this.quickExtensions);
         return state;
     }
 
@@ -132,22 +149,27 @@ export class QuickRuleset extends ClassicRuleset {
     }
 
     #spendBudget(state, side, amount, reason) {
-        const budget = state.budgets[side];
-        budget.current -= amount;
-        budget.spent += amount;
-        state.statistics.budgetSpent[side] += amount;
-        state.eventLog.push({ type: 'budget-spent', round: state.round, side, amount, reason });
+        const result = applyQuickBudgetCost(state, side, amount, reason);
+        if (!result.ok) throw new RangeError(result.reason);
+        return result;
     }
 
     #gainBudget(state, side, amount, reason) {
-        const budget = state.budgets[side];
-        const actual = Math.min(amount, budget.maximum - budget.current);
-        budget.current += actual;
-        budget.gained += actual;
-        budget.peak = Math.max(budget.peak, budget.current);
-        state.statistics.budgetGained[side] += actual;
-        state.eventLog.push({ type: 'budget-gained', round: state.round, side, amount: actual, reason });
-        return actual;
+        return applyQuickBudgetIncome(state, side, amount, reason);
+    }
+
+    executePruneAction(gameState, nodeId, side = gameState?.currentTurn) {
+        const quick = this.#quickState(gameState);
+        const result = executeQuickPrune({ gameState, quick, nodeId, side });
+        if (result.ok) {
+            quick.eventLog.push({ type: 'action-prune', round: quick.round, side, nodeId });
+        }
+        return result;
+    }
+
+    executeCutEdgeAction(gameState, parentId, childId, side = gameState?.currentTurn) {
+        const quick = this.#quickState(gameState);
+        return executeQuickCutEdge({ gameState, quick, parentId, childId, side });
     }
 
     executeGrowthAction(options) {
@@ -252,10 +274,12 @@ export class QuickRuleset extends ClassicRuleset {
         if (this.id !== 'quick') return super.advanceTurn(gameState);
         const state = this.#quickState(gameState);
         const result = super.advanceTurn(gameState);
+        state.turnSequence = (state.turnSequence || 0) + 1;
+        const turnStartEvents = processQuickTurnStart({ gameState, quick: state, side: gameState.currentTurn });
         const events = result.endingOwner === 'blue' ? settleQuickRound(gameState, state) : [];
         return Object.freeze({
             ...result,
-            quickEvents: Object.freeze(events),
+            quickEvents: Object.freeze([...turnStartEvents, ...events]),
             quickSnapshot: this.getQuickSnapshot(gameState)
         });
     }
