@@ -1877,6 +1877,7 @@ function triggerAITurn() {
     try {
         aiWorkerClient.request({
             ...identity,
+            ...(ruleset.rulesetVersion ? { rulesetVersion: ruleset.rulesetVersion } : {}),
             gameStateData: gameStateData,
             adjacency: adjacency,
             areaCenters: areaCenters,
